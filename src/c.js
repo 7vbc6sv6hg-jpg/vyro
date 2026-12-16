@@ -1,0 +1,226 @@
+
+/* ---------- FUEL ---------- */
+const PTYPE={gel:'Gel',drink:'Drik / pulver',bar:'Bar',chew:'Chews',salt:'Salt / elektrolyt'};
+const INT=['Rolig','Moderat','Hård','Race'];
+let prods=ls.get('klar.prods',[]),pcol=null,trip=ls.get('klar.trip','wo');
+const PRESETS=[['p:long','Langtur 3 t','bike',180,1,10],['p:gf','Gran fondo 5 t','bike',300,1,15],['p:half','Halvmaraton','run',120,3,12],['p:mara','Maraton','run',240,3,12]];
+function tripList(){
+  const out=[];const r=readiness(today,pmc());
+  if(r&&r.v!='rest'){const w=woFor(r.v),T=flat(w,typical()).reduce((a,x)=>a+x.min,0),b=mainSport()=='bike';
+    out.push({id:'wo',label:'Dagens pas',name:w.n,sport:b?'bike':'run',mins:T,intens:r.v=='go'?2:1,temp:b?20:8,indoor:b,src:'dagens pas'})}
+  races.filter(rc=>!rc.date||rc.date>=today).forEach(rc=>out.push(raceTrip(rc)));
+  acts.filter(a=>a.mins>=30&&kindOf(a.sport)!='other').slice(0,6).forEach(a=>{const ph=a.re/(a.mins/60);
+    out.push({id:'a:'+a.id,label:a.name,name:a.name,sport:/Trail/.test(a.sport)?'trail':kindOf(a.sport),mins:a.mins,intens:ph<45?0:ph<75?1:ph<110?2:3,
+      temp:a.temp!=null?a.temp:a.virtual?20:10,indoor:a.virtual,src:fmtShort(a.date)})});
+  PRESETS.forEach(([id,l,s,m,i,t])=>out.push({id,label:l,name:l,sport:s,mins:m,intens:i,temp:t,indoor:false,src:'skabelon'}));
+  return out;
+}
+function fuelLevel(){
+  const wk=acts.filter(a=>a.date>=dkey(ago(55))).reduce((s,a)=>s+a.mins,0)/60/8,wkg=prof.ftp&&prof.weight?prof.ftp/prof.weight:0;
+  return{l:wk>=12||(wkg>=4.5&&wk>=8)?2:wk>=6||wkg>=3.5?1:0,wk,wkg};
+}
+const LVN=['Motionist','Øvet','Elite'];
+let cmax=ls.get('vyro.cmax','auto');const CMX=['auto',60,75,90,105,120];
+function renderFuel(){
+  const list=tripList();const t=list.find(x=>x.id==trip)||list[0];
+  $('trips').innerHTML=list.map(x=>`<button type="button" data-trip="${esc(x.id)}" aria-pressed="${x.id==t.id}">${x.id=='wo'?'★ ':''}${esc(x.label)} · ${hm(x.mins)}</button>`).join('');
+  const sweat=t.indoor?2:t.temp>22?2:1;
+  const f={sport:t.sport,dh:Math.floor(t.mins/60),dm:t.mins%60,intens:t.intens,temp:t.temp,kg:KG(),sweat,caf:t.mins>=60&&t.intens>=2,gel:25,drink:0,indoor:t.indoor};const L=fuelLevel();f.level=L.l;f.cmax=cmax=='auto'?0:+cmax;
+  $('cmx').innerHTML=CMX.map(v=>`<button type="button" data-cmx="${v}" aria-pressed="${v==cmax}">${v=='auto'?'Auto':v+' g/t'}</button>`).join('');
+  $('cmxN').textContent=f.cmax?(f.cmax>90?'Over 90 g/t kræver en trænet mave – øv det på lange ture først.':'Gælder lange løb og race – kortere og roligere ture får mindre.'):`Auto: ${LVN[L.l].toLowerCase()}-niveau ud fra din træning.`;
+  const p=plan(f,prods),sp={run:'Løb',bike:'Cykling',trail:'Trail'}[f.sport];
+  $('fTitle').textContent=t.name;
+  $('fSub').textContent=`${sp} · ${hm(p.mins)} · ${INT[f.intens].toLowerCase()} · ${t.src}`;
+  const gotC=p.carb&&!p.generic?`<p class="hit">dine produkter: ${p.gotC} g/t</p>`:'';
+  $('kpis').innerHTML=[[p.carb,'g','kulhydrat i timen',gotC],[p.mins<45?'–':p.fl,'ml','væske i timen',''],[p.mins<45?'–':p.na,'mg','natrium i timen',p.mins>=45&&!p.generic?`<p class="hit">dine produkter: ${p.gotNa} mg/t</p>`:''],[r10(p.totalC||p.carb*p.mins/60),'g','kulhydrat i alt','']]
+    .map(([n,u,l,x])=>`<div class="kpi"><div class="num">${n}<small>${n==='–'?'':u}</small></div><p>${l}</p>${x}</div>`).join('');
+  $('cond').innerHTML=[`<span><b>${dec(f.kg,0)} kg</b> ${prof.weight?'fra Strava':'antaget'}</span>`,`<span><b>${Math.round(f.temp)} °C</b> ${t.indoor?'indendørs':t.race?(t.race.date?'normal for måneden':'antaget'):t.src=='skabelon'?'antaget':'fra turen'}</span>`,`<span>Svedtab <b>${['lavt','normalt','højt'][sweat]}</b>${t.indoor?' – indendørs':''}</span>`,(f.cmax?`<span>Loft <b>${f.cmax} g/t</b> · dit valg</span>`:`<span>Niveau <b>${LVN[L.l]}</b> · ${dec(L.wk)} t/uge${L.wkg?' · '+dec(L.wkg,2)+' W/kg':''}</span>`)].join('');
+  const packTxt=[...p.pack.map(({p:q,n})=>`${n}× ${esc(q.name)}`),p.drink&&p.dServTotal?`${dec(p.dServTotal,1).replace(',0','')} portion${p.dServTotal>1?'er':''} ${esc(p.drink.name)} (${dec(p.totalF/1000)} l)`:p.nEv?`${dec(p.totalF/1000)} l væske`:''].filter(Boolean);
+  $('pack').innerHTML=packTxt.length?`<b>Pakkeliste</b>${packTxt.map(x=>`<span>${x}</span>`).join('')}`:'';
+  const T=Math.max(p.mins,1),many=p.ev.length>8;
+  $('track').innerHTML=`<div class="line"></div><div class="mk end" style="left:0"><div class="ic2"></div><div class="pin"></div>Start</div>`+
+    p.ev.map((e,i)=>{const s=e.items.find(q=>q.type!='salt');return`<div class="mk" style="left:${e.t/T*100}%"><div class="ic2">${s?icFor(s.type):dropIc}</div><div class="pin"></div>${many&&i%2?'':hm(e.t)}</div>`}).join('')+
+    `<div class="mk end" style="left:100%"><div class="ic2"></div><div class="pin"></div>Mål</div>`;
+  const dn=p.drink?esc(p.drink.name):'væske';
+  $('steps').innerHTML=p.ev.length?p.ev.map(e=>`<div class="step" style="--c:${e.items.some(q=>q.type!='salt')?'var(--fuel)':'var(--water)'}"><span class="t">${hm(e.t)}</span><div><strong>${e.items.length?qty(e.items):'Drik'}</strong><p>${e.ml} ml ${dn}${e.caf?` · ${Math.round(e.caf)} mg koffein`:''}</p></div><div class="w">${Math.round(e.c)}<small>g kulhydrat</small></div></div>`).join('')
+    :`<div class="empty"><p>Under 45 min: ingen energi nødvendig – drik efter tørst, og spis et godt måltid før og efter.</p></div>`;
+  const kg=f.kg,long=p.mins>=90,preCaf=f.caf?r10(kg*3):0;
+  const pre=[`<b>3–4 t før:</b> ${r5(kg*(long?2:1))}–${r5(kg*(long?3:1.5))} g kulhydrat (havregryn, ris, brød, banan)`,`<b>2–4 t før:</b> ${r50(kg*5)}–${r50(kg*7)} ml væske`,`<b>15–30 min før:</b> ${long?'1 gel eller en banan':'evt. en lille snack'}`];
+  if(f.caf)pre.push(`<b>45–60 min før:</b> ca. ${preCaf} mg koffein (3 mg/kg) – spring over, hvis du ikke tåler koffein`);
+  if(long&&f.intens==3)pre.unshift(`<b>36–48 t før:</b> kulhydratladning ${r10(kg*10)}–${r10(kg*12)} g om dagen`);
+  const during=p.mins<45?['<b>Vand efter tørst</b> – ingen energi nødvendig']:[
+    `<b>${p.carb} g kulhydrat/t</b>${p.carb>60?' – over 60 g/t kræver produkter med både glukose og fruktose':''}`,
+    `<b>${p.fl} ml væske/t</b> i små slurke hvert 20. min`,
+    `<b>${p.na} mg natrium/t</b>${!p.generic&&p.gotNa<p.na*.7?` – dine produkter giver kun ${p.gotNa} mg/t; scan en salttablet`:' via elektrolytter'}`];
+  if(p.mins>=75&&f.cmax)during.push(`<b>Dit loft: ${f.cmax} g/t</b> på lange løb${f.cmax>90?'. Over 90 g/t er gevinsten ikke entydigt vist – træn maven op med ca. 10 g/t hver 1.–2. uge':''}`);
+  else if(p.mins>=75){
+    during.push(f.level==2?(p.carb>90?'<b>Elite-niveau:</b> professionelle bruger 90–120 g/t. Over 90 g/t er gevinsten ikke entydigt dokumenteret – brug det kun, hvis maven er trænet til det':'<b>Elite-niveau:</b> professionelle tager op til 90–120 g/t på lange, hårde dage')
+      :`<b>${LVN[f.level]}-niveau</b> (ud fra din træningsmængde): profferne tager 90–120 g/t, fordi de kører hårdere og har trænet maven. Vil du højere, så øg med ca. 10 g/t hver 1.–2. uge på lange ture`)}
+  if(!p.generic&&p.carb&&p.gotC<p.carb*.85)during.push('<b>For lidt kulhydrat</b> med de valgte produkter – vælg flere i depotet');
+  if(preCaf+p.caf>kg*6)during.push(`<b>Koffein:</b> ${preCaf+p.caf} mg i alt er over 6 mg/kg`);
+  if(f.sport=='trail')during.push('<b>Trail:</b> planlæg påfyldning ved depoterne');
+  const post=[`<b>Inden for 1 t:</b> ${r5(kg)}–${r5(kg*1.2)} g kulhydrat`,`<b>Protein:</b> ${r5(kg*.3)} g (fx skyr, mælk, æg)`,`<b>Væske:</b> 1,5 l pr. kg tabt vægt`];
+  $('phases').innerHTML=[['Før',pre],['Under',during],['Efter',post]].map(([h,l])=>`<div class="card phase"><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
+  renderRacePrep(t,f,p);
+}
+$('cmx').addEventListener('click',e=>{const b=e.target.closest('[data-cmx]');if(!b)return;cmax=b.dataset.cmx;ls.set('vyro.cmax',cmax);renderFuel()});
+$('trips').addEventListener('click',e=>{const b=e.target.closest('[data-trip]');if(!b)return;trip=b.dataset.trip;ls.set('klar.trip',trip);renderFuel()});
+
+/* ---------- DEPOT (scan) ---------- */
+function renderProds(){
+  $('prods').innerHTML=prods.length?prods.map(p=>`<div class="prod${p.sel?' on':''}"><div class="pic">${icFor(p.type)}</div>
+    <div><strong>${esc(p.name)}</strong><p>${esc(PTYPE[p.type]||'')}${p.serving?' · '+esc(p.serving):''}</p>
+    <p class="vals">${N(p.carbs)} g KH · ${N(p.sodium)} mg Na${N(p.caffeine)?` · ${N(p.caffeine)} mg koffein`:''}${p.type=='drink'?` · ${N(p.ml)||500} ml`:''}</p></div>
+    <div class="pa"><label class="tog"><input type="checkbox" data-sel="${esc(p.id)}" ${p.sel?'checked':''}><span>Med på turen</span></label><button type="button" class="ghost sm" data-delp="${esc(p.id)}">Fjern</button></div></div>`).join('')
+    :`<div class="empty">${gelIc}${dropIc}${saltIc}<p>Dit depot er tomt. Scan dine gels, sportsdrik og salttabletter – så bygger planen på præcis dem.</p></div>`;
+}
+async function saveProd(p){
+  const i=prods.findIndex(x=>x.id==p.id);if(i>=0)prods[i]=p;else prods.push(p);
+  ls.set('klar.prods',prods);renderProds();renderFuel();
+  if(pcol){try{await pcol.doc(p.id).set(p)}catch(e){}}
+}
+$('prods').addEventListener('change',ev=>{const id=ev.target.dataset.sel;if(!id)return;const p=prods.find(x=>x.id==id);if(p)saveProd({...p,sel:ev.target.checked})});
+$('prods').addEventListener('click',async ev=>{
+  const d=ev.target.closest('[data-delp]')?.dataset.delp;if(!d)return;
+  prods=prods.filter(x=>x.id!=d);ls.set('klar.prods',prods);renderProds();renderFuel();
+  if(pcol){try{await pcol.doc(d).delete()}catch(e){}}
+});
+function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
+  img.onload=()=>{const s=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('img')),'image/jpeg',.85)};
+  img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};img.src=u})}
+const SCAN_PROMPT=`Du læser næringsdeklarationen på et billede af et sportsernæringsprodukt (energigel, sportsdrik eller kulhydratpulver, bar, chews eller salt-/elektrolyttablet).
+Returnér KUN et JSON-objekt: {"name": mærke + produktnavn + evt. smag, "type": "gel" | "drink" | "bar" | "chew" | "salt", "serving": kort beskrivelse af én portion, fx "1 gel (40 g)" eller "1 scoop (50 g) i 500 ml", "carbs": gram kulhydrat pr. portion, "sodium": mg natrium pr. portion, "caffeine": mg koffein pr. portion (0 hvis intet), "ml": anbefalet vand i ml pr. portion for drik/pulver, ellers 0}
+Regler: værdier pr. portion, ikke pr. 100 g – omregn hvis portionsstørrelsen står på pakken. Står der kun salt i gram, er natrium i mg = salt i g × 400. Er en værdi ikke synlig, skriv null. Viser billedet ikke et sådant produkt, returnér {"error": "kort forklaring på dansk"}.`;
+let sampleFn=null;
+$('scanIn').addEventListener('change',async ev=>{
+  const f=ev.target.files[0];ev.target.value='';if(!f)return;
+  if(!sampleFn){$('scanMsg').textContent='Scanning virker, når Vyro er åben i Claude.';return}
+  $('scanMsg').textContent='Læser etiketten …';$('scanBtn').classList.add('busy');
+  try{
+    const r=await sampleFn.json(SCAN_PROMPT,{images:[await shrink(f)],modelTier:'default'});
+    if(!r||r.error){$('scanMsg').textContent=(r&&r.error?String(r.error):'Kunne ikke læse etiketten')+' – prøv et skarpere billede af næringsdeklarationen.';return}
+    const t=['gel','drink','bar','chew','salt'].includes(r.type)?r.type:'gel';
+    const miss=[r.carbs==null&&'kulhydrat',r.sodium==null&&'natrium'].filter(Boolean);
+    const p={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:String(r.name||'Produkt').slice(0,80),type:t,serving:String(r.serving||'').slice(0,80),
+      carbs:N(r.carbs),sodium:N(r.sodium),caffeine:N(r.caffeine),ml:t=='drink'?(N(r.ml)||500):0,sel:true,at:Date.now()};
+    await saveProd(p);
+    $('scanMsg').textContent=`${p.name} er tilføjet og valgt.`+(miss.length?` ${miss.join(' og ')} kunne ikke læses og er sat til 0 – scan gerne igen tættere på.`:'');
+  }catch(e){
+    $('scanMsg').textContent=e&&e.code=='rate_limited'?'For mange scanninger lige nu – vent lidt.':'Scanningen mislykkedes. Prøv igen med et skarpere billede.';
+  }finally{$('scanBtn').classList.remove('busy')}
+});
+
+/* ---------- CONNECTORS ---------- */
+const ATHLETE_URL='https://www.athletedata.health/dashboard/billing';
+let mcp=null;
+function errText(server,e){
+  const c=e&&e.code;
+  if(c=='needs_reauth')return`Forbind ${server} igen under claude.ai → Indstillinger → Connectors.`;
+  if(c=='server_not_connected'||c=='selection_required')return`${server} er ikke forbundet. Tilføj den under claude.ai → Indstillinger → Connectors.`;
+  if(c=='approval_required')return`${server} kræver din godkendelse – tryk på opdater.`;
+  if(c=='not_in_manifest'||c=='blocked_by_policy')return`Adgang til ${server} er slået fra for denne app.`;
+  if(c=='held_export')return e.message||`${server} er ikke tilgængelig her.`;
+  return`${server} kunne ikke opdateres lige nu.`;
+}
+const setBadge=(ids,txt,cls)=>ids.forEach(id=>{const el=$(id);if(!el)return;el.textContent=txt;el.className='badge'+(cls?' '+cls:'')});
+const SOFT=['server_unavailable','upstream_error','rate_limited','tool_error','response_too_large'];
+async function call(server,tool,input,refresh){
+  const o={cache:{staleTime:refresh?0:15*60e3,gcTime:7*864e5,refresh:!!refresh}};
+  try{return await mcp.callTool(server,tool,input,o)}
+  catch(e){if(e&&e.retryable){await new Promise(r=>setTimeout(r,Math.min(e.retryAfterMs||1500+Math.random()*1500,8000)));return mcp.callTool(server,tool,input,o)}throw e}
+}
+const findArr=(o,key,d=0)=>{if(!o||typeof o!='object'||d>4)return null;if(Array.isArray(o[key]))return o[key];for(const v of Object.values(o)){const r=findArr(v,key,d+1);if(r)return r}return null};
+const findVal=(o,key,d=0)=>{if(!o||typeof o!='object'||d>4)return undefined;if(o[key]!=null&&typeof o[key]!='object')return o[key];for(const v of Object.values(o)){const r=findVal(v,key,d+1);if(r!==undefined)return r}return undefined};
+const zonesOf=a=>(a||[]).map(z=>({zone:N(z.zone),min:N(z.min),max:z.max!=null?N(z.max):null})).filter(z=>z.zone);
+async function loadProfile(refresh){
+  const [p,z]=await Promise.allSettled([call('Strava','get_athlete_profile',{},refresh),call('Strava','get_athlete_zones',{},refresh)]);
+  if(p.status=='fulfilled'){const pl=p.value.payload||{};const w=Number(findVal(pl,'weight'));if(w>30&&w<250)prof.weight=w;const n=findVal(pl,'first_name');if(n)prof.name=String(n).slice(0,40)}
+  if(z.status=='fulfilled'){const pl=z.value.payload||{};const f=Number(findVal(pl,'ftp'));if(f>50&&f<700){prof.ftp=Math.round(f);prof.ftpEst=!!findVal(pl,'ftp_is_estimated')}
+    const hr=zonesOf(findArr(pl,'heart_rate_zones'));if(hr.length)prof.hr=hr;const pz=zonesOf(findArr(pl,'power_zones'));if(pz.length)prof.pz=pz}
+  ls.set('klar.prof',prof);
+}
+async function loadStrava(refresh){
+  setBadge(['stStat'],'Strava: henter …');
+  const pp=loadProfile(refresh).catch(()=>{});
+  try{
+    let after=null,all=[],stamp=Date.now();
+    for(let pg=0;pg<6;pg++){
+      const inp={first:100,range_start:dkey(ago(150))+'T00:00:00',use_preferred_units:true};if(after)inp.after=after;
+      const r=await call('Strava','list_activities',inp,refresh);const pl=r.payload||{};
+      if(r.cache)stamp=Math.min(stamp,r.cache.storedAt);
+      all=all.concat(Array.isArray(pl.activities)?pl.activities:[]);
+      if(!pl.has_next_page||!pl.end_cursor)break;after=pl.end_cursor;
+    }
+    acts=all.map(x=>{const s=x.summary||{},sp=String(x.sport_type||''),mins=Math.round(N(s.moving_time)/60),dm=N(s.distance);
+      return{id:String(x.id),name:String(x.name||'Aktivitet'),sport:sp,date:String(x.start_local||'').slice(0,10),mins,
+        re:s.relative_effort!=null?Math.round(N(s.relative_effort)):Math.round(mins*.6),km:dm>1000?dm/1000:dm,elev:N(s.elevation_gain),
+        temp:x.weather&&x.weather.temperature!=null?Number(x.weather.temperature):null,
+        virtual:/^Virtual/.test(sp),zwift:/zwift/i.test(String(x.name||''))||/^Virtual/.test(sp)}})
+      .filter(a=>/^\d{4}-\d{2}-\d{2}$/.test(a.date)).sort((a,b)=>b.date.localeCompare(a.date));
+    loads={};acts.forEach(x=>{loads[x.date]=(loads[x.date]||0)+x.re});
+    stOk=true;setBadge(['stStat'],'Strava '+timeOf(stamp),'ok');setBadge(['cnSt'],'Forbundet','ok');
+    const zw=acts.filter(a=>a.zwift);setBadge(['cnZw'],zw.length?`${zw.length} ture`:'Ingen ture',zw.length?'ok':'');
+  }catch(e){
+    if(!SOFT.includes(e&&e.code)){acts=[];loads={};stOk=false}
+    setBadge(['stStat'],'Strava: '+(stOk?'ikke opdateret':'ikke forbundet'),'warn');setBadge(['cnSt'],errText('Strava',e),'warn');setBadge(['cnZw'],'Kommer via Strava','warn');
+  }
+  await pp;
+  $('pSrc').textContent=prof.weight||prof.ftp?'Vægt, FTP og zoner hentes automatisk fra Strava':'Forbind Strava for vægt, FTP og zoner';
+  renderAll();
+}
+/* Garmin via athletedata */
+const rowsOf=(pl,keys)=>{if(Array.isArray(pl))return pl;if(pl&&typeof pl=='object'){for(const k of keys)if(Array.isArray(pl[k]))return pl[k];for(const v of Object.values(pl))if(Array.isArray(v)&&v.length&&v[0]&&typeof v[0]=='object')return v}return null};
+const pick=(o,ks)=>{for(const k of ks){const v=o&&o[k];if(v!=null&&v!==''&&!isNaN(Number(v)))return Number(v)}return null};
+const rowDate=r=>String(r.date||r.day||r.wake_date||r.calendarDate||'').slice(0,10);
+function sleepH(r){
+  let v=pick(r,['sleepHours','sleep_hours','totalSleepHours']);if(v!=null)return v;
+  v=pick(r,['sleepMinutes','sleep_minutes','totalSleepMinutes','sleepDurationMinutes']);if(v!=null)return v/60;
+  v=pick(r,['sleepSeconds','sleep_seconds','totalSleepSeconds','sleepDurationSeconds']);if(v!=null)return v/3600;
+  v=pick(r,['sleep','sleepDuration','totalSleep']);if(v==null)return null;return v>1000?v/3600:v>24?v/60:v;
+}
+function gaNotSetUp(msg){
+  garmin={};planned=[];gaState='none';
+  setBadge(['gaStat'],'Garmin: ikke aktiv','warn');setBadge(['cnGa'],msg||'Ikke aktiv','warn');
+  $('gaBody').innerHTML=`<div class="empty"><p>Garmin er forbundet i athletedata, men data kræver en aktiv plan dér. Start prøveperioden, så kommer søvn, HRV, hvilepuls og dit træningsprogram automatisk med – og du kan sende pas til Zwift og Garmin. <a href="${ATHLETE_URL}" target="_blank" rel="noopener">Aktivér athletedata</a></p></div>`;
+  $('gaPlan').innerHTML='';
+}
+async function loadGarmin(refresh){
+  setBadge(['gaStat'],'Garmin: henter …');
+  try{
+    const r=await call('athletedata','get_daily_metrics',{days:42},refresh);
+    const rows=rowsOf(r.payload,['rows','days','data','metrics','daily'])||[];
+    const HK=['hrv','hrvRmssd','hrv_rmssd','avgHrv','hrvMs','lastNightAvgHrv'],RK=['restingHr','restingHR','rhr','resting_hr','restingHeartRate'];
+    const g={};rows.forEach(x=>{const k=rowDate(x);if(!/^\d{4}-\d{2}-\d{2}$/.test(k))return;const s=sleepH(x);
+      const v={hrv:pick(x,HK),rhr:pick(x,RK),sleep:s!=null?Math.round(s*4)/4:null};if(v.hrv!=null||v.rhr!=null||v.sleep!=null)g[k]=v});
+    if(!Object.keys(g).length){gaNotSetUp();renderAll();return}
+    garmin=g;gaState='ok';
+    setBadge(['gaStat'],'Garmin '+timeOf(r.cache?r.cache.storedAt:Date.now()),'ok');setBadge(['cnGa'],'Forbundet','ok');
+    const k=g[today]?today:Object.keys(g).sort().pop(),v=g[k],ga=garminAt(k)||{};
+    const t=(n,u,l,b)=>`<div class="k"><div class="num">${n==null?'–':esc(String(n).replace('.',','))}<small>${u}</small></div><p>${l}${b!=null&&n!=null?` <span class="mute">· snit ${dec(b,0)}</span>`:''}</p></div>`;
+    $('gaBody').innerHTML=`<div class="kp">${t(v.sleep,'t','Søvn',ga.sleepb)}${t(v.hrv,'ms','HRV',ga.hrvb)}${t(v.rhr,'bpm','Hvilepuls',ga.rhrb)}</div>${k!=today?`<p class="note">Seneste data: ${esc(fmtLong(k))}</p>`:''}`;
+  }catch(e){
+    if(SOFT.includes(e&&e.code)&&gaState=='ok')setBadge(['gaStat'],'Garmin: ikke opdateret','warn');
+    else gaNotSetUp(e&&e.code&&!SOFT.includes(e.code)?errText('athletedata',e):'');
+  }
+  if(gaState=='ok'){
+    try{
+      const r=await call('athletedata','get_planned_workouts',{start_date:today,end_date:dkey(ago(-6))},refresh);
+      const rows=rowsOf(r.payload,['sessions','workouts','planned','items','plan'])||[];
+      planned=rows.map(x=>({date:rowDate(x),title:String(x.title||x.name||'Træning'),sport:String(x.sport||x.type||''),
+        mins:pick(x,['durationMinutes','duration_min','targetDurationMinutes','plannedDurationMinutes'])??(pick(x,['durationSeconds','targetDurationSeconds'])!=null?Math.round(pick(x,['durationSeconds','targetDurationSeconds'])/60):null)}))
+        .filter(x=>x.date>=today).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,4);
+      $('gaPlan').innerHTML=planned.length?`<h3 style="margin:14px 0 8px">Fra dit træningsprogram</h3><div class="list">`+planned.map(x=>`<div class="it"><div class="ic" style="background:var(--water)">${IC[kindOf(x.sport)]}</div><div><strong>${esc(x.title)}</strong><p>${x.date==today?'I dag':esc(fmtLong(x.date))}${x.mins?' · '+hm(x.mins):''}</p></div><span></span></div>`).join('')+'</div>':'';
+    }catch(e){$('gaPlan').innerHTML=''}
+  }
+  renderAll();
+}
+async function loadAll(refresh){
+  if(!mcp){setBadge(['stStat','gaStat'],'Kun i Claude','warn');setBadge(['cnSt','cnZw','cnGa'],'Åbn appen i Claude','warn');gaNotSetUp('Åbn appen i Claude');renderAll();return}
+  $('refresh').disabled=true;$('refresh').classList.add('busy');
+  await Promise.all([loadStrava(refresh),loadGarmin(refresh),loadPower(refresh)]);
+  $('refresh').disabled=false;$('refresh').classList.remove('busy');
+}
+$('refresh').addEventListener('click',()=>loadAll(true));
+function renderAll(){renderToday();renderTrend();renderFuel();renderProfile()}
+

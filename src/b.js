@@ -1,0 +1,277 @@
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseKey=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return d};
+const today=dkey(new Date());
+const DAYS=['søn','man','tir','ons','tor','fre','lør'];
+const fmtLong=k=>parseKey(k).toLocaleDateString('da-DK',{weekday:'long',day:'numeric',month:'long'});
+const fmtShort=k=>parseKey(k).toLocaleDateString('da-DK',{day:'numeric',month:'short'});
+const N=v=>Math.max(0,Number(v)||0);
+const hm=m=>{m=Math.round(m);return Math.floor(m/60)+":"+pad(m%60)};
+const dec=(v,d=1)=>Number(v).toFixed(d).replace('.',',');
+const timeOf=ms=>new Date(ms).toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'});
+const HEX={go:'#3ddc97',easy:'#ffc542',rest:'#ff5d6c'};
+const colOf=s=>s>=67?HEX.go:s>=45?HEX.easy:HEX.rest;
+const r5=v=>Math.round(v/5)*5,r10=v=>Math.round(v/10)*10,r50=v=>Math.round(v/50)*50;
+/* sportsikoner */
+const IC={
+ bike:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9.5 9h6l3 7.5M9.5 9 12 16.5h-6.5M14 6h2.5l-1 3"/></svg>',
+ run:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14.5" cy="4.5" r="2"/><path d="m8 21 3-5.5 3 2.5v4M6 11l3-3 4 1 2 3.5 3 1M11 15.5 9.5 12"/></svg>',
+ other:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>'};
+const kindOf=s=>/Ride|Bike|Cycl|Velo/.test(s)?'bike':/Run|Walk|Hike/.test(s)?'run':'other';
+const KCOL={bike:'#fc5200',run:'#4fb3ff',other:'#b18cff'};
+
+/* ---------- DATA ---------- */
+let acts=[],loads={},garmin={},planned=[],stOk=false,gaState='loading';
+let prof=ls.get('klar.prof',{weight:null,ftp:null,hr:[],pz:[],name:'',ftpEst:false});
+const FTP=()=>prof.ftp||250,KG=()=>prof.weight||75;
+
+/* ---------- MODEL ---------- */
+function pmc(){
+  const out={},start=150;const first=[];for(let i=start;i>start-14;i--)first.push(loads[dkey(ago(i))]||0);
+  let ctl=first.reduce((a,b)=>a+b,0)/14,atl=ctl;
+  for(let i=start;i>=0;i--){const k=dkey(ago(i));out[k]={ctl,atl,tsb:ctl-atl,y:loads[dkey(ago(i+1))]||0,L:loads[k]||0};const L=loads[k]||0;ctl+=(L-ctl)/42;atl+=(L-atl)/7}
+  return out;
+}
+function garminAt(k){
+  if(!garmin[k])return null;
+  const ks=Object.keys(garmin),kd=parseKey(k),inR=(lo,hi)=>ks.filter(x=>{const d=Math.round((kd-parseKey(x))/864e5);return d>=lo&&d<=hi});
+  const avg=(arr,f,min)=>{const v=arr.map(x=>garmin[x][f]).filter(v=>v!=null);return v.length>=min?v.reduce((a,b)=>a+b,0)/v.length:null};
+  const w7=inR(0,6),w3=inR(0,2),base=inR(7,34);
+  return{hrv:avg(w7,'hrv',3),rhr:avg(w3,'rhr',1),sleep:avg(w3,'sleep',1),hrvb:avg(base,'hrv',5),rhrb:avg(base,'rhr',5)};
+}
+function readiness(k,P){
+  const parts=[];const p=P[k];const g=garminAt(k);
+  if(g&&g.hrv!=null&&g.hrvb)parts.push({k:'HRV (7 dage)',w:.3,s:clamp(55+(g.hrv-g.hrvb)/g.hrvb*400)});
+  if(g&&g.rhr!=null&&g.rhrb)parts.push({k:'Hvilepuls (3 dage)',w:.15,s:clamp(70-(g.rhr-g.rhrb)*10)});
+  if(g&&g.sleep!=null)parts.push({k:'Søvn (3 dage)',w:.15,s:clamp((g.sleep-4)/4*100)});
+  if(stOk&&p){parts.push({k:'Form',w:.3,s:clamp(70+p.tsb*1.2)});parts.push({k:'Gårsdagens effort',w:.1,s:clamp(100-p.y*.55)})}
+  if(!parts.length)return null;
+  const W=parts.reduce((a,x)=>a+x.w,0);
+  const total=Math.round(parts.reduce((a,x)=>a+x.s*x.w,0)/W);
+  let v=total>=67?'go':total>=45?'easy':'rest';
+  const pct=g&&g.hrv!=null&&g.hrvb?(g.hrv-g.hrvb)/g.hrvb:0;
+  if(pct<-.12||(p&&p.tsb<-35))v='rest';
+  else if((pct<-.06||(g&&g.sleep!=null&&g.sleep<5)||(p&&p.tsb<-20))&&v=='go')v='easy';
+  return{total,v,parts,p,g};
+}
+const TXT={
+ go:['Træn','Grønt lys. Du er restitueret og klar til et kvalitetspas.'],
+ easy:['Let træning','Lidt træthed i kroppen. Hold intensiteten nede og byg base.'],
+ rest:['Hvil','Kroppen beder om restitution. Hvile nu giver mere end et hårdt pas.']};
+
+/* ---------- DAGENS PAS ---------- */
+const WU=[[8,50,65,'Opvarmning'],[3,70,80,'Opvarmning']],CD=[[8,45,58,'Nedkøling']];
+const LIB={
+ go:[
+  {n:'VO2max 5 × 4 min',why:'Du er frisk – brug det på højintensitet, der løfter dit loft.',s:[...WU,{r:3,w:[1,95,105,'Åbner'],p:[1,50,58]},{r:5,w:[4,108,118,'VO2max'],p:[4,50,60]},...CD]},
+  {n:'Sweet spot 3 × 12 min',why:'Meget arbejde lige under tærsklen – stor effekt for lav pris.',s:[...WU,{r:3,w:[12,88,93,'Sweet spot'],p:[5,50,60]},...CD]},
+  {n:'Tærskel 2 × 15 min',why:'Grønt lys til lange tærskelintervaller, der løfter din FTP.',s:[...WU,{r:2,w:[15,95,102,'Tærskel'],p:[6,50,60]},...CD]},
+  {n:'Tærskel 3 × 9 min',why:'Kortere tærskelblokke med høj kvalitet.',s:[...WU,{r:3,w:[9,96,105,'Tærskel'],p:[5,50,60]},...CD]},
+  {n:'Tempo 2 × 20 min',why:'Lange tempoblokke bygger den aerobe motor – kernen i grundtræningen.',s:[...WU,{r:2,w:[20,80,88,'Tempo'],p:[5,55,65]},...CD]}],
+ easy:[
+  {n:'Udholdenhed',why:'Byg aerob base uden at grave et hul.',fill:true,s:[[10,50,62,'Opvarmning'],[40,62,72,'Zone 2'],[8,45,58,'Nedkøling']]},
+  {n:'Let tempo 3 × 8 min',why:'Lidt tempo, men hold dig fra det røde.',s:[...WU,{r:3,w:[8,76,85,'Tempo'],p:[4,50,60]},...CD]},
+  {n:'Kadence og teknik',why:'Roligt pas med fokus på tråd og teknik.',s:[[10,50,62,'Opvarmning'],{r:6,w:[2,60,70,'Høj kadence'],p:[3,55,65]},[10,62,70,'Zone 2'],...CD]}],
+ rest:[
+  {n:'Restitution',why:'Helst hviledag – ellers maks. 30 min meget let.',s:[[30,40,55,'Meget let']]},
+  {n:'Hviledag',why:'Fuld hvile i dag giver mest. Gå en tur og sov godt.',s:[]}]};
+const ZONES=[[56,'Z1 Restitution','#6b7d8c'],[76,'Z2 Udholdenhed','#4fb3ff'],[91,'Z3 Tempo','#3ddc97'],[106,'Z4 Tærskel','#ffc542'],[121,'Z5 VO2max','#ff8a3d'],[151,'Z6 Anaerob','#ff5d6c'],[9999,'Z7 Sprint','#b18cff']];
+const zoneOf=p=>ZONES.find(z=>p<z[0]);
+function mainSport(){let b=0,r=0;acts.forEach(a=>{const k=kindOf(a.sport);if(k=='bike')b+=a.mins;else if(k=='run')r+=a.mins});return r>b*1.2?'run':'bike'}
+function typical(){const s=mainSport(),m=acts.filter(a=>kindOf(a.sport)==s&&a.mins>=20).map(a=>a.mins).sort((a,b)=>a-b);return m.length?clamp(r5(m[Math.floor(m.length/2)]),45,120):60}
+let woPick=null,woKey='';
+function flat(w,T){
+  const out=[];
+  w.s.forEach(x=>{if(Array.isArray(x)){let m=x[0];if(w.fill&&x[3]=='Zone 2')m=Math.max(15,T-18);out.push({min:m,lo:x[1],hi:x[2],n:x[3]})}
+    else for(let i=0;i<x.r;i++){out.push({min:x.w[0],lo:x.w[1],hi:x.w[2],n:x.w[3]});out.push({min:x.p[0],lo:x.p[1],hi:x.p[2],n:'Pause'})}});
+  return out;
+}
+function woFor(v){
+  const ok=v=='go'?season().cur.go:null,f=ok?LIB[v].filter(w=>ok.includes(w.n)):[],list=f.length?f:LIB[v],d=parseKey(today),doy=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
+  const k=v+today;if(woKey!=k){woKey=k;woPick=doy%list.length}
+  return list[woPick%list.length];
+}
+const runZ=p=>p<56?1:p<76?2:p<91?3:p<106?4:5;
+function hrRange(z){const h=(prof.hr||[]).find(x=>x.zone==z);return h?`${h.min||'<'}${h.max?'–'+h.max:'+'} bpm`:`zone ${z}`}
+const tssOf=st=>Math.round(st.reduce((a,x)=>a+x.min/60*((x.lo+x.hi)/200)**2*100,0));
+function renderWorkout(r){
+  const card=$('wo');if(!r){card.hidden=true;return}card.hidden=false;
+  const w=woFor(r.v),T0=typical(),st=flat(w,T0),bike=mainSport()=='bike',ftp=FTP();
+  const T=st.reduce((a,x)=>a+x.min,0),tss=tssOf(st);
+  const avgW=T?Math.round(st.reduce((a,x)=>a+x.min*(x.lo+x.hi)/2,0)/T*ftp/100):0;
+  const kj=Math.round(avgW*T*60/1000);
+  $('woTitle').textContent=(bike?'':'Løb · ')+w.n;$('woWhy').textContent=w.why+(bike?` Mål sat ud fra din FTP på ${ftp} W.`:' Mål er dine pulszoner fra Strava.');
+  $('woBadge').textContent='Dagens træningspas · '+TXT[r.v][0];$('woBadge').style.cssText=`background:${HEX[r.v]};color:#0b0f13;border-color:${HEX[r.v]}`;
+  if(!st.length){$('woProf').innerHTML=`<div class="empty" style="width:100%;align-self:center"><p>Ingen træning i dag. Gå en tur på 20–30 min, spis godt og gå tidligt i seng.</p></div>`;['woStats','woSteps','woLeg','woAxis'].forEach(i=>$(i).innerHTML='');$('woActs').hidden=true;$('woMsg').textContent='';return}
+  $('woActs').hidden=false;
+  const top=Math.max(130,...st.map(x=>x.hi+8));
+  $('woProf').innerHTML=`<div class="ftp" style="bottom:${100/top*100}%"><span>${bike?'FTP '+ftp+' W':'Tærskel'}</span></div>`+st.map(x=>{const m=(x.lo+x.hi)/2,z=zoneOf(m);return`<i title="${esc(x.n)} · ${x.min} min" style="flex:${x.min} 1 0;height:${Math.round(m/top*100)}%;--c:${z[2]}"></i>`}).join('');
+  $('woAxis').innerHTML=`<span>0:00</span><span>${hm(Math.round(T/2))}</span><span>${hm(T)}</span>`;
+  const used=[...new Set(st.map(x=>zoneOf((x.lo+x.hi)/2)))].sort((a,b)=>a[0]-b[0]);
+  $('woLeg').innerHTML=used.map(z=>{const mins=st.filter(x=>zoneOf((x.lo+x.hi)/2)===z).reduce((a,x)=>a+x.min,0);return`<span><i style="background:${z[2]}"></i>${z[1]} · ${mins} min</span>`}).join('');
+  const k=(n,u,l)=>`<div class="k"><div class="num">${n}${u?`<small>${u}</small>`:''}</div><p>${l}</p></div>`;
+  $('woStats').innerHTML=[k(hm(T),'','Varighed'),k(tss,'','Belastning (TSS)'),bike?k(avgW,'W','Gns. watt'):k('Z'+runZ(Math.max(...st.map(x=>x.hi))),'','Højeste pulszone'),bike?k(kj,'kJ','Arbejde'):k(st.filter(x=>x.lo>=76&&x.n!='Pause').reduce((a,x)=>a+x.min,0),'min','Kvalitetstid')].join('');
+  const rows=[];w.s.forEach(x=>{if(Array.isArray(x)){const m=w.fill&&x[3]=='Zone 2'?Math.max(15,T0-18):x[0];rows.push({t:hm(m),n:x[3],lo:x[1],hi:x[2],sub:''})}else rows.push({t:`${x.r} ×`,n:`${x.w[0]} min ${x.w[3].toLowerCase()}`,lo:x.w[1],hi:x.w[2],sub:`${x.p[0]} min pause ved ${Math.round(x.p[1]*ftp/100)}–${Math.round(x.p[2]*ftp/100)} W`})});
+  $('woSteps').innerHTML=rows.map(x=>{const z=zoneOf((x.lo+x.hi)/2);
+    const tg=bike?`<div class="w">${Math.round(x.lo*ftp/100)}–${Math.round(x.hi*ftp/100)}<small>watt · ${x.lo}–${x.hi} %</small></div>`:`<div class="w">Z${runZ((x.lo+x.hi)/2)}<small>${hrRange(runZ((x.lo+x.hi)/2))}</small></div>`;
+    return`<div class="step" style="--c:${z[2]}"><span class="t">${x.t}</span><div><strong>${esc(x.n)}</strong><p>${esc(z[1])}${x.sub&&bike?' · '+esc(x.sub):x.sub?' · '+esc(x.sub.replace(/ ved .*/,'')):''}</p></div>${tg}</div>`}).join('');
+  $('woFuel').dataset.mins=T;$('woFuel').dataset.int=r.v=='go'?2:r.v=='easy'?1:0;
+}
+$('woNext').addEventListener('click',()=>{const r=readiness(today,pmc());if(!r)return;woPick++;$('woMsg').textContent='';renderWorkout(r)});
+$('woFuel').addEventListener('click',()=>{trip='wo';ls.set('klar.trip',trip);renderFuel();location.hash='fuel'});
+function blocksFor(w,bike){
+  const leaf=(x,kind)=>{const b={kind,durationSec:Math.round(x[0]*60)};if(x[3])b.label=String(x[3]).slice(0,60);if(bike)b.targetFtpPct=[x[1],x[2]];else b.targetHrZone=runZ((x[1]+x[2])/2);return b};
+  const T0=typical();
+  return w.s.map((x,i)=>Array.isArray(x)?leaf(w.fill&&x[3]=='Zone 2'?[Math.max(15,T0-18),x[1],x[2],x[3]]:x,i==0?'warmup':i==w.s.length-1?'cooldown':'steady')
+    :{kind:'interval',repeats:x.r,label:x.w[3],work:leaf(x.w,'steady'),rest:leaf([x.p[0],x.p[1],x.p[2],'Pause'],'rest')});
+}
+async function pushWo(provider){
+  const r=readiness(today,pmc());if(!r||!mcp)return;
+  const w=woFor(r.v),bike=mainSport()=='bike';
+  const btns=[$('woZwift'),$('woGarmin')];btns.forEach(b=>b.disabled=true);
+  $('woMsg').textContent=`Sender til ${provider=='zwift'?'Zwift':'Garmin'} …`;
+  try{
+    await mcp.callTool('athletedata','push_workout_to_watch',Object.assign({date:today,provider,sport:bike?(provider=='zwift'?'VirtualRide':'Ride'):'Run',title:w.n,description:w.why,target_load:tssOf(flat(w,typical())),workout_blocks:{blocks:blocksFor(w,bike)}},provider=='zwift'?{indoor:true}:{}),{cache:false});
+    $('woMsg').textContent=provider=='zwift'?'Sendt ✓ Passet ligger på din Zwift-forside i dag.':'Sendt ✓ Passet kommer på uret ved næste synkronisering.';
+  }catch(e){
+    const c=e&&e.code;
+    $('woMsg').textContent=c=='tool_error'?`Kunne ikke sendes: ${String(e.message||'').slice(0,220)}`
+      :c=='server_unavailable'||c=='upstream_error'?'Uvist om passet nåede frem – tjek appen, før du sender igen.':errText('athletedata',e);
+  }finally{btns.forEach(b=>b.disabled=false)}
+}
+$('woZwift').addEventListener('click',()=>pushWo('zwift'));
+$('woGarmin').addEventListener('click',()=>pushWo('garmin'));
+
+/* ---------- I DAG ---------- */
+{const h=new Date().getHours();$('hi').textContent=h<10?'Godmorgen':h<18?'Goddag':'Godaften'}
+$('todayDate').textContent=fmtLong(today).replace(/^./,c=>c.toUpperCase());
+function renderToday(){
+  const P=pmc(),r=readiness(today,P),p=P[today];
+  if(prof.name)$('hi').textContent=$('hi').textContent.split(',')[0]+', '+prof.name;
+  const arc=$('arc');
+  if(!r){
+    $('score').textContent='–';$('verdict').style.color='';$('factors').innerHTML='';arc.style.strokeDashoffset=540.35;
+    const waiting=gaState=='loading'&&!stOk;
+    $('verdict').textContent=waiting?'Henter data …':'Ingen data endnu';
+    $('rec').textContent=waiting?'Vyro henter din træning fra Strava og Zwift og din søvn og HRV fra Garmin.':'Forbind Strava (se Profil), så beregnes din readiness automatisk hver dag.';
+  }else{
+    const c=HEX[r.v];
+    $('score').textContent=r.total;$('verdict').textContent=TXT[r.v][0];$('verdict').style.color=c;
+    $('rec').textContent=TXT[r.v][1]+(r.g?'':' Beregnet ud fra din træning – søvn og HRV kommer med, når Garmin-data er aktive.');
+    $('rg0').setAttribute('stop-color',c);$('rg1').setAttribute('stop-color',r.v=='go'?'#4fb3ff':r.v=='easy'?'#ff8a3d':'#b18cff');
+    arc.style.strokeDashoffset=540.35*(1-r.total/100);$('hl').style.setProperty('--glow',c);
+    $('factors').innerHTML=r.parts.map(x=>`<div class="f"><span>${x.k}</span><div class="bar"><i style="width:${Math.round(x.s)}%;background:${colOf(x.s)}"></i></div><span>${Math.round(x.s)}</span></div>`).join('');
+  }
+  const k=(n,u,l,c)=>`<div class="k"><div class="num"${c?` style="color:${c}"`:''}>${n}${u?`<small>${u}</small>`:''}</div><p>${l}</p></div>`;
+  $('hl').hidden=!!r;$('hl').classList.toggle('mt',false);
+  renderWorkout(r);renderWeek();renderStatus(P);renderPlan();
+  const rec=acts.slice(0,6);
+  $('stList').innerHTML=rec.length?rec.map(x=>{const kd=kindOf(x.sport);return`<div class="it"><div class="ic" style="background:${x.zwift?'var(--fuel)':KCOL[kd]}">${IC[kd]}</div><div><strong>${esc(x.name)}</strong><p>${esc(fmtShort(x.date))} · ${hm(x.mins)}${x.km?' · '+dec(x.km)+' km':''}${x.zwift?' · Zwift':''}</p></div><div class="re">${x.re}<small>effort</small></div></div>`}).join('')
+    :`<div class="empty"><p>${stOk?'Ingen aktiviteter de sidste 8 uger.':'Din træning fra Strava vises her.'}</p></div>`;
+}
+function weekStart(d){const x=new Date(d);const wd=(x.getDay()+6)%7;x.setDate(x.getDate()-wd);return x}
+function renderWeek(){
+  const ws=dkey(weekStart(new Date())),pws=dkey(weekStart(ago(7)));
+  const inW=a=>a.date>=ws,inP=a=>a.date>=pws&&a.date<ws;
+  const sum=(f,fn)=>acts.filter(f).reduce((a,x)=>a+fn(x),0);
+  const cur={m:sum(inW,x=>x.mins),km:sum(inW,x=>x.km||0),n:acts.filter(inW).length,re:sum(inW,x=>x.re)};
+  const prv={m:sum(inP,x=>x.mins),re:sum(inP,x=>x.re)};
+  $('wkRange').textContent=`fra ${fmtShort(ws)}`;
+  const delta=(a,b)=>b?`<small style="color:${a>=b?'var(--go)':'var(--mute)'}">${a>=b?'▲':'▼'}</small>`:'';
+  const k=(n,l)=>`<div class="k"><div class="num">${n}</div><p>${l}</p></div>`;
+  $('wkK').innerHTML=stOk?[k(hm(cur.m)+delta(cur.m,prv.m),'Tid'),k(Math.round(cur.km)+'<small>km</small>','Distance'),k(cur.n,'Ture'),k(cur.re+delta(cur.re,prv.re),'Effort')].join(''):k('–','Venter på Strava');
+  const by={bike:0,run:0,other:0};acts.filter(inW).forEach(a=>by[kindOf(a.sport)]+=a.mins);
+  const tot=by.bike+by.run+by.other;
+  $('wkSplit').innerHTML=tot?Object.entries(by).filter(e=>e[1]).map(([kd,m])=>`<i style="width:${m/tot*100}%;background:${KCOL[kd]}"></i>`).join(''):'';
+  $('wkSplitL').innerHTML=tot?Object.entries(by).filter(e=>e[1]).map(([kd,m])=>`<span><i class="dot" style="background:${KCOL[kd]}"></i>${{bike:'Cykling',run:'Løb',other:'Andet'}[kd]} <b>${hm(m)}</b></span>`).join('')+(prv.m?`<span>Sidste uge <b>${hm(prv.m)}</b></span>`:''):'<span>Ingen træning endnu i denne uge</span>';
+}
+
+/* ---------- UDVIKLING ---------- */
+let hrvDays=[];
+function renderTrend(){
+  const P=pmc(),days=[];for(let i=13;i>=0;i--)days.push(dkey(ago(i)));
+  const rs=days.map(k=>readiness(k,P));
+  $('bars').innerHTML=days.map((k,i)=>{const r=rs[i];return`<div><i style="height:${r?Math.max(4,r.total):0}%;background:${r?HEX[r.v]:'transparent'}">${r?`<b>${r.total}</b>`:''}</i><small>${DAYS[parseKey(k).getDay()].slice(0,2)}</small></div>`}).join('');
+  const p=P[today],p6=P[dkey(ago(41))];
+  renderPower();
+  // ugebelastning 8 uger
+  const wks=[];for(let i=7;i>=0;i--){const s=weekStart(ago(i*7)),e=new Date(s);e.setDate(e.getDate()+7);const sk=dkey(s),ek=dkey(e);
+    const a=acts.filter(x=>x.date>=sk&&x.date<ek);wks.push({k:sk,re:a.reduce((t,x)=>t+x.re,0),m:a.reduce((t,x)=>t+x.mins,0)})}
+  const mx=Math.max(100,...wks.map(w=>w.re));
+  $('wbars').innerHTML=wks.map((w,i)=>`<div><i style="height:${Math.round(w.re/mx*100)}%;background:${i==wks.length-1?'var(--go)':'var(--strava)'}">${w.re?`<b>${w.re}</b>`:''}</i><small>${i==wks.length-1?'nu':'u'+isoWeek(parseKey(w.k))}</small></div>`).join('');
+  $('wbarsN').textContent=stOk?`Snit ${hm(Math.round(wks.slice(0,7).reduce((a,w)=>a+w.m,0)/7))} pr. uge de sidste 7 uger.`:'';
+  drawPmc(P);
+  hrvDays=days;$('hrvw').hidden=!days.some(k=>garmin[k]&&garmin[k].hrv!=null);if(!$('hrvw').hidden)drawHrv();
+}
+function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y)/864e5+1)/7)}
+function drawPmc(P){
+  const svg=$('pmcsvg'),W=svg.clientWidth||700,H=260,L=34,R=86,T=16,B=26;
+  if(!stOk){svg.innerHTML=`<text x="${W/2}" y="${H/2}" fill="#93a1ad" text-anchor="middle" font-size="14">Grafen vises, når Strava er forbundet</text>`;return}
+  const days=[];for(let i=83;i>=0;i--)days.push(dkey(ago(i)));
+  const v=days.map(k=>P[k]);
+  const mx=Math.max(20,...v.map(x=>x.ctl))*1.1;
+  const tmin=Math.min(-10,...v.map(x=>x.tsb)),tmax=Math.max(10,...v.map(x=>x.tsb));
+  const x=i=>L+i*(W-L-R)/(days.length-1),y=val=>T+(1-val/mx)*(H-T-B)*.68;
+  const zb=T+(H-T-B)*.68+14,zh=H-B-zb,ty=t=>zb+zh*(tmax-t)/(tmax-tmin),y0=ty(0);
+  const bw=Math.max(2,(W-L-R)/days.length*.6);
+  const line=(f,c)=>`<path d="${v.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p[f]).toFixed(1)).join(' ')}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>`;
+  const area=`<path d="${v.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p.ctl).toFixed(1)).join(' ')} L${x(days.length-1)} ${y(0)} L${x(0)} ${y(0)}Z" fill="url(#pg)"/>`;
+  const grid=[0,.5,1].map(f=>{const val=Math.round(mx*f/1.1);return`<line x1="${L}" x2="${W-R}" y1="${y(val)}" y2="${y(val)}" stroke="#1f2a33"/><text x="${L-6}" y="${y(val)+4}" fill="#93a1ad" font-size="12" text-anchor="end">${val}</text>`}).join('');
+  const bars=v.map((p,i)=>{const t=p.tsb,c=t<-20?'#ff5d6c':t<-5?'#ffc542':'#3ddc97';return`<rect x="${x(i)-bw/2}" y="${Math.min(ty(t),y0)}" width="${bw}" height="${Math.max(1,Math.abs(ty(t)-y0))}" rx="1.5" fill="${c}" opacity=".85"/>`}).join('');
+  const ticks=(W<520?[0,42,83]:[0,28,56,83]).map(i=>`<text x="${x(i)}" y="${H-6}" fill="#93a1ad" font-size="12" text-anchor="${i==0?'start':i==83?'end':'middle'}">${i==83?'i dag':esc(fmtShort(days[i]))}</text>`).join('');
+  const last=v[v.length-1],lx=x(days.length-1)+8;
+  let ya=y(last.ctl);
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=`<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fb3ff" stop-opacity=".28"/><stop offset="1" stop-color="#4fb3ff" stop-opacity="0"/></linearGradient></defs>
+   ${grid}${area}${line('ctl','#4fb3ff')}
+   <line x1="${L}" x2="${W-R}" y1="${y0}" y2="${y0}" stroke="#26313b"/>${bars}
+   <text x="${lx}" y="${ya+4}" fill="#4fb3ff" font-size="13" font-weight="600">Fitness ${Math.round(last.ctl)}</text>
+   <text x="${lx}" y="${y0+4}" fill="#eef2f5" font-size="13" font-weight="600">Form ${last.tsb>0?'+':''}${Math.round(last.tsb)}</text>${ticks}`;
+}
+function drawHrv(){
+  const svg=$('hrvsvg'),W=svg.clientWidth||600,H=180,P=28,days=hrvDays;
+  const pts=days.map((k,i)=>({i,v:garmin[k]&&garmin[k].hrv})).filter(p=>p.v!=null);
+  if(pts.length<2){svg.innerHTML='';return}
+  const vs=pts.map(p=>p.v),mn=Math.min(...vs)-4,mx=Math.max(...vs)+4;
+  const x=i=>P+i*(W-2*P)/13,y=v=>H-P-(v-mn)/(mx-mn)*(H-2*P);
+  const line=pts.map((p,j)=>(j?'L':'M')+x(p.i).toFixed(1)+' '+y(p.v).toFixed(1)).join(' ');
+  const avg=vs.reduce((a,b)=>a+b,0)/vs.length,last=pts[pts.length-1];
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=`<defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddc97" stop-opacity=".3"/><stop offset="1" stop-color="#3ddc97" stop-opacity="0"/></linearGradient></defs>
+  <line x1="${P}" x2="${W-P}" y1="${y(avg)}" y2="${y(avg)}" stroke="#26313b" stroke-dasharray="4 5"/>
+  <text x="${P}" y="${H-6}" fill="#93a1ad" font-size="13">stiplet linje = snit ${Math.round(avg)} ms</text>
+  <path d="${line} L${x(last.i)} ${H-P} L${x(pts[0].i)} ${H-P}Z" fill="url(#hg)"/><path d="${line}" fill="none" stroke="#3ddc97" stroke-width="2.5"/>
+  ${pts.map(p=>`<circle cx="${x(p.i)}" cy="${y(p.v)}" r="3.5" fill="#0b0f13" stroke="#3ddc97" stroke-width="2"/>`).join('')}
+  <text x="${Math.min(x(last.i),W-P)}" y="${y(last.v)-12}" fill="#eef2f5" font-size="14" font-weight="600" text-anchor="end">${Math.round(last.v)} ms</text>`;
+}
+const chartRO=new ResizeObserver(()=>{if($('v-udvikling').classList.contains('on'))renderTrend()});chartRO.observe($('pmcsvg'));
+
+/* ---------- PROFIL ---------- */
+const PZC=['#6b7d8c','#4fb3ff','#3ddc97','#ffc542','#ff8a3d','#ff5d6c','#b18cff'],HZC=['#6b7d8c','#4fb3ff','#3ddc97','#ffc542','#ff5d6c'];
+const PZN=['Restitution','Udholdenhed','Tempo','Tærskel','VO2max','Anaerob','Sprint'],HZN=['Restitution','Udholdenhed','Tempo','Tærskel','Maks'];
+const HZD=['Helt let','Kan føre en samtale','Kontrolleret hårdt','Omkring tærskel','Fuld gas'];
+function zoneBar(zs,cols,unit,names,sub){
+  if(!zs||!zs.length)return'<div class="empty"><p>Hentes automatisk fra Strava.</p></div>';
+  const top=(zs[zs.length-1].min||100)*1.18;
+  return`<div class="zs">${zs.map((z,i)=>{const c=cols[i%cols.length],hi=z.max||top,w=Math.max(22,Math.round(hi/top*100));
+    return`<div class="zr" style="--c:${c};--w:${w}%"><div class="zn">Z${z.zone}</div><div class="zt"><b>${esc(names[i]||'')}</b><span>${esc(sub(z,i))}</span></div><div class="zv">${z.max?`${z.min||0}<i>–</i>${z.max}`:`${z.min}<i>+</i>`}<small>${unit}</small></div></div>`}).join('')}</div>`;
+}
+function renderProfile(){
+  $('av').textContent=prof.name?prof.name[0].toUpperCase():'–';$('pName').textContent=prof.name||'Din profil';
+  const k=(n,u,l)=>`<div class="k"><div class="num">${n}${u?`<small>${u}</small>`:''}</div><p>${l}</p></div>`;
+  const gk=Object.keys(garmin).sort().pop(),gl=gk?garmin[gk]:{},sl=gl.sleep!=null?`${Math.floor(gl.sleep)}:${pad(Math.round(gl.sleep%1*60))}`:'–';
+  $('pK').innerHTML=[k(prof.ftp||'–','W','FTP'+(prof.ftpEst?' (estimeret)':'')),k(prof.ftp&&prof.weight?dec(prof.ftp/prof.weight,1):'–','W/kg','FTP/kg'),k(prof.weight?dec(prof.weight,1).replace(',0',''):'–','kg','Vægt'),
+    k(gl.hrv!=null?Math.round(gl.hrv):'–','ms','HRV'),k(gl.rhr!=null?Math.round(gl.rhr):'–','bpm','Hvilepuls'),k(sl,gl.sleep!=null?'t':'','Søvn')].join('');
+  const ftp=prof.ftp,pc=v=>Math.round(v/ftp*100);
+  $('pz').innerHTML=zoneBar(prof.pz,PZC,'W',PZN,(z,i)=>!ftp?'':!z.max?`over ${pc(z.min)} % af FTP`:!z.min?`under ${pc(z.max)} % af FTP`:`${pc(z.min)}–${pc(z.max)} % af FTP`);
+  $('hz').innerHTML=zoneBar(prof.hr,HZC,'bpm',HZN,(z,i)=>HZD[i]||'');
+  $('pzSrc').textContent=prof.ftp?`ud fra FTP ${prof.ftp} W`:'';$('hzSrc').textContent=prof.hr&&prof.hr.length?'fra Strava':'';
+  $('icS').innerHTML=IC.other;$('icZ').innerHTML=IC.bike;$('icG').innerHTML=IC.run;
+}

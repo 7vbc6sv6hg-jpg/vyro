@@ -1,0 +1,111 @@
+// Vyro testpakke. Kør: node test/run.js   (kræver Playwright + Chromium)
+// 1) Beregninger mod facit  2) Scenarier (fuld data, kun løb, ingen FTP/vægt, ingen Garmin, ingen Claude)
+// 3) Layout: ingen vandret scroll på 360/390/768 px  4) Ingen JavaScript-fejl
+const { chromium } = require('playwright');
+const path = require('path');
+const mock = require('./mock.cjs');
+const URL = 'http://localhost:3101/index.html?test';
+const VIEWS = ['i-dag', 'udvikling', 'fuel', 'coach', 'profil', 'abonnement'];
+let pass = 0, fail = 0;
+const ok = (cond, name, info = '') => { if (cond) pass++; else { fail++; console.log('  ✗ ' + name + (info ? '  → ' + info : '')); } };
+
+async function open(b, sc, width = 390, hash = 'i-dag') {
+  const p = await b.newPage({ viewport: { width, height: 844 } });
+  const errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  p.on('console', m => { if (m.type() == 'error' && !/status of 401/.test(m.text())) errs.push(m.text()); });
+  await p.addInitScript(mock, sc);
+  await p.goto(URL + '#' + hash);
+  await p.waitForTimeout(900);
+  return { p, errs };
+}
+
+(async () => {
+  const b = await chromium.launch();
+
+  console.log('1. Beregninger');
+  {
+    const { p, errs } = await open(b, { acts: 'bike' });
+    const r = await p.evaluate(() => {
+      const V = window.__vyro, F = (mins, intens, o = {}) => V.plan(Object.assign({ sport: 'bike', dh: Math.floor(mins / 60), dm: mins % 60, intens, temp: 15, kg: 98, sweat: 1, caf: false, gel: 25, drink: 0, indoor: false, level: 0, cmax: 0 }, o), []);
+      return {
+        k40: F(40, 3).carb, k60h: F(60, 2).carb, k60e: F(60, 0).carb,
+        m2r: F(120, 3).carb, m4r: F(240, 3).carb, e4r: F(240, 3, { level: 2 }).carb, e4e: F(240, 0, { level: 2 }).carb,
+        c120l: F(240, 3, { cmax: 120 }).carb, c120m: F(120, 3, { cmax: 120 }).carb, c120e: F(240, 0, { cmax: 120 }).carb, c60s: F(90, 0, { cmax: 60 }).carb,
+        flHot: F(180, 2, { temp: 35, sweat: 2 }).fl, flCold: F(180, 0, { temp: 0, sweat: 0 }).fl, flIn: F(90, 2, { indoor: true, temp: 30, sweat: 2 }).fl,
+        cl10: V.clPlan(98, { lo: 10, hi: 12, plan: 10 }).sum, cl7: V.clPlan(70, { lo: 7, hi: 10, plan: 7 }).sum,
+      };
+    });
+    ok(r.k40 == 0, 'Under 45 min: ingen kulhydrat', r.k40);
+    ok(r.k60h == 30, '60 min hård: 30 g/t', r.k60h);
+    ok(r.k60e == 0, '60 min rolig: 0 g/t', r.k60e);
+    ok(r.m2r == 60, 'Motionist 2 t race: 60 g/t (ACSM 30–60)', r.m2r);
+    ok(r.m4r == 70, 'Motionist 4 t race: 70 g/t', r.m4r);
+    ok(r.e4r == 120, 'Elite 4 t race: 120 g/t', r.e4r);
+    ok(r.e4e == 60, 'Elite 4 t rolig: 60 g/t', r.e4e);
+    ok(r.c120l == 120, 'Valgt loft 120, 4 t race: 120 g/t', r.c120l);
+    ok(r.c120m == 90, 'Valgt loft 120, 2 t race: 90 g/t', r.c120m);
+    ok(r.c120e == 60, 'Valgt loft 120, 4 t rolig: 60 g/t', r.c120e);
+    ok(r.c60s == 30, 'Valgt loft 60, kort rolig tur: aldrig under 30', r.c60s);
+    ok(r.flHot <= 800 && r.flHot >= 600, 'Væske i varme: 600–800 ml/t', r.flHot);
+    ok(r.flCold >= 300 && r.flCold <= 450, 'Væske i kulde: 300–450 ml/t', r.flCold);
+    ok(r.flIn <= 1000 && r.flIn > 800, 'Væske indendørs: over 800, højst 1000 ml/t', r.flIn);
+    ok(r.cl10 >= 930 && r.cl10 <= 1180, 'Carb loading 98 kg: ca. 980–1180 g', r.cl10);
+    ok(r.cl7 >= 460 && r.cl7 <= 700, 'Carb loading 70 kg kort løb: ca. 490–700 g', r.cl7);
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+    await p.close();
+  }
+
+  console.log('2. Scenarier');
+  const SC = { 'Fuld data': { acts: 'bike' }, 'Kun løb': { acts: 'run', ftp: false }, 'Ingen FTP og vægt': { acts: 'bike', ftp: false, weight: false },
+    'Ingen Garmin': { acts: 'bike', garmin: false }, 'Ny bruger uden ture': { acts: 'none', ftp: false }, 'Uden Claude': { claude: false } };
+  for (const [name, sc] of Object.entries(SC)) {
+    const { p, errs } = await open(b, sc);
+    for (const v of VIEWS) {
+      await p.evaluate(h => { location.hash = h; }, v);
+      await p.waitForTimeout(250);
+      const t = await p.textContent('#v-' + v);
+      ok(!/NaN|undefined|Infinity|\[object/.test(t), `${name} · ${v}: ingen NaN/undefined`, (t.match(/.{0,30}(NaN|undefined|Infinity|\[object).{0,30}/) || [''])[0]);
+    }
+    await p.evaluate(() => { location.hash = 'fuel'; }); await p.waitForTimeout(250);
+    const kp = await p.textContent('#kpis');
+    ok(kp && kp.length > 10, `${name} · Fuel viser en plan`, kp);
+    ok(!errs.length, `${name}: ingen JS-fejl`, errs.join(' | '));
+    await p.close();
+  }
+
+  console.log('3. Fuel-flow');
+  {
+    const { p, errs } = await open(b, { acts: 'bike' }, 390, 'fuel');
+    await p.fill('#raceQ', 'Testløbet'); await p.click('#raceB'); await p.waitForTimeout(300);
+    await p.click('[data-rt="1"]'); await p.waitForTimeout(400);
+    ok(/Testløbet/.test(await p.textContent('#fTitle')), 'Løb vælges som tur');
+    ok(!(await p.isHidden('#racePrep')), 'Løbsforberedelse vises');
+    ok(/Carb loading/.test(await p.textContent('#racePrep')), 'Carb loading vises');
+    await p.click('[data-cmx="120"]'); await p.waitForTimeout(150);
+    ok(/^120g/.test(await p.textContent('#kpis')), 'Loft 120 slår igennem', await p.textContent('#kpis'));
+    await p.reload(); await p.waitForTimeout(800);
+    ok((await p.getAttribute('[data-cmx="120"]', 'aria-pressed')) == 'true', 'Loft huskes efter genindlæsning');
+    await p.click('#fbFab'); await p.fill('#fbT', 'Test af feedback'); await p.click('#fbS'); await p.waitForTimeout(200);
+    ok(/Tak/.test(await p.textContent('#fbMsg')), 'Feedback gemmes');
+    ok(await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.fb') || '[]').some(f => f.view == 'fuel' && f.text == 'Test af feedback')), 'Feedback har side og tekst');
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+    await p.close();
+  }
+
+  console.log('4. Layout');
+  for (const w of [360, 390, 768]) {
+    const { p, errs } = await open(b, { acts: 'bike' }, w);
+    for (const v of VIEWS) {
+      await p.evaluate(h => { location.hash = h; }, v); await p.waitForTimeout(250);
+      const sw = await p.evaluate(() => document.documentElement.scrollWidth);
+      ok(sw <= w, `${w}px · ${v}: ingen vandret scroll`, sw);
+    }
+    ok(!errs.length, `${w}px: ingen JS-fejl`, errs.join(' | '));
+    await p.close();
+  }
+
+  await b.close();
+  console.log(`\n${pass} bestået, ${fail} fejlet`);
+  process.exit(fail ? 1 : 0);
+})();

@@ -1,0 +1,355 @@
+
+/* ---------- SÆSONPLAN ---------- */
+const fmtD=d=>d.toLocaleDateString('da-DK',{day:'numeric',month:'short'});
+function season(){
+  const d=parseKey(today),y=d.getFullYear(),m=d.getMonth(),D=(a,b,c)=>new Date(a,b,c);
+  let title,ph;
+  if(m>=9||m<=2){const sy=m>=9?y:y-1;title=`Klar til sæsonen ${sy+1}`;
+    ph=[{n:'Overgang',from:D(sy,9,1),to:D(sy,9,31),txt:'Restitution efter sæsonen. Kør for sjov, variér og lad kroppen og hovedet komme sig.',go:['Sweet spot 3 × 12 min','Tempo 2 × 20 min']},
+      {n:'Aerob base',from:D(sy,10,1),to:D(sy,11,31),txt:'Du bygger aerob udholdenhed. Rolige ture og tempo/sweet spot øger, hvor længe du kan holde en moderat effekt.',go:['Sweet spot 3 × 12 min','Tempo 2 × 20 min']},
+      {n:'Udholdenhed og tærskel',from:D(sy+1,0,1),to:D(sy+1,1,15),txt:'Tærskelintervaller løfter din FTP, mens de lange ture holder udholdenheden ved lige.',go:['Tærskel 2 × 15 min','Tærskel 3 × 9 min','Sweet spot 3 × 12 min']},
+      {n:'Sæsonrettet',from:D(sy+1,1,16),to:D(sy+1,2,31),txt:'Mere VO2max og løbsspecifik intensitet, så du er skarp til sæsonstart.',go:['VO2max 5 × 4 min','Tærskel 3 × 9 min']}];
+  }else{title=`Sæson ${y}`;
+    ph=[{n:'Form og fart',from:D(y,3,1),to:D(y,5,15),txt:'Hold intensiteten oppe med VO2max og tærskel – kør løb og hurtige fællesture.',go:['VO2max 5 × 4 min','Tærskel 3 × 9 min','Tærskel 2 × 15 min']},
+      {n:'Sommerblok',from:D(y,5,16),to:D(y,7,15),txt:'Lange ture og bakker. Kombinér volumen med tærskel for at holde formen.',go:['Tærskel 2 × 15 min','Sweet spot 3 × 12 min','Tempo 2 × 20 min']},
+      {n:'Sæsonafslutning',from:D(y,7,16),to:D(y,8,30),txt:'Sidste løb og mål – korte, skarpe pas og god restitution.',go:['VO2max 5 × 4 min','Tærskel 3 × 9 min']}];}
+  const cur=ph.find(p=>d>=p.from&&d<=p.to)||ph[0];
+  return{title,ph,cur,d};
+}
+function renderPlan(){
+  const s=season(),d=s.d;
+  $('plan').innerHTML=`<div class="ch"><div><h2>${esc(s.title)}</h2><p class="note" style="margin-top:2px">${s.ph.length} faser · dagens pas følger fasen</p></div></div>`+s.ph.map(p=>{
+    const st=d>p.to?'done':p===s.cur?'cur':'next',tot=(p.to-p.from)/864e5+1,gone=clamp((d-p.from)/864e5+1,0,tot),left=Math.round(tot-gone);
+    const C=2*Math.PI*18,dot=st=='done'?`<svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="var(--go)"/><path d="M14 22l6 6 10-12" fill="none" stroke="#062015" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+      :`<svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="var(--line)" stroke-width="4"/>${st=='cur'?`<circle cx="22" cy="22" r="18" fill="none" stroke="var(--go)" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-gone/tot)}" transform="rotate(-90 22 22)"/>`:''}</svg>`;
+    return`<div class="ph ${st}"><div class="dot">${dot}</div><div><div class="pt"><b>${esc(p.n)}</b><span class="pd">${fmtD(p.from)} – ${fmtD(p.to)}</span></div>${st=='cur'?`<p class="px">${esc(p.txt)}</p><p class="left">${left} ${left==1?'dag':'dage'} tilbage</p>`:''}</div></div>`}).join('');
+}
+
+/* ---------- TRÆNINGSSTATUS + FITNESS ---------- */
+function trainStatus(P){
+  const p=P[today],p7=P[dkey(ago(7))],ramp=p.ctl-p7.ctl;
+  if(p.tsb<-30)return['Overbelastet','Trætheden er langt over din fitness – læg flere lette dage ind.',HEX.rest];
+  if(ramp>8)return['Hurtig stigning',`Fitness +${dec(ramp)} på 7 dage – mere end kroppen normalt følger med til.`,HEX.easy];
+  if(ramp>=1.5)return['Opbygning',`Fitness +${dec(ramp)} på 7 dage. Du bliver stærkere.`,HEX.go];
+  if(ramp>-1.5)return['Vedligehold','Din belastning holder fitness stabil.','#4fb3ff'];
+  if(p.tsb>10)return['Frisk','Lav belastning – du er udhvilet og klar til at præstere.','#4fb3ff'];
+  return['Aftræning',`Fitness ${dec(ramp)} på 7 dage. Lidt mere træning holder formen.`,HEX.fuel];
+}
+const tsbCol=t=>t<-30?HEX.rest:t<-10?HEX.go:t<=5?'#93a1ad':'#4fb3ff';
+function renderStatus(P){
+  if(!stOk){$('tsName').textContent='–';$('tsSub').textContent='Kræver Strava';$('fiVal').textContent='–';$('fiSub').textContent='';$('tsSvg').innerHTML='';$('fiSvg').innerHTML='';$('tsLeg').innerHTML='';return}
+  const days=[];for(let i=41;i>=0;i--)days.push(dkey(ago(i)));
+  const v=days.map(k=>P[k]),W=300,H=90,x=i=>i*W/(days.length-1);
+  const [n,sub,c]=trainStatus(P);$('tsName').textContent=n;$('tsName').style.color=c;$('tsSub').textContent=sub;
+  const t=v.map(p=>p.tsb),lo=Math.min(-35,...t),hi=Math.max(15,...t),yt=val=>6+(hi-val)/(hi-lo)*(H-12);
+  let seg='';for(let i=1;i<t.length;i++)seg+=`<line x1="${x(i-1)}" y1="${yt(t[i-1])}" x2="${x(i)}" y2="${yt(t[i])}" stroke="${tsbCol((t[i-1]+t[i])/2)}" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+  $('tsSvg').innerHTML=`<line x1="0" x2="${W}" y1="${yt(0)}" y2="${yt(0)}" stroke="#26313b" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>${seg}`;
+  $('tsLeg').innerHTML=[['#4fb3ff','Frisk'],['#93a1ad','Neutral'],[HEX.go,'Produktiv'],[HEX.rest,'Overbelastet']].map(([c,l])=>`<span><i style="background:${c}"></i>${l}</span>`).join('');
+  const f=v.map(p=>p.ctl),mx=Math.max(10,...f)*1.1,yf=val=>H-val/mx*(H-6),d=f.map((val,i)=>`${i?'L':'M'}${x(i)} ${yf(val)}`).join(''),ch=f[f.length-1]-f[0];
+  $('fiVal').textContent=Math.round(f[f.length-1]);$('fiSub').textContent=`${ch>=0?'+':''}${dec(ch,0)} på 6 uger`;
+  $('fiSvg').innerHTML=`<defs><linearGradient id="fig" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fb3ff" stop-opacity=".45"/><stop offset="1" stop-color="#4fb3ff" stop-opacity="0"/></linearGradient></defs><path d="${d}L${W} ${H}L0 ${H}Z" fill="url(#fig)"/><path d="${d}" fill="none" stroke="#4fb3ff" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+}
+
+/* ---------- REWIND ---------- */
+const MON=['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'],WD=['søndag','mandag','tirsdag','onsdag','torsdag','fredag','lørdag'];
+let rw=ls.get('vyro.rewind',null),rwI=0,rwT=null,rwS=[];
+const rwYear=()=>{const d=new Date();return d.getMonth()==0&&d.getDate()<15?d.getFullYear()-1:d.getFullYear()};
+function rwCardUpd(){
+  $('rwT').textContent=`${rwYear()} Rewind`;
+  $('rwUpd').textContent=rw&&rw.year==rwYear()?`Sidst opdateret ${new Date(rw.at).toLocaleDateString('da-DK',{day:'numeric',month:'long'})}`:'Ikke hentet endnu';
+}
+async function loadRewind(refresh){
+  if(!mcp)throw{code:'nomcp'};
+  const y=rwYear();let after=null,all=[];
+  for(let pg=0;pg<12;pg++){
+    const inp={first:100,range_start:`${y}-01-01T00:00:00`,range_end:`${y}-12-31T23:59:59`,use_preferred_units:true};if(after)inp.after=after;
+    const r=await call('Strava','list_activities',inp,refresh);const pl=r.payload||{};
+    all=all.concat(Array.isArray(pl.activities)?pl.activities:[]);
+    if(!pl.has_next_page||!pl.end_cursor)break;after=pl.end_cursor;
+  }
+  const A=all.map(x=>{const s=x.summary||{},sp=String(x.sport_type||''),dm=N(s.distance);return{name:String(x.name||'Aktivitet'),sport:sp,date:String(x.start_local||'').slice(0,10),
+    mins:N(s.moving_time)/60,km:dm>1000?dm/1000:dm,elev:N(s.elevation_gain),kcal:N(s.total_calories),kudos:N(s.kudos_count),pr:N(s.pr_count),re:N(s.relative_effort),
+    zwift:/^Virtual/.test(sp)||/zwift/i.test(String(x.name||''))}}).filter(a=>a.date.startsWith(String(y)));
+  const sum=f=>A.reduce((t,a)=>t+f(a),0),mon=Array(12).fill(0),wd=Array(7).fill(0),days=new Set(A.map(a=>a.date));
+  A.forEach(a=>{const d=parseKey(a.date);mon[d.getMonth()]+=a.mins/60;wd[d.getDay()]++});
+  let streak=0,run=0,prev=null;[...days].sort().forEach(k=>{const d=parseKey(k);run=prev&&(d-prev)/864e5<1.5?run+1:1;streak=Math.max(streak,run);prev=d});
+  const by=(f)=>A.reduce((b,a)=>!b||f(a)>f(b)?a:b,null);
+  const L=by(a=>a.km),Hd=by(a=>a.re);
+  rw={year:y,at:Date.now(),st:{n:A.length,h:sum(a=>a.mins)/60,km:sum(a=>a.km),elev:sum(a=>a.elev),kcal:sum(a=>a.kcal),kudos:sum(a=>a.kudos),pr:sum(a=>a.pr),
+    zn:A.filter(a=>a.zwift).length,zh:sum(a=>a.zwift?a.mins:0)/60,zkm:sum(a=>a.zwift?a.km:0),days:days.size,mon,wd,streak,
+    long:L?{name:L.name,km:L.km,mins:L.mins,date:L.date}:null,hard:Hd?{name:Hd.name,re:Hd.re,date:Hd.date}:null}};
+  ls.set('vyro.rewind',rw);rwCardUpd();
+}
+const n0=v=>Math.round(v).toLocaleString('da-DK');
+function rwSlides(){
+  const s=rw.st,y=rw.year,dayN=Math.round((Math.min(new Date(),new Date(y,11,31))-new Date(y,0,1))/864e5)+1;
+  const top=s.mon.indexOf(Math.max(...s.mon)),fav=s.wd.indexOf(Math.max(...s.wd)),mx=Math.max(1,...s.mon),P=pmc(),now=stOk?P[today]:null;
+  const out=[
+    {bg:'linear-gradient(160deg,#2a0f1e,#0b0f13 60%)',h:`<p class="rwk" style="color:#ff7aa8">Vyro Rewind</p><div class="rwbig">${y}</div><p class="rwh">Dit år i sadlen</p><p class="rwp">${s.n} aktiviteter. Lad os spole tilbage.</p>`},
+    {bg:'linear-gradient(160deg,#0d2a1f,#0b0f13 65%)',h:`<p class="rwk" style="color:var(--go)">Tid</p><div class="rwbig">${n0(s.h)}<small>timer</small></div><p class="rwp">Fordelt på <b>${s.days}</b> aktive dage ud af ${dayN}. Det er ${dec(s.h/Math.max(1,dayN/7))} timer om ugen i snit.</p>`},
+    {bg:'linear-gradient(160deg,#0c2033,#0b0f13 65%)',h:`<p class="rwk" style="color:var(--water)">Distance</p><div class="rwbig">${n0(s.km)}<small>km</small></div><p class="rwp">${dec(s.km/40075*100)} % af vejen rundt om Jorden.</p>${s.elev?`<div class="rwfacts"><div><b>${n0(s.elev)}</b><span>højdemeter</span></div><div><b>${dec(s.elev/1600)}×</b><span>Mont Ventoux fra Bédoin (ca. 1.600 hm)</span></div></div>`:''}`},
+    {bg:'linear-gradient(160deg,#2b1d06,#0b0f13 65%)',h:`<p class="rwk" style="color:var(--easy)">Måned for måned</p><p class="rwh">${MON[top].replace(/^./,c=>c.toUpperCase())} var din største måned</p><p class="rwp">${dec(s.mon[top])} timer på ${MON[top]}.</p><div class="rwmon">${s.mon.map((h,i)=>`<div class="${i==top?'top':''}"><i style="height:${h/mx*100}%;animation-delay:${i*.05}s"></i>${MON[i][0].toUpperCase()}</div>`).join('')}</div>`}];
+  if(s.zn)out.push({bg:'linear-gradient(160deg,#331604,#0b0f13 65%)',h:`<p class="rwk" style="color:var(--fuel)">Zwift</p><div class="rwbig">${s.zn}<small>ture</small></div><p class="rwp">${n0(s.zh)} timer og ${n0(s.zkm)} km i den virtuelle verden – ${Math.round(s.zh/Math.max(.1,s.h)*100)} % af din træningstid.</p>`});
+  if(s.long)out.push({bg:'linear-gradient(160deg,#1f1238,#0b0f13 65%)',h:`<p class="rwk" style="color:var(--violet)">Årets største dag</p><p class="rwh">${esc(s.long.name)}</p><div class="rwfacts"><div><b>${dec(s.long.km)}</b><span>km</span></div><div><b>${hm(s.long.mins)}</b><span>timer</span></div></div><p class="rwp">${esc(fmtLong(s.long.date))}.${s.hard&&s.hard.name!=s.long.name?` Hårdeste pas: <b>${esc(s.hard.name)}</b> med ${s.hard.re} i relative effort.`:''}</p>`});
+  out.push({bg:'linear-gradient(160deg,#2a0f14,#0b0f13 65%)',h:`<p class="rwk" style="color:var(--rest)">Din rytme</p><p class="rwh">Du er en ${WD[fav]}srytter</p><div class="rwfacts"><div><b>${s.streak}</b><span>dage i træk – længste stime</span></div><div><b>${n0(s.kcal)}</b><span>kalorier forbrændt</span></div>${s.pr?`<div><b>${n0(s.pr)}</b><span>personlige rekorder</span></div>`:''}${s.kudos?`<div><b>${n0(s.kudos)}</b><span>kudos</span></div>`:''}</div>`});
+  const ss=season();
+  out.push({bg:'linear-gradient(160deg,#0d2a1f,#2a0f1e)',h:`<p class="rwk" style="color:var(--go)">Næste kapitel</p><p class="rwh">${esc(ss.title)}</p>${now?`<div class="rwfacts"><div><b>${Math.round(now.ctl)}</b><span>fitness i dag</span></div><div><b>${esc(trainStatus(P)[0])}</b><span>træningsstatus</span></div></div>`:''}<p class="rwp">Du er i fasen <b>${esc(ss.cur.n)}</b>. Vyro sørger for resten.</p>`});
+  return out;
+}
+function rwShow(i){
+  rwI=i;clearTimeout(rwT);const sl=rwS[i];
+  $('rw').style.background=sl.bg;$('rwSlide').innerHTML=sl.h;
+  $('rwBars').innerHTML=rwS.map((_,j)=>`<i class="${j<i?'done':j==i?'on':''}"><b></b></i>`).join('');
+  rwT=setTimeout(()=>i<rwS.length-1?rwShow(i+1):null,7000);
+}
+async function openRewind(){
+  if(!rw||rw.year!=rwYear()){
+    $('rwGo').textContent='Henter dit år …';$('rwGo').disabled=true;
+    try{await loadRewind(false)}catch(e){$('rwGo').disabled=false;$('rwGo').textContent='Se dit Rewind';$('rwUpd').textContent=e&&e.code=='nomcp'?'Kræver Strava – åbn Vyro i Claude':errText('Strava',e);location.hash='#profil';return}
+    $('rwGo').disabled=false;$('rwGo').textContent='Se dit Rewind';
+  }
+  if(!rw.st.n){$('rwUpd').textContent=`Ingen aktiviteter på Strava i ${rw.year}.`;return}
+  rwS=rwSlides();$('rw').hidden=false;document.body.style.overflow='hidden';rwShow(0);$('rwX').focus();
+}
+function closeRewind(){clearTimeout(rwT);$('rw').hidden=true;document.body.style.overflow=''}
+$('rwGo').addEventListener('click',openRewind);$('rwTop').addEventListener('click',openRewind);
+$('rwRef').addEventListener('click',async()=>{$('rwRef').disabled=true;$('rwUpd').textContent='Henter …';try{await loadRewind(true)}catch(e){$('rwUpd').textContent=e&&e.code=='nomcp'?'Kræver Strava – åbn Vyro i Claude':errText('Strava',e)}$('rwRef').disabled=false});
+$('rwX').addEventListener('click',closeRewind);
+$('rwNext').addEventListener('click',()=>rwI<rwS.length-1?rwShow(rwI+1):closeRewind());
+$('rwPrev').addEventListener('click',()=>rwShow(Math.max(0,rwI-1)));
+document.addEventListener('keydown',e=>{if($('rw').hidden)return;if(e.key=='Escape')closeRewind();if(e.key=='ArrowRight')$('rwNext').click();if(e.key=='ArrowLeft')$('rwPrev').click()});
+rwCardUpd();
+
+/* ---------- COACH + HUKOMMELSE ---------- */
+let chat=ls.get('vyro.chat',[]),mem=ls.get('vyro.mem',[]),memCol=null,sampleAny=null,busy=false;
+const SUGG=['Hvordan skal jeg træne i dag?','Er jeg klar til en lang tur i weekenden?','Hvordan løfter jeg min FTP?','Hvad skal jeg spise før en 3-timers tur?'];
+function fmtMsg(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#+\s*(.+)$/gm,'<b>$1</b>').replace(/^[-*]\s+/gm,'• ').replace(/\n/g,'<br>')}
+function renderChat(){
+  $('chat').innerHTML=chat.length?chat.map(m=>`<div class="msg ${m.r=='u'?'u':'a'}">${m.r=='u'?esc(m.t):fmtMsg(m.t||'…')}${m.mem?`<span class="mem">✓ Husket: ${esc(m.mem)}</span>`:''}</div>`).join('')
+    :`<div class="msg a">Hej${prof.name?' '+esc(prof.name):''}! Jeg er din coach. Jeg kender din readiness, form, træning, zoner og sæsonplan – spørg løs. Fortæller du mig om mål, løb eller skader, så husker jeg det.</div>`;
+  $('chat').scrollTop=$('chat').scrollHeight;
+  $('sugg').innerHTML=SUGG.map(s=>`<button type="button" data-q="${esc(s)}">${esc(s)}</button>`).join('');
+  $('sugg').hidden=chat.length>2;
+}
+function ctxText(){
+  const P=pmc(),r=readiness(today,P),p=P[today],L=[];
+  L.push(`Dato: ${fmtLong(today)}.`);
+  L.push(`Atlet: ${prof.name||'ukendt navn'}, vægt ${prof.weight||'ukendt'} kg, FTP ${prof.ftp||'ukendt'} W${prof.ftp&&prof.weight?` (${dec(prof.ftp/prof.weight,2)} W/kg)`:''}. Hovedsport: ${mainSport()=='bike'?'cykling':'løb'}.`);
+  if(prof.pz&&prof.pz.length)L.push('Wattzoner: '+prof.pz.map(z=>`Z${z.zone} ${z.min}-${z.max||'+'}`).join(', ')+'.');
+  if(prof.hr&&prof.hr.length)L.push('Pulszoner: '+prof.hr.map(z=>`Z${z.zone} ${z.min}-${z.max||'+'}`).join(', ')+'.');
+  if(stOk&&p){L.push(`Fitness (CTL) ${Math.round(p.ctl)}, træthed (ATL) ${Math.round(p.atl)}, form (TSB) ${Math.round(p.tsb)}. Træningsstatus: ${trainStatus(P)[0]}.`);}
+  if(r)L.push(`Readiness i dag: ${r.total}/100 → ${TXT[r.v][0]}. Faktorer: ${r.parts.map(x=>x.k+' '+Math.round(x.s)).join(', ')}.`);
+  const g=Object.keys(garmin).sort().slice(-7);if(g.length)L.push('Garmin seneste dage: '+g.map(k=>`${k}: søvn ${garmin[k].sleep??'-'} t, HRV ${garmin[k].hrv??'-'}, hvilepuls ${garmin[k].rhr??'-'}`).join('; ')+'.');else L.push('Garmin-data (søvn/HRV) er ikke tilgængelige.');
+  const s=season();L.push(`Sæsonplan: ${s.title}. Nuværende fase: ${s.cur.n} (${fmtD(s.cur.from)}–${fmtD(s.cur.to)}): ${s.cur.txt}`);
+  if(r){const w=woFor(r.v);L.push(`Dagens foreslåede pas i Vyro: ${w.n} – ${w.why}`)}
+  if(acts.length)L.push('Seneste aktiviteter: '+acts.slice(0,12).map(a=>`${a.date} ${a.name} (${a.sport}, ${Math.round(a.mins)} min${a.km?', '+dec(a.km)+' km':''}, effort ${a.re})`).join('; ')+'.');
+  if(planned.length)L.push('Planlagt i Garmin: '+planned.map(x=>`${x.date} ${x.title}`).join('; ')+'.');
+  L.push(mem.length?'Hukommelse om atleten: '+mem.map(m=>`[${m.id}] ${m.t}`).join(' | '):'Hukommelse: (tom)');
+  return L.join('\n');
+}
+const SYS=`Du er Vyro Coach, en erfaren træner i cykling og udholdenhedssport. Svar på dansk, venligt, kort og konkret (typisk 60-150 ord, punktopstilling når det hjælper). Byg dine råd på atletens data nedenfor og nævn tallene, når de er relevante. Hold dig til anerkendt træningsvidenskab og sig tydeligt, når noget er et skøn. Giv ingen medicinske diagnoser – ved smerter eller sygdom: anbefal læge/fysioterapeut.
+Hukommelse: Når atleten fortæller noget varigt om sig selv (mål, løb og datoer, skader, præferencer, tidsbudget, udstyr), så gem det med værktøjet remember som én kort sætning i tredje person. Gem ikke småsnak eller ting, der allerede står i hukommelsen. Beder atleten dig glemme noget, brug forget med id'et.
+ATLETENS DATA:
+`;
+async function memSave(t){
+  const m={id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:String(t).slice(0,200),at:Date.now()};
+  mem.push(m);ls.set('vyro.mem',mem);renderMem();if(memCol){try{await memCol.doc(m.id).set(m)}catch(e){}}return m;
+}
+async function memDel(id){mem=mem.filter(m=>m.id!=id);ls.set('vyro.mem',mem);renderMem();if(memCol){try{await memCol.doc(id).delete()}catch(e){}}}
+function renderMem(){
+  $('memN').textContent=mem.length;
+  $('memList').innerHTML=mem.length?mem.map(m=>`<div class="memi"><div><p>${esc(m.t)}</p><small>${new Date(m.at).toLocaleDateString('da-DK',{day:'numeric',month:'short',year:'numeric'})}</small></div><button type="button" class="ghost sm" data-forget="${esc(m.id)}">Glem</button></div>`).join('')
+    :'<div class="empty"><p>Intet endnu. Fortæl coachen om dine mål, løb eller skader – så huskes det her.</p></div>';
+}
+$('memList').addEventListener('click',e=>{const id=e.target.closest('[data-forget]')?.dataset.forget;if(id)memDel(id)});
+async function ask(q){
+  q=q.trim();if(!q||busy)return;
+  if(!sampleAny){$('coachNote').textContent='Coachen virker, når Vyro er åben i Claude.';return}
+  busy=true;$('askB').disabled=true;$('q').value='';
+  chat.push({r:'u',t:q});const a={r:'a',t:''};chat.push(a);renderChat();
+  const hist=chat.slice(0,-1).slice(-12).map(m=>({role:m.r=='u'?'user':'assistant',content:m.t||'…'}));
+  while(hist.length&&hist[0].role!='user')hist.shift();
+  hist[0]={role:'user',content:SYS+ctxText()+'\n\nATLETENS BESKED:\n'+hist[0].content};
+  const tools=[{name:'remember',description:'Gem en varig kendsgerning om atleten (mål, løb, skade, præference, tidsbudget, udstyr) som én kort sætning.',inputSchema:{type:'object',properties:{fact:{type:'string'}},required:['fact']},
+      execute:async({fact})=>{const m=await memSave(fact);a.mem=(a.mem?a.mem+' · ':'')+m.t;renderChat();return'gemt'}},
+    {name:'forget',description:'Slet en kendsgerning fra hukommelsen ud fra dens id.',inputSchema:{type:'object',properties:{id:{type:'string'}},required:['id']},
+      execute:async({id})=>{await memDel(id);return'slettet'}}];
+  try{
+    const r=await sampleAny(hist,{cache:false,tools,onText:({text})=>{a.t=text;renderChat()}});
+    a.t=r.text||a.t||'(intet svar)';
+  }catch(e){
+    a.t=e&&e.code=='rate_limited'?'Der er for mange forespørgsler lige nu – prøv igen om lidt.':e&&e.code=='not_granted'?'Coachen er ikke tilladt her.':(e&&e.text)||'Det gik galt. Prøv igen.';
+  }finally{busy=false;$('askB').disabled=false;chat=chat.slice(-40);ls.set('vyro.chat',chat);renderChat()}
+}
+$('askF').addEventListener('submit',e=>{e.preventDefault();ask($('q').value)});
+$('q').addEventListener('keydown',e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();ask($('q').value)}});
+$('q').addEventListener('input',()=>{const t=$('q');t.style.height='auto';t.style.height=Math.min(160,t.scrollHeight)+'px'});
+$('sugg').addEventListener('click',e=>{const q=e.target.closest('[data-q]')?.dataset.q;if(q)ask(q)});
+$('chatClr').addEventListener('click',()=>{chat=[];ls.set('vyro.chat',chat);renderChat()});
+renderChat();renderMem();
+
+/* ---------- KRAFTUDVIKLING ---------- */
+const PWT=[['GreatestPower5s','5s',5],['GreatestPower30s','30s',30],['GreatestPower1min','1 min',60],['GreatestPower5min','5 min',300],['GreatestPower10min','10 min',600],['GreatestPower20min','20 min',1200],['GreatestPower30min','30 min',1800],['GreatestPower1hr','60 min',3600]];
+let pw=ls.get('vyro.pw',null);
+async function loadPower(refresh){
+  if(!mcp)return;
+  setBadge(['pwStat'],'Strava: henter …');
+  const y=new Date().getFullYear(),yrs=[y-2,y-1,y],res={};
+  const rs=await Promise.allSettled(yrs.map(yy=>call('Strava','get_athlete_best_efforts',{best_effort_types:PWT.map(t=>t[0]),sports:['Ride','VirtualRide'],years:[yy]},refresh)));
+  const ok=rs.filter(r=>r.status=='fulfilled');
+  if(!ok.length){setBadge(['pwStat'],pw?'Strava: ikke opdateret':errText('Strava',rs[0].reason),'warn');renderPower();return}
+  ok.forEach(r=>((r.value.payload||{}).efforts||[]).forEach(e=>{if(e.unit!='watts'||!(Number(e.value)>0))return;const k=e.year+'|'+e.best_effort_type;if(!res[k]||e.value>res[k].v)res[k]={v:Math.round(Number(e.value)),d:String(e.date||'')}}));
+  pw={at:Date.now(),yrs,res};ls.set('vyro.pw',pw);setBadge(['pwStat'],'Strava '+timeOf(pw.at),'ok');renderPower();ensureYtd();
+}
+const YC=['#c084fc','#22d3ee','#ff9f2e'],YG=['linear-gradient(180deg,#d8b4fe,#7e3fc4)','linear-gradient(180deg,#67e8f9,#0e7490)','linear-gradient(180deg,#ffd15c,#ff7a2e)'],YD=['2 6','10 6',''];
+const PRC={GreatestPower5s:['#b18cff','Sprint'],GreatestPower1min:['#ff5d6c','Anaerob'],GreatestPower5min:['#ff8a3d','VO2max'],GreatestPower20min:['#ffc542','Tærskel'],GreatestPower1hr:['#3ddc97','Udholdenhed']};
+function renderPower(){
+  const svg=$('pcSvg');
+  if(!pw){$('trSub').textContent='Din kraft og træning over tid';$('ftpBig').innerHTML='–<small>W</small>';$('ftpDelta').hidden=true;$('ftpWkg').textContent='Hentes automatisk fra Strava';$('ftpBars').innerHTML='';svg.innerHTML='';$('pcLeg').innerHTML='';$('prK').innerHTML='';renderYtd();return}
+  const g=(y,t)=>pw.res[y+'|'+t],[y0,y1,cy]=pw.yrs;
+  const est=y=>{const a=g(y,'GreatestPower20min'),b=g(y,'GreatestPower1hr');const v=Math.max(a?a.v*.95:0,b?b.v:0);return v?Math.round(v):null};
+  const E=pw.yrs.map(est),c=E[2],l=E[1];
+  $('trSub').textContent=c?`Estimeret FTP ${c} W${l?` – ${c>=l?'+':''}${Math.round((c-l)/l*100)} % mod ${y1}`:''}`:'Din kraft og træning over tid';
+  $('ftpBig').innerHTML=`${c||'–'}<small>W</small>`;
+  const dd=c&&l?c-l:null;$('ftpDelta').className='dchip'+(dd!=null&&dd<0?' neg':'');$('ftpDelta').hidden=dd==null;
+  $('ftpDelta').textContent=dd!=null?`${dd>=0?'▲ +':'▼ '}${dd} W · ${dd>=0?'+':''}${Math.round(dd/l*100)} % siden ${y1}`:'';
+  $('ftpWkg').textContent=[c&&prof.weight?`${dec(c/prof.weight,2)} W/kg ved ${dec(prof.weight,1).replace(',0','')} kg`:'',prof.ftp?`FTP i Strava: ${prof.ftp} W`:''].filter(Boolean).join(' · ');
+  $('ftpNow').textContent='';
+  const emx=Math.max(1,...E.filter(Boolean));
+  $('ftpBars').innerHTML=pw.yrs.map((y,i)=>`<div class="${y==cy?'cur':''}">${E[i]?`<i style="height:${E[i]/emx*100}%;background:${YG[i]};animation-delay:${i*.12}s"><b>${E[i]}</b></i>`:'<i style="height:2px;background:#26313b"><b style="color:var(--mute)">–</b></i>'}<span>${y}</span></div>`).join('');
+  // kraftkurve
+  const yrs=pw.yrs.filter(y=>PWT.some(t=>g(y,t[0])));
+  $('pcLeg').innerHTML=yrs.slice().reverse().map(y=>{const i=pw.yrs.indexOf(y);return`<span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;color:${y==cy?'#ffd9a8':YC[i]}"><svg width="26" height="8" aria-hidden="true"><line x1="2" y1="4" x2="24" y2="4" stroke="${YC[i]}" stroke-width="${y==cy?4:3}" stroke-linecap="round" ${YD[i]?`stroke-dasharray="${YD[i]}"`:''}/></svg>${y}</span>`}).join('');
+  if(!yrs.length){svg.innerHTML='';$('prK').innerHTML='<div class="empty"><p>Ingen wattdata på Strava endnu – kræver powermeter eller Zwift.</p></div>';renderYtd();return}
+  const W=svg.clientWidth||700,H=270,L=40,R=16,T=26,B=28,lx=s=>Math.log(s),x0=lx(5),x1=lx(3600),sm=W<520;
+  const X=s=>L+(lx(s)-x0)/(x1-x0)*(W-L-R),mx=Math.max(...yrs.flatMap(y=>PWT.map(t=>g(y,t[0])?.v||0)))*1.1,Y=v=>T+(1-v/mx)*(H-T-B);
+  const KEY=['5s','1 min','5 min','20 min','60 min'];
+  let h=`<defs><linearGradient id="pcg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd15c"/><stop offset="1" stop-color="#ff7a2e"/></linearGradient><linearGradient id="pca" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9f2e" stop-opacity=".3"/><stop offset="1" stop-color="#ff8a3d" stop-opacity="0"/></linearGradient><filter id="pcf" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="5"/></filter></defs>`;
+  const step=mx>800?200:100;
+  for(let v=0;v<=mx;v+=step)h+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1f2830"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#93a1ad">${v}</text>`;
+  PWT.filter(t=>!sm||KEY.includes(t[1])).forEach(t=>h+=`<text x="${X(t[2])}" y="${H-8}" text-anchor="middle" font-size="11" fill="#93a1ad">${t[1].replace(' min','m')}</text>`);
+  yrs.slice().sort((a,b)=>a==cy?1:b==cy?-1:a-b).forEach(y=>{const ci=pw.yrs.indexOf(y),cur=y==cy,col=YC[ci],pts=PWT.filter(t=>g(y,t[0])).map(t=>[X(t[2]),Y(g(y,t[0]).v),g(y,t[0]).v,t[1]]);
+    if(!pts.length)return;const d=pts.map((p,i)=>`${i?'L':'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('');
+    if(cur){h+=`<path d="${d}L${pts[pts.length-1][0]} ${H-B}L${pts[0][0]} ${H-B}Z" fill="url(#pca)"/><path d="${d}" fill="none" stroke="url(#pcg)" stroke-width="7" opacity=".45" filter="url(#pcf)"/><path d="${d}" fill="none" stroke="url(#pcg)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`}
+    else h+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="${YD[ci]}"/><text x="${pts[0][0]+10}" y="${pts[0][1]+18}" font-size="12" font-weight="700" fill="${col}">${y}</text>`;
+    pts.forEach(p=>{h+=cur?`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#0b0f13" stroke="url(#pcg)" stroke-width="3"/>`:`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${col}"/>`;
+      if(cur&&(!sm||KEY.includes(p[3])))h+=`<text x="${p[0]}" y="${p[1]-12}" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">${p[2]}</text>`});
+  });
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=h;
+  // rekorder
+  $('prYr').textContent=`${cy} mod ${y1}`;
+  $('prK').innerHTML=PWT.filter(t=>PRC[t[0]]).map(t=>{const a=g(cy,t[0]),b=g(y1,t[0]),[col,ty]=PRC[t[0]],dl=a&&b?a.v-b.v:null;
+    return`<div class="pr" style="--c:${col}"><p>${t[1]}</p><div class="num">${a?a.v:'–'}<small>W</small></div>${dl!=null?`<p class="dl" style="color:${dl>=0?'var(--go)':'var(--rest)'}">${dl>=0?'▲ +':'▼ '}${dl} W</p>`:''}<p class="ty">${ty}${a&&a.d?' · '+esc(fmtShort(a.d)):''}</p></div>`}).join('');
+  renderYtd();
+}
+function renderYtd(){
+  const y=rwYear(),ok=rw&&rw.year==y&&rw.st;
+  if(!ok){$('ytdK').innerHTML='';$('ytdM').innerHTML='';$('ytdN').textContent=mcp?'Henter …':'Kræver Strava';return}
+  const s=rw.st,k=(n,u,l)=>`<div class="k"><div class="num">${n}${u?`<small>${u}</small>`:''}</div><p>${l}</p></div>`,cm=new Date().getFullYear()==y?new Date().getMonth():11;
+  $('ytdN').textContent=`${y}`;
+  $('ytdK').innerHTML=[k(n0(s.h),'t','Timer'),k(n0(s.km),'km','Distance'),k(n0(s.elev),'m','Højdemeter'),k(s.n,'','Ture')].join('');
+  const mx=Math.max(1,...s.mon);
+  $('ytdM').innerHTML=s.mon.map((h,i)=>`<div class="${i==cm?'now':''}"><i style="height:${i>cm?0:h/mx*100}%;animation-delay:${i*.04}s"></i>${MON[i][0].toUpperCase()}</div>`).join('');
+}
+new ResizeObserver(()=>{if($('v-udvikling').classList.contains('on'))renderPower()}).observe($('pcSvg'));
+let ytdTried=false;
+async function ensureYtd(){if(ytdTried||!mcp||(rw&&rw.year==rwYear()&&Date.now()-rw.at<6*36e5))return;ytdTried=true;try{await loadRewind(false)}catch(e){}renderYtd()}
+renderPower();
+
+/* ---------- KOMMENDE LØB ---------- */
+let races=ls.get('vyro.races',[]),raceHit=null;
+const MTEMP=[3,4,7,12,16,19,21,21,17,12,7,4];
+function rideSpeed(sport){
+  const out=acts.filter(a=>sport=='bike'?/^(Ride|GravelRide|MountainBikeRide|EBikeRide)$/.test(a.sport):/Run/.test(a.sport)&&!a.virtual).filter(a=>a.mins>=45&&a.km>5);
+  if(out.length<2)return{v:sport=='bike'?27:10,hk:5,n:0};
+  const v=out.map(a=>a.km/(a.mins/60)).sort((a,b)=>a-b),hk=out.map(a=>(a.elev||0)/a.km).sort((a,b)=>a-b);
+  return{v:clamp(v[Math.floor(v.length/2)],sport=='bike'?18:7,sport=='bike'?40:16),hk:hk[Math.floor(hk.length/2)],n:out.length};
+}
+function raceTrip(rc){
+  const rt=rc.route,sp=rc.sport=='run'?'run':'bike',S=rideSpeed(sp),km=N(rt.km),el=N(rt.elev);
+  const h=sp=='bike'?km/(S.v*1.05)+Math.max(0,el-km*S.hk)/600:km/S.v+Math.max(0,el-km*S.hk)/400;
+  const mins=Math.max(30,Math.round(h*60)),d=rc.date?Math.round((parseKey(rc.date)-parseKey(today))/864e5):null;
+  const temp=rc.date?MTEMP[parseKey(rc.date).getMonth()]:15;
+  return{id:'r:'+rc.id,label:'🏁 '+rc.name+(rt.label?' '+rt.label:''),name:rc.name+(rt.label?' – '+rt.label:''),sport:sp,mins,intens:3,temp,indoor:false,
+    src:d!=null?(d==0?'i dag':`om ${d} dage`):'løb',race:rc,est:{v:S.v,n:S.n,km,el,days:d,tempSrc:rc.date?'normal for måneden':'antaget'}};
+}
+async function findRace(q){
+  q=q.trim();if(!q)return;
+  if(!sampleAny){$('raceMsg').textContent='Søgning virker, når Vyro er åben i Claude.';return}
+  let web=false;try{const l=await sampleAny.limits();web=!!(l&&l.webSearch)}catch(e){}
+  $('raceB').disabled=true;$('raceMsg').textContent='Søger efter løbet …';$('raceRes').innerHTML='';
+  const prompt=`Find det kommende motionsløb/løb "${q}" (cykling eller løb, typisk i Danmark). Returnér KUN JSON:
+{"found":true|false,"name":"officielt navn","date":"YYYY-MM-DD for næste udgave efter ${today}, eller null hvis ukendt","place":"by","sport":"bike"|"run","start_time":"HH:MM eller null","routes":[{"label":"fx 120 km","km":tal,"elevation_m":tal eller null,"feed_zones_km":[tal,...] eller []}],"notes":"én kort dansk sætning om ruten/terrænet","sources":[{"url":"https://...","title":"..."}]}
+Brug kun oplysninger, du faktisk finder; skriv null, hvis noget er ukendt. Opfind ikke tal.`;
+  try{
+    const r=await sampleAny.json(prompt,web?{webSearch:true,modelTier:'default'}:{modelTier:'default'});
+    if(!r||!r.found||!Array.isArray(r.routes)||!r.routes.length){$('raceMsg').textContent='Fandt ikke løbet. Prøv med det fulde navn eller årstal.';return}
+    raceHit={name:String(r.name||q).slice(0,60),date:/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.date:null,place:String(r.place||'').slice(0,40),sport:r.sport=='run'?'run':'bike',
+      start:/^\d{1,2}:\d{2}$/.test(r.start_time||'')?r.start_time:null,notes:String(r.notes||'').slice(0,200),web,
+      routes:r.routes.slice(0,6).map(x=>({label:String(x.label||'').slice(0,24),km:N(x.km),elev:x.elevation_m!=null?N(x.elevation_m):null,feeds:Array.isArray(x.feed_zones_km)?x.feed_zones_km.map(N).filter(v=>v>0).slice(0,8):[]})).filter(x=>x.km>0),
+      sources:(Array.isArray(r.sources)?r.sources:[]).filter(s=>/^https:\/\//.test(String(s&&s.url))).slice(0,3).map(s=>({url:String(s.url),title:String(s.title||s.url).slice(0,60)}))};
+    if(!raceHit.routes.length){$('raceMsg').textContent='Fandt løbet, men ingen distancer. Prøv igen.';return}
+    $('raceMsg').textContent=web?'':'Bemærk: websøgning er ikke tilgængelig her, så oplysningerne er fra Claudes viden og bør tjekkes.';
+    renderRaceHit();
+  }catch(e){$('raceMsg').textContent=e&&e.code=='rate_limited'?'For mange søgninger lige nu – prøv igen om lidt.':'Søgningen mislykkedes. Prøv igen.'}
+  finally{$('raceB').disabled=false}
+}
+function renderRaceHit(){
+  const r=raceHit;if(!r){$('raceRes').innerHTML='';return}
+  $('raceRes').innerHTML=`<div class="rres"><h4>${esc(r.name)}</h4><p class="note">${[r.date?esc(fmtLong(r.date)):'Dato ukendt',r.place?esc(r.place):'',r.start?'start kl. '+esc(r.start):''].filter(Boolean).join(' · ')}</p>${r.notes?`<p style="margin-top:6px;font-size:14px">${esc(r.notes)}</p>`:''}
+    <p class="note" style="margin-top:10px">Vælg din distance:</p><div class="rroutes">${r.routes.map((x,i)=>`<button type="button" data-rt="${i}">${esc(x.label||x.km+' km')}${x.elev?` · ${n0(x.elev)} hm`:''}</button>`).join('')}</div>
+    ${r.sources.length?`<p class="src">Kilder: ${r.sources.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`).join('')}</p>`:''}</div>`;
+}
+$('raceF').addEventListener('submit',e=>{e.preventDefault();findRace($('raceQ').value)});
+$('raceRes').addEventListener('click',e=>{const i=e.target.closest('[data-rt]')?.dataset.rt;if(i==null||!raceHit)return;
+  const rt=raceHit.routes[+i],rc={id:'x'+Date.now().toString(36),name:raceHit.name,date:raceHit.date,place:raceHit.place,sport:raceHit.sport,start:raceHit.start,notes:raceHit.notes,web:raceHit.web,sources:raceHit.sources,route:rt,at:Date.now()};
+  races=races.filter(x=>!(x.name==rc.name&&x.route.label==rt.label));races.push(rc);ls.set('vyro.races',races);
+  raceHit=null;$('raceRes').innerHTML='';$('raceQ').value='';$('raceMsg').textContent=`${rc.name} er tilføjet – planen står herunder.`;
+  trip='r:'+rc.id;ls.set('klar.trip',trip);renderFuel();
+  setTimeout(()=>document.getElementById('fTitle')?.scrollIntoView({behavior:'smooth',block:'start'}),50)});
+function renderRacePrep(t,f,p){
+  const el=$('racePrep');if(!t.race){el.hidden=true;return}
+  el.hidden=false;const CL=t.mins>=90?{lo:10,hi:12,plan:10}:{lo:7,hi:10,plan:7};const rc=t.race,E=t.est,kg=f.kg,st=rc.start?rc.start.split(':').map(Number):null;
+  const before=(h)=>{if(!st)return'';let m=st[0]*60+st[1]-h*60;m=(m+1440)%1440;return` (ca. kl. ${pad(Math.floor(m/60))}:${pad(m%60)})`};
+  const feeds=rc.route.feeds&&rc.route.feeds.length?rc.route.feeds:[];
+  const items=[
+    ['Nu','#4fb3ff',`Træn maven: kør 2–3 lange ture med præcis denne plan – ${p.carb} g kulhydrat i timen med de samme produkter, du vil bruge på dagen.`],
+    ['1 uge før','#b18cff',`Køb og pak: ${p.pack.length?p.pack.map(({p:q,n})=>`${n}× ${esc(q.name)}`).join(', '):'gels og sportsdrik'} plus ekstra til en uforudset forsinkelse.`],
+    [t.mins>=90?'36–48 t før':'Dagen før','#ffc542',`Carb loading: ${r10(kg*CL.lo)}–${r10(kg*CL.hi)} g kulhydrat om dagen – se måltidsplanen nedenfor.`],
+    ['3–4 t før','#ff8a3d',`Morgenmad${before(3.5)}: ${r5(kg*2)}–${r5(kg*3)} g kulhydrat og ${r50(kg*5)}–${r50(kg*7)} ml væske.`],
+    ['Undervejs','#ff5d8f',`${p.carb} g kulhydrat, ${p.fl} ml væske og ${p.na} mg natrium i timen – følg tidslinjen ovenfor.${feeds.length?` Depoter ved km ${feeds.join(', ')}: fyld flasker op her.`:''}`],
+    ['Efter','#3ddc97',`${r5(kg)}–${r5(kg*1.2)} g kulhydrat og ${r5(kg*.3)} g protein inden for en time.`]];
+  el.innerHTML=`<div class="ch"><div><h2>Forberedelse: ${esc(rc.name)}</h2><p class="note" style="margin-top:2px">${rc.date?esc(fmtLong(rc.date)):'Dato ukendt'}${rc.place?' · '+esc(rc.place):''}${rc.start?' · start '+esc(rc.start):''}</p></div>${E.days!=null&&E.days>=0?`<span class="cd">${E.days}<small style="font-size:16px">dage</small></span>`:''}</div>
+    <p class="note">Estimeret tid ${hm(t.mins)} ud fra din snitfart på ${dec(E.v)} km/t${E.n?` (${E.n} udendørs ture)`:' (antaget)'}${E.el?` og ${n0(E.el)} højdemeter`:''}. Temperatur: ${Math.round(t.temp)} °C, ${E.tempSrc}.${rc.web?'':' Løbsdata er ikke verificeret med websøgning.'}</p>
+    <div class="tl">${items.map(([w,c,x])=>`<div class="ti" style="--c:${c}"><b>${w}</b><p>${x}</p></div>`).join('')}</div>
+    ${rc.sources&&rc.sources.length?`<p class="note" style="margin-top:10px">Kilder: ${rc.sources.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`).join(' · ')}</p>`:''}
+    ${carbLoad(kg,CL,rc,t)}
+    <button type="button" class="ghost sm" id="raceDel" style="margin-top:12px">Fjern løbet</button>`;
+  $('raceDel').onclick=()=>{races=races.filter(x=>x.id!=rc.id);ls.set('vyro.races',races);trip='wo';ls.set('klar.trip',trip);renderFuel()};
+}
+
+const CLM=[
+ ['Morgenmad','07–09',.2,[['bagel','stk',50,3],['glas juice (250 ml)','',25,2],['spsk honning/syltetøj','',12,4],['banan','',25,2]]],
+ ['Formiddag','10–11',.1,[['flaske sportsdrik (500 ml)','',35,2],['riskage m. honning','',20,4]]],
+ ['Frokost','12–13',.25,[['× 100 g hvid pasta (tør vægt)','',72,3],['skive hvidt brød','',13,4],['glas saft/juice','',25,2]]],
+ ['Eftermiddag','15–16',.1,[['banan','',25,3],['håndfuld vingummi (50 g)','',38,2]]],
+ ['Aftensmad','18–19',.25,[['× 100 g hvide ris (tør vægt)','',78,3],['× 300 g kartofler','',50,2],['skive hvidt brød','',13,4]]],
+ ['Aften','21',.1,[['skål cornflakes m. mælk','',48,2],['glas juice','',25,2]]]];
+function clPlan(kg,CL){
+  const T=kg*CL.plan;
+  const meals=CLM.map(([n,tm,pc,items])=>{let rest=T*pc,tot=0;const out=[];
+    items.forEach(([nm,_u,g,mx])=>{if(rest<g*.5)return;const k=Math.min(mx,Math.max(1,Math.round(rest/g)));rest-=k*g;tot+=k*g;out.push(`${k} ${nm}`)});
+    return{n,tm,tot,out}});
+  return{meals,sum:meals.reduce((a,m)=>a+m.tot,0)};
+}
+function carbLoad(kg,CL,rc,t){
+  const dayB=rc.date?(()=>{const d=parseKey(rc.date);d.setDate(d.getDate()-1);return d.toLocaleDateString('da-DK',{weekday:'long',day:'numeric',month:'long'})})():null;
+  const {meals,sum}=clPlan(kg,CL);
+  return`<div class="cl"><div class="ch" style="margin:18px 0 6px"><div><h3>Carb loading ${dayB?'– '+esc(dayB):'– dagen før'}</h3><p class="note" style="margin-top:2px">Mål: ${r10(kg*CL.lo)}–${r10(kg*CL.hi)} g kulhydrat (${CL.lo}–${CL.hi} g/kg${t.mins>=90?', gerne fra 36–48 t før start':''}). Planen her giver ca. ${r10(sum)} g.</p></div><span class="clbig">${r10(sum)}<small>g</small></span></div>
+    <div class="clm">${meals.map(m=>`<div class="clr"><div><b>${m.n}</b><span>kl. ${m.tm}</span></div><p>${m.out.join(' + ')}</p><em>${m.tot} g</em></div>`).join('')}</div>
+    <ul class="cltips"><li><b>Lidt fibre og fedt:</b> hvidt brød, pasta og ris frem for fuldkorn, grønt og fedt kød – så der er plads til kulhydraterne, og maven er rolig.</li>
+    <li><b>Protein som normalt</b>, og drik jævnt hele dagen (urinen lys gul). Lidt ekstra salt er fint.</li>
+    <li><b>Vægten stiger 1–2 kg</b> – det er glykogen og bundet vand, helt som det skal være.</li>
+    <li><b>Spis kendt mad.</b> Prøv dagen af før et vigtigt løb, fx før en lang træningstur.</li></ul>
+    <p class="note">Kilde: ACSM, Academy of Nutrition and Dietetics &amp; Dietitians of Canada 2016 (10–12 g/kg/dag i 36–48 t før indsatser over 90 min; 7–12 g/kg dagen før kortere). Mængderne er cirkatal.</p></div>`;
+}

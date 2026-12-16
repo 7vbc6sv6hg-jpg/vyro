@@ -1,0 +1,211 @@
+// Ende-til-ende-test af Strava-login med en falsk Strava-server (rigtige strava.com bruges ikke).
+// Kør: npm test
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+let pass = 0, fail = 0;
+const ok = (c, n, i = '') => { if (c) pass++; else { fail++; console.log('  ✗ ' + n + (i !== '' ? '  → ' + i : '')); } };
+const log = { token: [], api: [] };
+let tokenN = 0, expired = false;
+
+const pad = n => String(n).padStart(2, '0');
+const day = n => { const x = new Date(); x.setDate(x.getDate() - n); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+const ACTS = [];
+for (let i = 0; i < 1000; i++) { if (i % 3 == 2) continue; const m = [60, 120, 45, 90, 180][i % 5];
+  ACTS.push({ id: 9000 + i, name: i % 2 ? 'Zwift - Watopia' : 'Morgentur', sport_type: i % 2 ? 'VirtualRide' : 'Ride', type: 'Ride', start_date_local: day(i) + 'T07:30:00Z',
+    moving_time: m * 60, suffer_score: Math.round(m * 0.9), distance: m * 520, total_elevation_gain: m * 4, kudos_count: 2, pr_count: 0, kilojoules: m * 700, trainer: i % 2 == 1, device_watts: true, average_watts: 180, weighted_average_watts: 200 + (i % 50) }); }
+
+const fake = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (u.pathname == '/oauth/authorize') {
+    const back = new URL(u.searchParams.get('redirect_uri'));
+    back.search = new URLSearchParams({ code: 'kode123', state: u.searchParams.get('state'), scope: u.searchParams.get('scope') });
+    log.authorize = Object.fromEntries(u.searchParams);
+    res.writeHead(302, { Location: back.toString() }); return res.end();
+  }
+  if (u.pathname == '/oauth/token') {
+    let b = ''; req.on('data', c => b += c); req.on('end', () => {
+      const j = JSON.parse(b); log.token.push(j); tokenN++;
+      if (j.client_secret != 'hemmelig') { res.writeHead(401); return res.end('{}'); }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ access_token: 'at' + tokenN, refresh_token: 'rt' + tokenN, expires_at: Math.floor(Date.now() / 1000) + (expired ? -10 : 21600), athlete: { id: 42 } }));
+    }); return;
+  }
+  if (u.pathname == '/oauth/deauthorize') { log.deauth = req.headers.authorization; res.writeHead(200); return res.end('{}'); }
+  if (u.pathname.startsWith('/api/v3/')) {
+    log.api.push(u.pathname + u.search + ' ' + req.headers.authorization);
+    if (!/^Bearer at\d+$/.test(req.headers.authorization || '')) { res.writeHead(401); return res.end('{}'); }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    if (u.pathname == '/api/v3/athlete') return res.end(JSON.stringify({ id: 42, firstname: 'Testrytter', weight: 98, ftp: 295 }));
+    if (u.pathname == '/api/v3/athlete/zones') return res.end(JSON.stringify({ heart_rate: { zones: [{ min: 0, max: 126 }, { min: 127, max: 157 }, { min: 158, max: 173 }, { min: 174, max: 188 }, { min: 189, max: -1 }] }, power: { zones: [{ min: 0, max: 162 }, { min: 163, max: 221 }, { min: 222, max: 266 }, { min: 267, max: 310 }, { min: 311, max: 354 }, { min: 355, max: 443 }, { min: 444, max: -1 }] } }));
+    const sm = u.pathname.match(/^\/api\/v3\/activities\/(\d+)\/streams$/);
+    if (sm) { log.streams = (log.streams || 0) + 1; const i = Number(sm[1]) - 9000, a = ACTS.find(x => x.id == Number(sm[1])), n = a.moving_time, P = 250 + (i % 60);
+      const time = [], watts = []; for (let t = 0; t < n; t++) { time.push(t); watts.push(t >= 60 && t < 1260 ? P : t >= 1300 && t < 1305 ? 900 : 150); }
+      return res.end(JSON.stringify({ time: { data: time }, watts: { data: watts } })); }
+    if (u.pathname == '/api/v3/athlete/activities') {
+      const after = Number(u.searchParams.get('after')) || 0, before = Number(u.searchParams.get('before')) || 9e12, page = Number(u.searchParams.get('page')) || 1, per = Number(u.searchParams.get('per_page')) || 30;
+      const f = ACTS.filter(a => { const t = new Date(a.start_date_local).getTime() / 1000; return t > after && t < before; });
+      return res.end(JSON.stringify(f.slice((page - 1) * per, page * per)));
+    }
+  }
+  res.writeHead(404); res.end();
+});
+
+const ai = { calls: [] };
+const sse = (res, blocks, stop) => {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+  const ev = (t, d) => res.write(`event: ${t}\ndata: ${JSON.stringify({ type: t, ...d })}\n\n`);
+  ev('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } });
+  blocks.forEach((b, i) => {
+    if (b.type == 'text') { ev('content_block_start', { index: i, content_block: { type: 'text', text: '' } }); b.parts.forEach(t => ev('content_block_delta', { index: i, delta: { type: 'text_delta', text: t } })); }
+    else { ev('content_block_start', { index: i, content_block: { type: 'tool_use', id: b.id, name: b.name, input: {} } }); ev('content_block_delta', { index: i, delta: { type: 'input_json_delta', partial_json: JSON.stringify(b.input) } }); }
+    ev('content_block_stop', { index: i });
+  });
+  ev('message_delta', { delta: { stop_reason: stop, stop_sequence: null }, usage: { output_tokens: 5 } }); ev('message_stop', {}); res.end();
+};
+const msg = (content, stop, extra = {}) => JSON.stringify({ id: 'msg_x', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content, stop_reason: stop, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 }, ...extra });
+const claudeFake = http.createServer((req, res) => {
+  let b = ''; req.on('data', c => b += c); req.on('end', () => {
+    const j = JSON.parse(b || '{}'); ai.calls.push({ body: j, beta: req.headers['anthropic-beta'], key: req.headers['x-api-key'] || req.headers.authorization, hdr: Object.keys(req.headers).join(',') });
+    const last = j.messages[j.messages.length - 1];
+    if (j.stream) {
+      if (Array.isArray(last.content) && last.content[0].type == 'tool_result') return sse(res, [{ type: 'text', parts: ['Noteret – ', 'jeg husker dit mål.'] }], 'end_turn');
+      if (/husk/i.test(JSON.stringify(last.content))) return sse(res, [{ type: 'text', parts: ['Godt mål! '] }, { type: 'tool_use', id: 'toolu_1', name: 'remember', input: { fact: 'Mål: Grejsdalsløbet juni 2027.' } }], 'tool_use');
+      return sse(res, [{ type: 'text', parts: ['Kør roligt i dag ', 'i zone 2.'] }], 'end_turn');
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    if (j.output_config && j.output_config.format) return res.end(msg([{ type: 'text', text: JSON.stringify({ name: 'Maurten Gel 100', type: 'gel', serving: '1 gel (40 g)', carbs: 25, sodium: 34, caffeine: 0, ml: 0, error: null }) }], 'end_turn'));
+    if (j.tools && j.tools[0].type == 'web_search_20260318') {
+      if (!j.container) return res.end(msg([{ type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_search', input: { query: 'Testløbet' } }], 'pause_turn', { container: { id: 'cont_1', expires_at: '2099-01-01T00:00:00Z' } }));
+      return res.end(msg([{ type: 'text', text: 'Her er resultatet: ' + JSON.stringify({ found: true, name: 'Testløbet', date: '2027-06-12', place: 'Vejle', sport: 'bike', start_time: '08:00', routes: [{ label: '100 km', km: 100, elevation_m: 1300, feed_zones_km: [35, 70] }], notes: 'Kuperet.', sources: [{ url: 'https://example.org/', title: 'Testløbet' }] }) }], 'end_turn'));
+    }
+    res.end(msg([{ type: 'text', text: '?' }], 'end_turn'));
+  });
+});
+await new Promise(r => claudeFake.listen(4200, r));
+await new Promise(r => fake.listen(4100, r));
+const env = { ...process.env, PORT: '3100', STRAVA_BASE: 'http://localhost:4100', STRAVA_CLIENT_ID: '308443', STRAVA_CLIENT_SECRET: 'hemmelig', SESSION_SECRET: 'x'.repeat(40), ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: 'http://localhost:4200' };
+const dev = spawn('node', ['scripts/dev.js'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
+await new Promise(r => dev.stdout.once('data', r));
+
+const b = await chromium.launch();
+try {
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  p.on('console', m => { if (m.type() == 'error' && !/401|Failed to load resource/.test(m.text())) errs.push(m.text()); });
+
+  console.log('1. Ikke logget ind');
+  await p.goto('http://localhost:3100/'); await p.waitForTimeout(1200);
+  ok(await p.isVisible('#stConnect'), '"Forbind med Strava" vises');
+  const r401 = await p.evaluate(() => fetch('/api/strava/data?kind=athlete').then(r => r.status));
+  ok(r401 == 401, 'API afviser uden login', r401);
+
+  console.log('2. Login');
+  await p.click('#stConnect a'); await p.waitForURL('http://localhost:3100/#i-dag'); await p.waitForTimeout(1500);
+  ok(log.authorize && log.authorize.client_id == '308443', 'Client ID sendes til Strava', log.authorize && log.authorize.client_id);
+  ok(log.authorize && log.authorize.redirect_uri == 'http://localhost:3100/api/strava/callback', 'Korrekt callback', log.authorize && log.authorize.redirect_uri);
+  ok(log.authorize && /activity:read_all/.test(log.authorize.scope), 'Beder om adgang til aktiviteter');
+  ok(log.token[0] && log.token[0].grant_type == 'authorization_code' && log.token[0].code == 'kode123', 'Kode byttes til token');
+  ok(await p.isHidden('#stConnect'), 'Bjælken forsvinder efter login');
+  const ck = (await ctx.cookies()).find(c => c.name == 'vyro_s');
+  ok(ck && ck.httpOnly && !/at1|rt1/.test(ck.value), 'Token ligger krypteret i httpOnly-cookie');
+  ok(!(await p.content()).includes('hemmelig'), 'Client Secret når aldrig browseren');
+
+  console.log('3. Data i appen');
+  await p.goto('http://localhost:3100/#profil'); await p.waitForTimeout(1500);
+  ok(/Testrytter/.test(await p.textContent('#pName')), 'Navn fra Strava', await p.textContent('#pName'));
+  ok(/295/.test(await p.textContent('#pK')) && /98/.test(await p.textContent('#pK')), 'FTP og vægt fra Strava');
+  ok((await p.textContent('#pz')).includes('W'), 'Wattzoner vises');
+  ok(/Forbundet/.test(await p.textContent('#cnSt')), 'Strava står som forbundet', await p.textContent('#cnSt'));
+  const pages = log.api.filter(x => x.includes('/athlete/activities')).length;
+  ok(pages >= 2, 'Henter flere sider ture', pages);
+  await p.goto('http://localhost:3100/#fuel'); await p.waitForTimeout(800);
+  ok(/Morgentur|Zwift/.test(await p.textContent('#trips')), 'Rigtige ture i Fuel');
+  for (const v of ['i-dag', 'udvikling', 'fuel', 'coach', 'profil', 'abonnement']) {
+    await p.evaluate(h => { location.hash = h; }, v); await p.waitForTimeout(300);
+    const t = await p.textContent('#v-' + v);
+    ok(!/NaN|undefined|Infinity|\[object/.test(t), `${v}: ingen NaN/undefined`, (t.match(/.{0,30}(NaN|undefined|Infinity).{0,30}/) || [''])[0]);
+  }
+
+  console.log('4. Token fornyes');
+  expired = true; await ctx.clearCookies(); log.token = [];
+  await p.goto('http://localhost:3100/api/strava/login'); await p.waitForURL('http://localhost:3100/#i-dag'); expired = false;
+  const st = await p.evaluate(() => fetch('/api/strava/data?kind=athlete&r=1').then(r => r.status));
+  ok(log.token.some(t => t.grant_type == 'refresh_token' && /^rt\d+$/.test(t.refresh_token)), 'Udløbet token fornyes automatisk');
+  ok(st == 200, 'Data virker efter fornyelse', st);
+
+  console.log('5. Sikkerhed');
+  const n0 = log.token.length;
+  const bad = await ctx.request.get('http://localhost:3100/api/strava/callback?code=x&state=forkert&scope=read,activity:read_all', { maxRedirects: 0 });
+  ok(bad.headers().location == '/?strava=fejl#profil' && log.token.length == n0, 'Forkert state afvises (CSRF)', bad.headers().location);
+  const bp = await ctx.newPage(); await bp.goto('http://localhost:3100/?strava=fejl#profil'); await bp.waitForTimeout(500);
+  ok(/mislykkedes/.test(await bp.textContent('#stConnect')), 'Fejlbesked vises til brugeren');
+  await ctx.addCookies([{ name: 'vyro_s', value: 'snyd', url: 'http://localhost:3100' }]);
+  const r2 = await p.evaluate(() => fetch('/api/strava/data?kind=athlete&r=2').then(r => r.status));
+  ok(r2 == 401, 'Falsk cookie afvises', r2);
+  const trav = await p.evaluate(() => fetch('/api/../package.json').then(r => r.status));
+  ok(trav == 404, 'Ingen adgang til filer uden for public', trav);
+
+  console.log('6. Kraftkurve fra wattdata');
+  await p.goto('http://localhost:3100/api/strava/login'); await p.waitForURL('http://localhost:3100/#i-dag'); await p.waitForTimeout(4000);
+  const s0 = log.streams || 0;
+  await p.goto('http://localhost:3100/#udvikling'); await p.reload(); await p.waitForTimeout(4000);
+  ok(log.streams - s0 > 0 && log.streams - s0 <= 40, 'Wattdata hentes – højst 40 ture pr. besøg', log.streams - s0);
+  ok(/\d{3}/.test(await p.textContent('#ftpBig')), 'FTP vises', await p.textContent('#ftpBig'));
+  ok(/analyseret \d+ af \d+ ture/.test(await p.textContent('#pwProg').catch(() => '')), 'Fremdrift vises', await p.textContent('#pwProg').catch(() => 'mangler'));
+  const pb = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('vyro.pb') || '{}')));
+  ok(pb.length > 0 && pb.every(x => x.b[1200] >= 250 && x.b[5] == 900), 'Bedste 20 min og 5 s regnes rigtigt', JSON.stringify(pb[0]));
+  const before = log.streams; await p.reload(); await p.waitForTimeout(4000);
+  const pb2 = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('vyro.pb') || '{}')).length);
+  ok(pb2 > pb.length && log.streams - before <= 40, 'Næste besøg analyserer nye ture, ikke de samme', `${pb.length} → ${pb2}`);
+
+  console.log('7. AI');
+  const nAnon = await (await b.newContext()).request.post('http://localhost:3100/api/ai/coach', { data: { context: '', messages: [{ role: 'user', content: 'hej' }] } });
+  ok(nAnon.status() == 401, 'Coach kræver Strava-login', nAnon.status());
+  const nGet = await ctx.request.get('http://localhost:3100/api/ai/coach');
+  ok(nGet.status() == 405, 'Kun POST', nGet.status());
+  await p.goto('http://localhost:3100/#coach'); await p.waitForTimeout(1200);
+  await p.fill('#q', 'Hvordan skal jeg træne i dag?'); await p.click('#askB'); await p.waitForTimeout(1500);
+  ok(/Kør roligt i dag i zone 2/.test(await p.textContent('#chat')), 'Coach svarer (streamet)', (await p.textContent('#chat')).slice(-80));
+  const c1 = ai.calls.find(c => c.body.stream);
+  ok(c1 && c1.body.model == 'claude-opus-5-5' && /^(Bearer )?test-key$/.test(c1.key), 'Rigtig model og nøgle fra serveren', c1 && (c1.body.model + ' ' + c1.key));
+  ok(c1 && /Vyro Coach/.test(JSON.stringify(c1.body.system)) && /^ATLETENS DATA:/.test(c1.body.messages[0].content) && /295/.test(c1.body.messages[0].content), 'Serveren ejer prompten; atletens data er med');
+  ok(c1 && c1.body.fallbacks == 'default' && /server-side-fallback-2026-07-01/.test(c1.beta || ''), 'Reservemodel ved afslag er slået til');
+  ok(c1 && c1.body.tools.every(t => t.eager_input_streaming), 'Værktøjer streames');
+  await p.fill('#q', 'Husk at jeg kører Grejsdalsløbet i juni 2027'); await p.click('#askB'); await p.waitForTimeout(1800);
+  ok(/Noteret/.test(await p.textContent('#chat')), 'Svar efter værktøj', (await p.textContent('#chat')).slice(-80));
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.mem') || '[]').some(m => /Grejsdal/.test(m.t))), 'Coachen husker målet (remember)');
+  const tr = ai.calls.filter(c => c.body.stream).pop();
+  ok(tr && tr.body.messages.some(m => Array.isArray(m.content) && m.content.some(x => x.type == 'tool_use')), 'Svar med værktøj sendes uændret tilbage');
+  await p.goto('http://localhost:3100/#fuel'); await p.waitForTimeout(800);
+  await p.fill('#raceQ', 'Testløbet'); await p.click('#raceB'); await p.waitForTimeout(1500);
+  ok(/Testløbet/.test(await p.textContent('#raceRes')), 'Løbssøgning virker', await p.textContent('#raceMsg'));
+  const rc = ai.calls.filter(c => c.body.tools && c.body.tools[0].type == 'web_search_20260318');
+  ok(rc.length == 2 && rc[1].body.container == 'cont_1', 'Pause i websøgning genoptages med samme container', rc.length);
+  ok(rc[0] && /"Testløbet"/.test(rc[0].body.messages[0].content), 'Serveren bygger søgeprompten');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  await p.setInputFiles('#scanIn', { name: 'gel.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(1500);
+  ok(/Maurten Gel 100/.test(await p.textContent('#scanMsg')), 'Scanning virker', await p.textContent('#scanMsg'));
+  const sc = ai.calls.find(c => c.body.output_config && c.body.output_config.format);
+  ok(sc && sc.body.output_config.format.type == 'json_schema' && sc.body.messages[0].content[0].type == 'image', 'Struktureret output med billede');
+  const big = await ctx.request.post('http://localhost:3100/api/ai/race', { data: { q: 'x'.repeat(10000) } });
+  ok(big.status() == 413, 'For stor forespørgsel afvises', big.status());
+  let last; for (let i = 0; i < 16; i++) last = await ctx.request.post('http://localhost:3100/api/ai/race', { data: { q: 'Løb ' + i } });
+  ok(last.status() == 429, 'Dagligt loft virker', last.status());
+
+  console.log('8. Afbryd');
+  await p.goto('http://localhost:3100/api/strava/login'); await p.waitForURL('http://localhost:3100/#i-dag'); await p.waitForTimeout(800);
+  await p.goto('http://localhost:3100/api/strava/logout'); await p.waitForTimeout(800);
+  ok(/^Bearer at\d+$/.test(log.deauth || ''), 'Adgang tilbagekaldes hos Strava');
+  ok(!(await ctx.cookies()).some(c => c.name == 'vyro_s' && c.value), 'Cookie slettes');
+  ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+  const sw = await p.evaluate(() => document.documentElement.scrollWidth);
+  ok(sw <= 390, 'Ingen vandret scroll', sw);
+  await p.screenshot({ path: 'test/sidst.png' });
+} finally { await b.close(); dev.kill(); fake.close(); claudeFake.close(); }
+console.log(`\n${pass} bestået, ${fail} fejlet`);
+process.exit(fail ? 1 : 0);
