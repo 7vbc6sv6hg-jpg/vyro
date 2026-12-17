@@ -340,21 +340,41 @@ $('raceRes').addEventListener('click',e=>{const i=e.target.closest('[data-rt]')?
   trip='r:'+rc.id;ls.set('klar.trip',trip);renderAll();
   setTimeout(()=>document.getElementById('fTitle')?.scrollIntoView({behavior:'smooth',block:'start'}),50)});
 /* ---------- MINE LØB ---------- */
+let racesOpen=ls.get('vyro.racesOpen',true),raceOpen=null;
+function prepSteps(r,dt,n){const P=prio(r);
+  const S=P=='A'?[[-23,-10,'Løbsspecifik træning','Intervaller i løbsfart, VO2max og tærskel.'],[-9,-1,'Nedtrapning','Mindre volumen, men bevar lidt intensitet.'],[-1,-1,'Åbnere','4 × 1 min hårdt – holder benene skarpe.'],[0,0,'Løbsdag','Kun opvarmning før start.'],[1,7,'Restitution','Rolige ture, så kroppen kan komme sig.']]
+   :P=='B'?[[-1,-1,'Åbnere','4 × 1 min hårdt dagen før.'],[0,0,'Løbsdag','Kun opvarmning før start.'],[1,1,'Hviledag','Hvil dagen efter.']]
+   :[[0,0,'Løbsdag','Træningsløb – resten af ugen følger planen som normalt.']];
+  const f=k=>{const x=new Date(dt);x.setDate(x.getDate()+k);return fmtD(x)};
+  return`<ol class="rprep">${S.map(([a,b,t,x])=>{const now=n!=null&&-n>=a&&-n<=b,past=n!=null&&-n>b;
+    return`<li class="${now?'now':past?'past':''}"><span class="rpd">${dt?(a==b?f(a):f(a)+' – '+f(b)):(a==0?'Løbsdag':a<0?(a==b?'Dagen før':`${-a}–${-b} dage før`):(a==b?'Dagen efter':`${a}–${b} dage efter`))}</span><span><b>${t}</b>${now?' <em>nu</em>':''}<br>${x}</span></li>`}).join('')}</ol>${dt?'':'<p class="note">Sæt datoen, så lægges forberedelsen ind i din plan.</p>'}`}
+const PRD={A:'Hovedmål – fuld nedtrapning (9 dage) og løbsspecifik træning de 2 uger før.',B:'Vigtigt – åbnere dagen før og restitution dagen efter.',C:'Træningsløb – træningen fortsætter som normalt.'};
 function renderRaces(){
   const el=$('races');if(!el)return;
   const up=races.filter(r=>!r.date||r.date>=dkey(ago(1))).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
-  const T=parseKey(today);
-  el.innerHTML=`<div class="ch"><div><h2>Mine løb</h2><p class="note" style="margin-top:2px">${up.length?'A = hovedmål · B = vigtigt · C = træningsløb':'Tilføj dine løb, så planlægger Vyro træningen frem mod dem.'}</p></div><button type="button" class="ghost sm" id="raceAdd">+ Tilføj løb</button></div>`+
-    (up.length?`<div class="rl">${up.map(r=>{const dt=r.date?parseKey(r.date):null,n=dt?Math.round((dt-T)/864e5):null,P=prio(r),rt=r.route||{};
-      return`<div class="rli${P=='A'?' a':''}"><div class="rdt">${dt?`<b>${dt.getDate()}</b><span>${MON[dt.getMonth()]}</span>`:'<b>?</b>'}</div>
-        <div class="rmid"><strong>${esc(r.name)}</strong><p>${[esc(rt.label||''),rt.elev?n0(rt.elev)+' hm':'',n==null?'':n==0?'<em>i dag</em>':n<0?'i går':`om ${n} dage`].filter(Boolean).join(' · ')}</p>
-          ${dt?'':`<label class="rdi">Sæt dato <input type="date" data-date="${esc(r.id)}" min="${today}"></label>`}</div>
-        <div class="rpri" role="group" aria-label="Prioritet for ${esc(r.name)}">${['A','B','C'].map(x=>`<button type="button" data-prio="${x}" data-id="${esc(r.id)}" aria-pressed="${x==P}">${x}</button>`).join('')}</div>
-        <div class="racts"><button type="button" class="ghost sm" data-rfuel="${esc(r.id)}">Fuelplan</button><button type="button" class="ghost sm" data-rdel="${esc(r.id)}" aria-label="Fjern ${esc(r.name)}">✕</button></div></div>`}).join('')}</div>`:'');
+  const T=parseKey(today),cnt=r=>{const dt=r.date?parseKey(r.date):null;return dt?Math.round((dt-T)/864e5):null};
+  const nx=up.find(r=>r.date),nn=nx?cnt(nx):null;
+  const sub=up.length?(nx?`Næste: ${esc(nx.name)} · ${nn==0?'i dag':nn<0?'i går':'om '+nn+' dage'}`:`${up.length} løb uden dato`):'Tilføj dine løb, så planlægger Vyro træningen frem mod dem.';
+  el.innerHTML=`<button type="button" class="rtab" id="raceTab" aria-expanded="${racesOpen}" aria-controls="raceBody"><span class="rtt"><span class="rth">Mine løb${up.length?`<i class="rcn">${up.length}</i>`:''}</span><span class="rts">${sub}</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <div class="rbody" id="raceBody"${racesOpen?'':' hidden'}>`+
+    (up.length?`<div class="rl">${up.map(r=>{const dt=r.date?parseKey(r.date):null,n=cnt(r),P=prio(r),rt=r.route||{},o=raceOpen==r.id;
+      return`<div class="rli${P=='A'?' a':''}${o?' open':''}"><button type="button" class="rhd" data-ropen="${esc(r.id)}" aria-expanded="${o}"><span class="rdt">${dt?`<b>${dt.getDate()}</b><span>${MON[dt.getMonth()]}</span>`:'<b>?</b>'}</span>
+        <span class="rmid"><strong>${esc(r.name)}</strong><span class="rmt">${[esc(rt.label||''),n==null?'dato mangler':n==0?'<em>i dag</em>':n<0?'i går':`om ${n} dage`].filter(Boolean).join(' · ')}</span></span>
+        <span class="pri${P=='A'?' pA':''}">${P}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`+
+        (o?`<div class="rdet">
+          <p class="rwhen">${dt?`${WD[dt.getDay()]} ${dt.getDate()}. ${MON[dt.getMonth()]} ${dt.getFullYear()}${r.start?' · start kl. '+esc(r.start):''}`:'Dato ikke kendt endnu'}</p>
+          <div class="rfx">${[rt.km?`<span><b>${n0(rt.km)}</b> km</span>`:'',rt.elev?`<span><b>${n0(rt.elev)}</b> hm</span>`:'',r.place?`<span>${esc(r.place)}</span>`:''].filter(Boolean).join('')}</div>
+          <label class="rdi">${dt?'Skift dato':'Sæt dato'} <input type="date" data-date="${esc(r.id)}" min="${today}" value="${r.date||''}"></label>
+          <div class="rpw"><span class="rlb">Prioritet</span><div class="rpri" role="group" aria-label="Prioritet for ${esc(r.name)}">${['A','B','C'].map(x=>`<button type="button" data-prio="${x}" data-id="${esc(r.id)}" aria-pressed="${x==P}">${x}</button>`).join('')}</div></div>
+          <div><h4 class="rlb">Forberedelse</h4>${prepSteps(r,dt,n)}</div>
+          <div class="racts"><button type="button" class="ghost sm" data-rdel="${esc(r.id)}">Fjern løb</button></div></div>`:'')+`</div>`}).join('')}</div>`:'')+
+    `<button type="button" class="ghost sm radd" id="raceAdd">+ Tilføj løb</button></div>`;
 }
 function racesChanged(){ls.set('vyro.races',races);renderAll()}
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-prio],[data-rfuel],[data-rdel],#raceAdd');if(!t)return;
+  const t=e.target.closest('[data-prio],[data-rfuel],[data-rdel],[data-ropen],#raceAdd,#raceTab');if(!t)return;
+  if(t.id=='raceTab'){racesOpen=!racesOpen;ls.set('vyro.racesOpen',racesOpen);renderRaces();return}
+  if(t.dataset.ropen){raceOpen=raceOpen==t.dataset.ropen?null:t.dataset.ropen;renderRaces();return}
   if(t.id=='raceAdd'){location.hash='fuel';setTimeout(()=>{$('raceQ').focus();$('raceQ').scrollIntoView({block:'center'})},80);return}
   if(t.dataset.prio){const r=races.find(x=>x.id==t.dataset.id);if(!r)return;
     if(t.dataset.prio=='A')races.forEach(x=>{if(x!==r&&prio(x)=='A'&&x.date&&r.date&&Math.abs(parseKey(x.date)-parseKey(r.date))<21*864e5)x.prio='B'});
