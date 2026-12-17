@@ -141,7 +141,22 @@
   };
   sample.limits = async () => ({ images: true, webSearch: true });
 
-  window.claude = { use: async n => (n == 'mcp' ? mcp : n == 'sample' ? sample : null) };
+  /* ---------- Venner (Vyros egen server) ---------- */
+  async function soc(method, body) {
+    const r = await fetch('/api/social', { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) throw { code: out.code || 'server_error' };
+    return out;
+  }
+  const social = {
+    load: () => soc('GET'),
+    save: card => soc('POST', { action: 'save', card }),
+    remove: () => soc('POST', { action: 'delete' }),
+    follow: code => soc('POST', { action: 'follow', code }),
+    unfollow: id => soc('POST', { action: 'unfollow', id })
+  };
+
+  window.claude = { use: async n => (n == 'mcp' ? mcp : n == 'sample' ? sample : n == 'social' ? social : null) };
 
   // "Forbind med Strava"-bjælke, når brugeren ikke er logget ind
   function bar() {

@@ -372,6 +372,19 @@ body{padding-bottom:110px}
 .jl button[aria-current]{background:var(--fuel);color:#1a0d03;border-color:var(--fuel)}
 @media(min-width:1440px){.jt{display:none}.jl{display:flex}.jl button{padding:7px 12px;font-size:13px;color:var(--mute)}}
 .jump button[hidden]{display:none}
+.friends .fcode{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--p2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:6px}
+.fcode b{font:800 30px/1.1 "Barlow Condensed",sans-serif;letter-spacing:.14em;color:var(--fuel)}
+.frow{display:flex;gap:8px;flex-wrap:wrap}.frow input{flex:1 1 160px;min-width:0;background:var(--p2);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:16px}
+.fform label{display:block;font-size:14px;color:var(--mute);margin-bottom:6px}
+.fsh{border:1px solid var(--line);border-radius:14px;padding:10px 14px 12px;margin:14px 0 10px;display:grid;gap:8px}.fsh legend{font-size:14px;color:var(--mute);padding:0 6px}
+.fchk{display:flex;align-items:center;gap:10px;font-size:15px}.fchk input{width:20px;height:20px;accent-color:var(--fuel)}
+.friends .err:empty{display:none}.friends .err{margin-top:8px}
+.flist{display:grid;gap:10px;margin-top:14px}
+.fri{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:start;background:var(--p2);border:1px solid var(--line);border-radius:16px;padding:12px}
+.fav{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#ff8a3d,#b18cff);color:#0b0f13;font:800 18px/1 "Barlow Condensed",sans-serif}
+.fmid strong{display:block;font-size:16px;overflow-wrap:anywhere}.fmid p{font-size:14px;margin-top:4px;overflow-wrap:anywhere}.fmid .pri{margin-left:4px;vertical-align:middle}
+.fset{margin-top:14px}.fset summary{cursor:pointer;color:var(--mute);font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .races .rl{display:grid;gap:10px}
 .rli{background:var(--p2);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .rli.a{border-color:#ff8a3d;background:linear-gradient(135deg,#2a1a0c,var(--p2) 70%)}
@@ -574,6 +587,7 @@ body{padding-bottom:110px}
     </div>
   </div>
   <a class="card mt subc" href="#abonnement"><div><span class="pro">PRO</span><h3>Vyro Pro</h3><p class="note">Prøveperiode · alt er åbent</p></div><span class="go">Se abonnement ›</span></a>
+  <div class="card mt friends" id="friends"></div>
   <div class="card mt"><div class="ch"><h3>Hukommelse <span class="badge" id="memN">0</span></h3><span class="note">Det coachen husker fra jeres samtaler</span></div><div class="list" id="memList"></div></div>
   <div class="card mt"><div class="ch"><h3>Wattzoner</h3><span class="note" id="pzSrc"></span></div><div id="pz"></div></div>
   <div class="card mt"><div class="ch"><h3>Pulszoner</h3><span class="note" id="hzSrc"></span></div><div id="hz"></div></div>

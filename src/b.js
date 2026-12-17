@@ -88,7 +88,7 @@ const ZONES=[[56,'Z1 Restitution','#6b7d8c'],[76,'Z2 Udholdenhed','#4fb3ff'],[91
 const zoneOf=p=>ZONES.find(z=>p<z[0]);
 function mainSport(){let b=0,r=0;acts.forEach(a=>{const k=kindOf(a.sport);if(k=='bike')b+=a.mins;else if(k=='run')r+=a.mins});return r>b*1.2?'run':'bike'}
 function typical(){const s=mainSport(),m=acts.filter(a=>kindOf(a.sport)==s&&a.mins>=20).map(a=>a.mins).sort((a,b)=>a-b);return m.length?clamp(r5(m[Math.floor(m.length/2)]),45,120):60}
-let woPick=null,woKey='';
+let woPick=null,woKey='',woToday=null;
 function flat(w,T){
   const out=[];
   w.s.forEach(x=>{if(Array.isArray(x)){let m=x[0];if(w.fill&&x[3]=='Zone 2')m=Math.max(15,T-18);out.push({min:m,lo:x[1],hi:x[2],n:x[3]})}
@@ -120,6 +120,7 @@ const tssOf=st=>Math.round(st.reduce((a,x)=>a+x.min/60*((x.lo+x.hi)/200)**2*100,
 function renderWorkout(r){
   const card=$('wo');if(!r){card.hidden=true;return}card.hidden=false;
   const w=woFor(r.v),T0=typical(),st=flat(w,T0),bike=mainSport()=='bike',ftp=FTP();
+  woToday={n:w.n,race:!!w.race};
   const T=st.reduce((a,x)=>a+x.min,0),tss=tssOf(st);
   const avgW=T?Math.round(st.reduce((a,x)=>a+x.min*(x.lo+x.hi)/2,0)/T*ftp/100):0;
   const kj=Math.round(avgW*T*60/1000);

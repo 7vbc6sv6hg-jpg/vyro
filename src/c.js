@@ -222,5 +222,5 @@ async function loadAll(refresh){
   $('refresh').disabled=false;$('refresh').classList.remove('busy');
 }
 $('refresh').addEventListener('click',()=>loadAll(true));
-function renderAll(){renderToday();renderTrend();renderFuel();renderProfile()}
+function renderAll(){renderToday();renderTrend();renderFuel();renderProfile();try{socSync()}catch(e){}}
 

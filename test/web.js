@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
 let pass = 0, fail = 0;
 const ok = (c, n, i = '') => { if (c) pass++; else { fail++; console.log('  ✗ ' + n + (i !== '' ? '  → ' + i : '')); } };
 const log = { token: [], api: [] };
-let tokenN = 0, expired = false;
+let tokenN = 0, expired = false, athlete = 42;
 
 const pad = n => String(n).padStart(2, '0');
 const day = n => { const x = new Date(); x.setDate(x.getDate() - n); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
@@ -31,7 +31,7 @@ const fake = http.createServer((req, res) => {
       const j = JSON.parse(b); log.token.push(j); tokenN++;
       if (j.client_secret != 'hemmelig') { res.writeHead(401); return res.end('{}'); }
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ access_token: 'at' + tokenN, refresh_token: 'rt' + tokenN, expires_at: Math.floor(Date.now() / 1000) + (expired ? -10 : 21600), athlete: { id: 42 } }));
+      res.end(JSON.stringify({ access_token: 'at' + tokenN, refresh_token: 'rt' + tokenN, expires_at: Math.floor(Date.now() / 1000) + (expired ? -10 : 21600), athlete: { id: athlete } }));
     }); return;
   }
   if (u.pathname == '/oauth/deauthorize') { log.deauth = req.headers.authorization; res.writeHead(200); return res.end('{}'); }
@@ -85,9 +85,32 @@ const claudeFake = http.createServer((req, res) => {
     res.end(msg([{ type: 'text', text: '?' }], 'end_turn'));
   });
 });
+// Falsk Upstash Redis (REST): de kommandoer Vyro bruger
+const kv = new Map(), sets = new Map();
+const rcmd = ([c, ...a]) => {
+  c = c.toUpperCase();
+  if (c == 'GET') return kv.has(a[0]) ? kv.get(a[0]) : null;
+  if (c == 'SET') { if (a[2] == 'NX' && kv.has(a[0])) return null; kv.set(a[0], a[1]); return 'OK'; }
+  if (c == 'DEL') { let n = 0; a.forEach(k => { n += kv.delete(k) | sets.delete(k); }); return n; }
+  if (c == 'MGET') return a.map(k => kv.has(k) ? kv.get(k) : null);
+  if (c == 'SADD') { const st = sets.get(a[0]) || new Set(); a.slice(1).forEach(x => st.add(x)); sets.set(a[0], st); return 1; }
+  if (c == 'SREM') { const st = sets.get(a[0]); a.slice(1).forEach(x => st && st.delete(x)); return 1; }
+  if (c == 'SMEMBERS') return [...(sets.get(a[0]) || [])];
+  if (c == 'SCARD') return (sets.get(a[0]) || new Set()).size;
+  return { error: 'ukendt ' + c };
+};
+const upstash = http.createServer((req, res) => {
+  let b = ''; req.on('data', c => b += c); req.on('end', () => {
+    res.writeHead(req.headers.authorization == 'Bearer kv-token' ? 200 : 401, { 'Content-Type': 'application/json' });
+    if (req.headers.authorization != 'Bearer kv-token') return res.end('{"error":"auth"}');
+    const j = JSON.parse(b), one = c => { const r = rcmd(c); return r && r.error ? r : { result: r }; };
+    res.end(JSON.stringify(req.url == '/pipeline' ? j.map(one) : one(j)));
+  });
+});
+await new Promise(r => upstash.listen(4300, r));
 await new Promise(r => claudeFake.listen(4200, r));
 await new Promise(r => fake.listen(4100, r));
-const env = { ...process.env, PORT: '3100', STRAVA_BASE: 'http://localhost:4100', STRAVA_CLIENT_ID: '308443', STRAVA_CLIENT_SECRET: 'hemmelig', SESSION_SECRET: 'x'.repeat(40), ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: 'http://localhost:4200' };
+const env = { ...process.env, PORT: '3100', STRAVA_BASE: 'http://localhost:4100', STRAVA_CLIENT_ID: '308443', STRAVA_CLIENT_SECRET: 'hemmelig', SESSION_SECRET: 'x'.repeat(40), ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: 'http://localhost:4200', UPSTASH_REDIS_REST_URL: 'http://localhost:4300', UPSTASH_REDIS_REST_TOKEN: 'kv-token' };
 const dev = spawn('node', ['scripts/dev.js'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise(r => dev.stdout.once('data', r));
 
@@ -197,7 +220,47 @@ try {
   let last; for (let i = 0; i < 16; i++) last = await ctx.request.post('http://localhost:3100/api/ai/race', { data: { q: 'Løb ' + i } });
   ok(last.status() == 429, 'Dagligt loft virker', last.status());
 
-  console.log('8. Afbryd');
+  console.log('8. Venner');
+  const anon = await (await b.newContext()).request.get('http://localhost:3100/api/social');
+  ok(anon.status() == 401, 'Venner kræver login', anon.status());
+  await p.goto('http://localhost:3100/#profil'); await p.waitForTimeout(1200);
+  await p.fill('#socName', 'José P.'); await p.click('#socNew button'); await p.waitForTimeout(600);
+  const codeA = (await p.textContent('#socCode').catch(() => '')).trim();
+  ok(/^[A-Z0-9]{6}$/.test(codeA), 'Venneprofil oprettes med kode', codeA);
+  const pA = JSON.parse(kv.get('p:42') || '{}');
+  ok(pA.name == 'José P.' && Object.keys(pA).every(k => ['name', 'at', 'code', 'races', 'plan', 'today'].includes(k)), 'Kun delte felter gemmes – ingen Strava-data', Object.keys(pA).join(','));
+  athlete = 77;
+  const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 } }), q = await ctx2.newPage();
+  q.on('pageerror', e => errs.push('B: ' + e.message));
+  await q.goto('http://localhost:3100/api/strava/login'); await q.waitForURL('http://localhost:3100/#i-dag'); athlete = 42;
+  await q.goto('http://localhost:3100/#profil'); await q.waitForTimeout(1200);
+  await q.fill('#socName', '<img src=x onerror=alert(1)>Mette'); await q.click('#socNew button'); await q.waitForTimeout(600);
+  const codeB = (await q.textContent('#socCode').catch(() => '')).trim();
+  ok(/^[A-Z0-9]{6}$/.test(codeB) && codeB != codeA, 'Anden bruger får sin egen kode', codeB);
+  await q.fill('#socIn', codeB); await q.click('#socAdd button'); await q.waitForTimeout(400);
+  ok(/egen kode/.test(await q.textContent('#socMsg')), 'Kan ikke følge sig selv', await q.textContent('#socMsg'));
+  await q.fill('#socIn', 'QQQQQQ'); await q.click('#socAdd button'); await q.waitForTimeout(400);
+  ok(/Ingen ven/.test(await q.textContent('#socMsg')), 'Ukendt kode afvises', await q.textContent('#socMsg'));
+  await q.fill('#socIn', codeA.toLowerCase()); await q.click('#socAdd button'); await q.waitForTimeout(500);
+  ok(/José P\./.test(await q.textContent('.flist')), 'Følger ven via kode (små bogstaver virker)', await q.textContent('#socMsg'));
+  await p.fill('#socIn', codeB); await p.click('#socAdd button'); await p.waitForTimeout(500);
+  ok(await p.$$eval('.fri img', x => x.length) == 0 && /<img/.test(await p.textContent('.flist')), 'Navne vises som tekst (ingen HTML)');
+  const inj = await ctx.request.post('http://localhost:3100/api/social', { data: { action: 'save', card: { name: 'x'.repeat(500), ftp: 400, races: Array(50).fill({ name: 'y'.repeat(300), date: '2027-01-01', prio: 'Z' }) } } });
+  const pj = await inj.json();
+  ok(pj.name.length == 40 && pj.races.length == 8 && pj.races[0].name.length == 60 && pj.races[0].prio == 'B' && !('ftp' in pj) && pj.code == codeA, 'Serveren renser data og beholder koden');
+  await ctx.request.post('http://localhost:3100/api/social', { data: { action: 'save', card: { name: 'José P.' } } });
+  q.on('dialog', d => d.accept()); p.on('dialog', d => d.accept());
+  await p.click('.fset summary'); await p.click('#socDel'); await p.waitForTimeout(500);
+  ok(!kv.has('p:42') && !kv.has('c:' + codeA), 'Venneprofil kan slettes');
+  await q.reload(); await q.waitForTimeout(1500);
+  ok(/Ikke længere delt/.test(await q.textContent('.flist')), 'Venner ser, at profilen er væk');
+  await q.click('[data-unf]'); await q.waitForTimeout(500);
+  ok(!(sets.get('f:77') || new Set()).size, 'Stop med at følge');
+  let lastF; for (let i = 0; i < 31; i++) lastF = await ctx2.request.post('http://localhost:3100/api/social', { data: { action: 'follow', code: 'AAAAA' + (i % 9) } });
+  ok(lastF.status() == 429, 'Gæt på koder begrænses', lastF.status());
+  await ctx2.close();
+
+  console.log('9. Afbryd');
   await p.goto('http://localhost:3100/api/strava/login'); await p.waitForURL('http://localhost:3100/#i-dag'); await p.waitForTimeout(800);
   await p.goto('http://localhost:3100/api/strava/logout'); await p.waitForTimeout(800);
   ok(/^Bearer at\d+$/.test(log.deauth || ''), 'Adgang tilbagekaldes hos Strava');
@@ -206,6 +269,6 @@ try {
   const sw = await p.evaluate(() => document.documentElement.scrollWidth);
   ok(sw <= 390, 'Ingen vandret scroll', sw);
   await p.screenshot({ path: 'test/sidst.png' });
-} finally { await b.close(); dev.kill(); fake.close(); claudeFake.close(); }
+} finally { await b.close(); dev.kill(); fake.close(); claudeFake.close(); upstash.close(); }
 console.log(`\n${pass} bestået, ${fail} fejlet`);
 process.exit(fail ? 1 : 0);

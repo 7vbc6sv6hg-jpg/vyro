@@ -7,6 +7,8 @@ Dagens træningspas og fuelplan ud fra dine Strava-ture.
 - `api/strava/` – Strava-login (`login`, `callback`, `logout`) og data (`data?kind=athlete|zones|activities|power`)
 - `api/ai/` – coach (`coach`), løbssøgning med websøgning (`race`) og scanning af etiketter (`scan`). Prompterne ligger på serveren; kræver Strava-login; dagligt loft pr. bruger
 - `api/_power.js` – bedste watt over 5 s–60 min ud fra wattdata; browseren analyserer 40 ture pr. besøg og husker resultatet
+- `api/social.js` – venner: venneprofil med kode, følg/stop med at følge. Gemmer kun det, brugeren deler fra Vyro (løb, sæsonfase, dagens pas) – aldrig Strava-data
+- `api/_store.js` – lille klient til Upstash Redis (REST)
 - `api/_lib.js` – krypteret session-cookie og automatisk fornyelse af Strava-tokens
 - `scripts/build.js` – samler appen til `public/`
 - `test/` – testpakker
@@ -17,11 +19,12 @@ Dagens træningspas og fuelplan ud fra dine Strava-ture.
 3. `npm run dev` og åbn http://localhost:3000
 
 ## Test
-`npm test` – kører Strava-login, kraftkurve og AI mod falske Strava- og Claude-servere (ingen rigtige kald, ingen udgifter) og app-testene (kræver Playwright).
+`npm test` – kører Strava-login, kraftkurve, AI og venner mod falske Strava-, Claude- og Redis-servere (ingen rigtige kald, ingen udgifter) og app-testene (kræver Playwright).
 
 ## Udgiv på Vercel
 1. Importér GitHub-repoet på vercel.com (Framework: Other).
 2. Tilføj miljøvariabler: `STRAVA_CLIENT_ID=308443`, `STRAVA_CLIENT_SECRET`, `SESSION_SECRET` og `ANTHROPIC_API_KEY` (fra platform.claude.com → API Keys).
-3. Deploy. Ret derefter Strava-appens *Authorization Callback Domain* til Vercel-domænet (fx `vyro.vercel.app`, uden https://).
+3. Database til venner: i Vercel-projektet → **Storage** → **Upstash for Redis** (Marketplace, gratis plan) → forbind til projektet. Det sætter selv `UPSTASH_REDIS_REST_URL` og `UPSTASH_REDIS_REST_TOKEN` (eller `KV_REST_API_URL`/`KV_REST_API_TOKEN`). Uden databasen virker alt andet; venner viser blot en besked.
+4. Deploy. Ret derefter Strava-appens *Authorization Callback Domain* til Vercel-domænet (fx `vyro.vercel.app`, uden https://).
 
 Client Secret, Session Secret og API-nøglen må aldrig ligge i koden eller i Git.

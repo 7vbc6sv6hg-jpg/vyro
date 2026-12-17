@@ -15,7 +15,7 @@ function route(){
 const JUMP={'i-dag':[['Dagens pas','#wo','#hl'],['Status','#tsName'],['Mine løb','#races'],['Sæsonplan','#plan'],['Denne uge','#wkRange'],['Seneste træning','#stList']],
   udvikling:[['FTP','.ftpc'],['Kraftkurve','.pcc'],['Rekorder','#prK'],['Dit år','#ytdK']],
   fuel:[['Kommende løb','.racec'],['Kulhydrat','.cmc'],['Fuelplan','.fhero'],['Undervejs','#steps'],['Forberedelse','#racePrep'],['Mit depot','#v-fuel [data-jdepot]'],['Kilder','.src']],
-  profil:[['Rewind','#rwCard'],['Profil','#pName'],['Forbindelser','[data-jconn]'],['Abonnement','.subc'],['Hukommelse','#memList'],['Wattzoner','#pz'],['Pulszoner','#hz']]};
+  profil:[['Rewind','#rwCard'],['Profil','#pName'],['Forbindelser','[data-jconn]'],['Abonnement','.subc'],['Venner','#friends'],['Hukommelse','#memList'],['Wattzoner','#pz'],['Pulszoner','#hz']]};
 const jTarget=(v,sels)=>{for(const q of sels){const e=document.querySelector('#v-'+v+' '+q)||document.querySelector(q);const c=e&&(e.closest('.card')||e);if(c&&c.offsetParent)return c}return null};
 Object.keys(JUMP).forEach(v=>{const sec=$('v-'+v),hd=sec.querySelector('.head');const n=document.createElement('nav');n.className='jump';n.setAttribute('aria-label','Genveje');
   n.innerHTML=`<button type="button" class="jt" aria-expanded="false" aria-label="Genveje"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button><div class="jl">`+JUMP[v].map((x,i)=>`<button type="button" data-jv="${v}" data-ji="${i}">${x[0]}</button>`).join('')+'</div>';
