@@ -241,6 +241,9 @@ body{padding-bottom:110px}
 .fcols i b{position:absolute;top:-30px;font-family:"Barlow Condensed",sans-serif;font-size:24px;font-weight:800;font-style:normal;color:var(--ink)}
 .fcols span{font-family:"Barlow Condensed",sans-serif;font-size:19px;font-weight:700;color:var(--mute)}
 .fcols .cur span{color:var(--ink)}
+.fper{margin-bottom:6px}
+.fcols.many{gap:6px}.fcols.many i{border-radius:8px 8px 4px 4px}.fcols.many i b{font-size:17px;top:-24px}.fcols.many span{font-size:15px}
+.fcols.m12{gap:4px}.fcols.m12 span{font-size:13px}.fcols .ny{border-left:1px dashed #33414d;padding-left:2px}
 .fcols .cur i{box-shadow:0 0 34px rgba(255,159,46,.4)}
 .pwr{display:grid;gap:10px}
 .pwrow{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--p2);border-radius:16px;padding:12px 14px}
@@ -358,6 +361,17 @@ body{padding-bottom:110px}
 .rcn{font-style:normal;font-size:14px;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:var(--fuel);color:#1a0d03;display:inline-grid;place-items:center}
 .rts{font-size:14px;color:var(--mute);overflow-wrap:anywhere}
 .rbody{margin-top:14px}.rbody[hidden]{display:none}
+.jump{background:none;border:0;padding:0;border-radius:0;position:fixed;right:max(10px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);z-index:6;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.jt{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:rgba(19,26,32,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);padding:0}
+.jt svg{width:20px;height:20px;fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round}
+.jump.open .jt{background:var(--ink)}.jump.open .jt svg{stroke:var(--bg)}
+.jl{display:none;flex-direction:column;align-items:flex-end;gap:6px;max-height:calc(100vh - 260px);overflow-y:auto;scrollbar-width:none}
+.jl::-webkit-scrollbar{display:none}
+.jump.open .jl{display:flex}
+.jl button{flex:none;border:1px solid var(--line);background:rgba(19,26,32,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:var(--ink);border-radius:999px;padding:10px 14px;font:600 14px/1 inherit;font-family:inherit;white-space:nowrap;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.jl button[aria-current]{background:var(--fuel);color:#1a0d03;border-color:var(--fuel)}
+@media(min-width:1440px){.jt{display:none}.jl{display:flex}.jl button{padding:7px 12px;font-size:13px;color:var(--mute)}}
+.jump button[hidden]{display:none}
 .races .rl{display:grid;gap:10px}
 .rli{background:var(--p2);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .rli.a{border-color:#ff8a3d;background:linear-gradient(135deg,#2a1a0c,var(--p2) 70%)}
@@ -451,7 +465,8 @@ body{padding-bottom:110px}
   <div class="card ftpc">
     <div class="ch" style="margin:0"><p class="eyebrow" style="color:var(--mute)">Estimeret FTP</p><span class="badge" id="pwStat">Strava …</span></div>
     <div class="fh"><div class="fbig" id="ftpBig">–<small>W</small></div><div class="fhs"><span class="dchip" id="ftpDelta"></span><p id="ftpWkg"></p></div></div>
-    <div class="fcols" id="ftpBars"></div>
+    <div class="seg seg3 fper" id="ftpPer" role="group" aria-label="Periode"><button type="button" data-per="m" aria-pressed="false">Måned</button><button type="button" data-per="q" aria-pressed="false">Kvartal</button><button type="button" data-per="y" aria-pressed="false">År</button></div>
+    <div class="fcols" id="ftpBars"></div><p class="note" id="ftpPerN" style="margin-top:10px"></p>
     <p class="note" style="margin-top:14px">Beregnet som 95 % af dit bedste 20-minutters snit eller dit bedste 60-minutters snit, hvis det er højere (Allen &amp; Coggan). <span id="ftpNow"></span></p>
   </div>
   <div class="card mt pcc">
@@ -505,7 +520,7 @@ body{padding-bottom:110px}
   </div>
   <div class="phases" id="phases"></div>
   <div class="card mt rprep" id="racePrep" hidden></div>
-  <div class="card mt">
+  <div class="card mt" data-jdepot>
     <div class="ch"><div><h2>Mit depot</h2><p class="note" style="margin-top:4px">Tag et billede af næringsdeklarationen – Vyro aflæser tallene, og planen bruger dine egne produkter.</p></div>
       <label class="btn" id="scanBtn"><input class="vh" type="file" id="scanIn" accept="image/*" capture="environment">Scan produkt</label></div>
     <p class="note hit" id="scanMsg" aria-live="polite"></p>
@@ -548,7 +563,7 @@ body{padding-bottom:110px}
       <div class="pf"><div class="av" id="av">–</div><div><h2 id="pName">Din profil</h2><p class="note" id="pSrc">Fra Strava</p></div></div>
       <div class="kp mt" id="pK"></div>
     </div>
-    <div class="card">
+    <div class="card" data-jconn>
       <h3 style="margin-bottom:12px">Forbindelser</h3>
       <div class="list">
         <div class="cn"><div class="ic" style="background:var(--strava)" id="icS"></div><div><strong>Strava</strong><p>Træning, vægt, FTP og zoner</p></div><span class="badge" id="cnSt">…</span></div>

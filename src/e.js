@@ -8,7 +8,35 @@ function route(){
   if(v=='coach')renderChat();
   $('fbFab').hidden=v=='coach';
   window.scrollTo(0,0);
+  setTimeout(jumpSync,0);
 }
+
+/* ---------- GENVEJE ---------- */
+const JUMP={'i-dag':[['Dagens pas','#wo','#hl'],['Status','#tsName'],['Mine løb','#races'],['Sæsonplan','#plan'],['Denne uge','#wkRange'],['Seneste træning','#stList']],
+  udvikling:[['FTP','.ftpc'],['Kraftkurve','.pcc'],['Rekorder','#prK'],['Dit år','#ytdK']],
+  fuel:[['Kommende løb','.racec'],['Kulhydrat','.cmc'],['Fuelplan','.fhero'],['Undervejs','#steps'],['Forberedelse','#racePrep'],['Mit depot','#v-fuel [data-jdepot]'],['Kilder','.src']],
+  profil:[['Rewind','#rwCard'],['Profil','#pName'],['Forbindelser','[data-jconn]'],['Abonnement','.subc'],['Hukommelse','#memList'],['Wattzoner','#pz'],['Pulszoner','#hz']]};
+const jTarget=(v,sels)=>{for(const q of sels){const e=document.querySelector('#v-'+v+' '+q)||document.querySelector(q);const c=e&&(e.closest('.card')||e);if(c&&c.offsetParent)return c}return null};
+Object.keys(JUMP).forEach(v=>{const sec=$('v-'+v),hd=sec.querySelector('.head');const n=document.createElement('nav');n.className='jump';n.setAttribute('aria-label','Genveje');
+  n.innerHTML=`<button type="button" class="jt" aria-expanded="false" aria-label="Genveje"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button><div class="jl">`+JUMP[v].map((x,i)=>`<button type="button" data-jv="${v}" data-ji="${i}">${x[0]}</button>`).join('')+'</div>';
+  hd?hd.after(n):sec.prepend(n)});
+function jumpSync(){const v=document.querySelector('.view.on');if(!v||!JUMP[v.id.slice(2)])return;const k=v.id.slice(2);
+  v.querySelectorAll('.jl button').forEach(b=>b.hidden=!jTarget(k,JUMP[k][b.dataset.ji].slice(1)))}
+const jClose=()=>document.querySelectorAll('.jump.open').forEach(n=>{n.classList.remove('open');n.querySelector('.jt').setAttribute('aria-expanded','false')});
+document.addEventListener('click',e=>{const tg=e.target.closest('.jt');if(tg){const n=tg.parentNode,o=!n.classList.contains('open');jClose();n.classList.toggle('open',o);tg.setAttribute('aria-expanded',o);if(o){jLock=0;jHi()}return}
+  if(!e.target.closest('.jump'))jClose()});
+document.addEventListener('keydown',e=>{if(e.key=='Escape')jClose()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-jv]');if(!b)return;jClose();const k=b.dataset.jv,t=jTarget(k,JUMP[k][b.dataset.ji].slice(1));if(!t)return;
+  const off=document.querySelector('header').offsetHeight+14;
+  window.scrollTo({top:t.getBoundingClientRect().top+scrollY-off,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  jLock=Date.now()+900;b.parentNode.querySelectorAll('button').forEach(x=>x.removeAttribute('aria-current'));b.setAttribute('aria-current','true')});
+let jRaf=0,jLock=0;function jHi(){const v=document.querySelector('.view.on');if(!v)return;const k=v.id.slice(2),bs=[...v.querySelectorAll('.jl button:not([hidden])')];if(!bs.length)return;
+  const off=document.querySelector('header').offsetHeight+40;let cur=bs[0];
+  for(const b of bs){const t=jTarget(k,JUMP[k][b.dataset.ji].slice(1));if(t&&t.getBoundingClientRect().top<=off)cur=b}
+  if(jLock>Date.now())return;if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)cur=bs[bs.length-1];
+  bs.forEach(b=>b.toggleAttribute('aria-current',b==cur));if(cur.getAttribute('aria-current')!=null)cur.setAttribute('aria-current','true')}
+window.addEventListener('scroll',()=>{if(jRaf)return;jRaf=requestAnimationFrame(()=>{jRaf=0;jHi()})},{passive:true});
+const setHH=()=>document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px');setHH();window.addEventListener('resize',setHH);
 window.addEventListener('hashchange',route);
 /* ---------- FEEDBACK ---------- */
 let fbCol=null,fbKind='Fejl',fbList=ls.get('vyro.fb',[]);

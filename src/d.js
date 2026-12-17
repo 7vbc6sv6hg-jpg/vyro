@@ -222,7 +222,7 @@ renderChat();renderMem();
 
 /* ---------- KRAFTUDVIKLING ---------- */
 const PWT=[['GreatestPower5s','5s',5],['GreatestPower30s','30s',30],['GreatestPower1min','1 min',60],['GreatestPower5min','5 min',300],['GreatestPower10min','10 min',600],['GreatestPower20min','20 min',1200],['GreatestPower30min','30 min',1800],['GreatestPower1hr','60 min',3600]];
-let pw=ls.get('vyro.pw',null);
+let pw=ls.get('vyro.pw',null),ftpPer=ls.get('vyro.ftpPer','m');
 async function loadPower(refresh){
   if(!mcp)return;
   setBadge(['pwStat'],'Strava: henter …');
@@ -231,7 +231,11 @@ async function loadPower(refresh){
   const ok=rs.filter(r=>r.status=='fulfilled');
   if(!ok.length){setBadge(['pwStat'],pw?'Strava: ikke opdateret':errText('Strava',rs[0].reason),'warn');renderPower();return}
   ok.forEach(r=>((r.value.payload||{}).efforts||[]).forEach(e=>{if(e.unit!='watts'||!(Number(e.value)>0))return;const k=e.year+'|'+e.best_effort_type;if(!res[k]||e.value>res[k].v)res[k]={v:Math.round(Number(e.value)),d:String(e.date||'')}}));
-  pw={at:Date.now(),yrs,res};ls.set('vyro.pw',pw);setBadge(['pwStat'],'Strava '+timeOf(pw.at),'ok');renderPower();ensureYtd();
+  const ef=[],seen=new Set();
+  const rs2=await Promise.allSettled(yrs.map(yy=>call('Strava','get_athlete_best_efforts',{best_effort_types:['GreatestPower20min','GreatestPower1hr'],sports:['Ride','VirtualRide'],years:[yy],top_n:10},refresh)));
+  rs2.concat(ok).forEach(r=>r.status=='fulfilled'&&((r.value.payload||{}).efforts||[]).forEach(e=>{const d=String(e.date||'').slice(0,10),v=Math.round(Number(e.value));
+    if(e.unit!='watts'||!(v>0)||!/^\d{4}-\d{2}-\d{2}$/.test(d)||!/GreatestPower(20min|1hr)/.test(e.best_effort_type))return;const k=e.best_effort_type+d+v;if(seen.has(k))return;seen.add(k);ef.push({t:e.best_effort_type,v,d})}));
+  pw={at:Date.now(),yrs,res,ef};ls.set('vyro.pw',pw);setBadge(['pwStat'],'Strava '+timeOf(pw.at),'ok');renderPower();ensureYtd();
 }
 const YC=['#c084fc','#22d3ee','#ff9f2e'],YG=['linear-gradient(180deg,#d8b4fe,#7e3fc4)','linear-gradient(180deg,#67e8f9,#0e7490)','linear-gradient(180deg,#ffd15c,#ff7a2e)'],YD=['2 6','10 6',''];
 const PRC={GreatestPower5s:['#b18cff','Sprint'],GreatestPower1min:['#ff5d6c','Anaerob'],GreatestPower5min:['#ff8a3d','VO2max'],GreatestPower20min:['#ffc542','Tærskel'],GreatestPower1hr:['#3ddc97','Udholdenhed']};
@@ -248,7 +252,10 @@ function renderPower(){
   $('ftpWkg').textContent=[c&&prof.weight?`${dec(c/prof.weight,2)} W/kg ved ${dec(prof.weight,1).replace(',0','')} kg`:'',prof.ftp?`FTP i Strava: ${prof.ftp} W`:''].filter(Boolean).join(' · ');
   $('ftpNow').textContent='';
   const emx=Math.max(1,...E.filter(Boolean));
-  $('ftpBars').innerHTML=pw.yrs.map((y,i)=>`<div class="${y==cy?'cur':''}">${E[i]?`<i style="height:${E[i]/emx*100}%;background:${YG[i]};animation-delay:${i*.12}s"><b>${E[i]}</b></i>`:'<i style="height:2px;background:#26313b"><b style="color:var(--mute)">–</b></i>'}<span>${y}</span></div>`).join('');
+  document.querySelectorAll('#ftpPer button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.per==ftpPer));
+  if(ftpPer=='y'){$('ftpBars').className='fcols';$('ftpPerN').textContent='';
+    $('ftpBars').innerHTML=pw.yrs.map((y,i)=>`<div class="${y==cy?'cur':''}">${E[i]?`<i style="height:${E[i]/emx*100}%;background:${YG[i]};animation-delay:${i*.12}s"><b>${E[i]}</b></i>`:'<i style="height:2px;background:#26313b"><b style="color:var(--mute)">–</b></i>'}<span>${y}</span></div>`).join('')}
+  else renderFtpPer();
   // kraftkurve
   const yrs=pw.yrs.filter(y=>PWT.some(t=>g(y,t[0])));
   $('pcLeg').innerHTML=yrs.slice().reverse().map(y=>{const i=pw.yrs.indexOf(y);return`<span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;color:${y==cy?'#ffd9a8':YC[i]}"><svg width="26" height="8" aria-hidden="true"><line x1="2" y1="4" x2="24" y2="4" stroke="${YC[i]}" stroke-width="${y==cy?4:3}" stroke-linecap="round" ${YD[i]?`stroke-dasharray="${YD[i]}"`:''}/></svg>${y}</span>`}).join('');
@@ -274,6 +281,25 @@ function renderPower(){
     return`<div class="pr" style="--c:${col}"><p>${t[1]}</p><div class="num">${a?a.v:'–'}<small>W</small></div>${dl!=null?`<p class="dl" style="color:${dl>=0?'var(--go)':'var(--rest)'}">${dl>=0?'▲ +':'▼ '}${dl} W</p>`:''}<p class="ty">${ty}${a&&a.d?' · '+esc(fmtShort(a.d)):''}</p></div>`}).join('');
   renderYtd();
 }
+function ftpPeriods(kind){const now=new Date(),out=[],n=kind=='m'?12:8;
+  for(let i=n-1;i>=0;i--){let a,b,lab,full;
+    if(kind=='m'){a=new Date(now.getFullYear(),now.getMonth()-i,1);b=new Date(a.getFullYear(),a.getMonth()+1,1);lab=MON[a.getMonth()].slice(0,1).toUpperCase();full=MON[a.getMonth()]+' '+a.getFullYear()}
+    else{const q=Math.floor(now.getMonth()/3)-i;a=new Date(now.getFullYear(),q*3,1);b=new Date(a.getFullYear(),a.getMonth()+3,1);lab='K'+(Math.floor(a.getMonth()/3)+1);full=lab+' '+a.getFullYear()}
+    const ak=dkey(a),bk=dkey(b),inn=(pw.ef||[]).filter(e=>e.d>=ak&&e.d<bk);
+    const t20=Math.max(0,...inn.filter(e=>/20min/.test(e.t)).map(e=>e.v)),t60=Math.max(0,...inn.filter(e=>/1hr/.test(e.t)).map(e=>e.v));
+    const v=Math.round(Math.max(t20*.95,t60))||null;out.push({lab,full,v,yr:a.getFullYear(),newY:kind=='m'?a.getMonth()==0:a.getMonth()==0})}
+  return out}
+function renderFtpPer(){
+  const P=ftpPeriods(ftpPer),vs=P.filter(p=>p.v),mx=Math.max(1,...vs.map(p=>p.v)),mn=Math.min(...vs.map(p=>p.v),mx)*.8,last=P.length-1;
+  const peak=vs.length?vs.reduce((a,b)=>b.v>a.v?b:a):null,lastV=[...P].reverse().find(p=>p.v);
+  $('ftpBars').className='fcols many'+(ftpPer=='m'?' m12':'');
+  $('ftpBars').innerHTML=P.map((p,i)=>{const show=ftpPer=='q'||p===lastV||p===peak;
+    return`<div class="${i==last?'cur':''}${p.newY&&i?' ny':''}" title="${p.full}: ${p.v?p.v+' W':'ingen data'}">${p.v?`<i style="height:${Math.max(6,(p.v-mn)/(mx-mn||1)*100)}%;background:${i==last?YG[2]:'linear-gradient(180deg,#67e8f9,#0e7490)'};animation-delay:${i*.04}s">${show?`<b>${p.v}</b>`:''}</i>`:'<i class="nd" style="height:2px;background:#26313b"></i>'}<span>${p.lab}</span></div>`}).join('');
+  const dv=vs.length>1?vs[vs.length-1].v-vs[vs.length-2].v:null,prevP=vs.length>1?vs[vs.length-2]:null;
+  if(dv!=null){$('ftpDelta').hidden=false;$('ftpDelta').className='dchip'+(dv<0?' neg':'');$('ftpDelta').textContent=`${dv>=0?'▲ +':'▼ '}${dv} W siden ${prevP.full}`}
+  $('ftpPerN').textContent=(ftpPer=='m'?'Seneste 12 måneder':'Seneste 8 kvartaler')+` · bedste FTP-estimat i hver ${ftpPer=='m'?'måned':'kvartal'}. – = ingen af årets 10 bedste 20/60-min-indsatser i perioden.`;
+}
+$('ftpPer').addEventListener('click',e=>{const b=e.target.closest('[data-per]');if(!b)return;ftpPer=b.dataset.per;ls.set('vyro.ftpPer',ftpPer);renderPower()});
 function renderYtd(){
   const y=rwYear(),ok=rw&&rw.year==y&&rw.st;
   if(!ok){$('ytdK').innerHTML='';$('ytdM').innerHTML='';$('ytdN').textContent=mcp?'Henter …':'Kræver Strava';return}

@@ -25,7 +25,7 @@
         const pl = await get({ kind: 'activities', page, after: input.range_start ? ep(input.range_start) : '', before: input.range_end ? ep(input.range_end) + 86400 : '' }, refresh);
         return { payload: { activities: pl.activities, has_next_page: pl.has_next_page, end_cursor: String(page + 1) } };
       }
-      if (tool == 'get_athlete_best_efforts') return { payload: { efforts: await yearBests(Number(input.years[0]), refresh) } };
+      if (tool == 'get_athlete_best_efforts') return { payload: { efforts: await yearBests(Number(input.years[0]), refresh, input.top_n, input.best_effort_types) } };
       throw { code: 'tool_error' };
     }
   };
@@ -70,12 +70,13 @@
     })().finally(() => setTimeout(() => { job = null; }, 0));
     return job;
   }
-  async function yearBests(yy, refresh) {
+  async function yearBests(yy, refresh, topN, types) {
     const { lists, pb } = await runJob(refresh);
-    const best = {};
+    const n = Math.min(10, Math.max(1, Number(topN) || 1)), all = {};
     (lists[yy] || []).forEach(a => { const r = pb[a.id]; if (!r) return;
-      for (const [k, d] of Object.entries(DUR)) { const v = r.b[d]; if (v > 0 && (!best[k] || v > best[k].v)) best[k] = { v, d: r.d }; } });
-    return Object.entries(best).map(([k, x]) => ({ sport: 'Ride', best_effort_type: k, value: x.v, unit: 'watts', year: yy, date: x.d }));
+      for (const [k, d] of Object.entries(DUR)) { if (types && !types.includes(k)) continue; const v = r.b[d]; if (v > 0) (all[k] = all[k] || []).push({ v, d: r.d }); } });
+    return Object.entries(all).flatMap(([k, xs]) => xs.sort((a, b) => b.v - a.v).slice(0, n)
+      .map(x => ({ sport: 'Ride', best_effort_type: k, value: x.v, unit: 'watts', year: yy, date: x.d })));
   }
   function progress(done, tot) {
     const anchor = document.getElementById('ftpBars'); if (!anchor) return;
