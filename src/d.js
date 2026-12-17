@@ -355,12 +355,12 @@ function renderRaces(){
   const T=parseKey(today),cnt=r=>{const dt=r.date?parseKey(r.date):null;return dt?Math.round((dt-T)/864e5):null};
   const nx=up.find(r=>r.date),nn=nx?cnt(nx):null;
   const sub=up.length?(nx?`Næste: ${esc(nx.name)} · ${nn==0?'i dag':nn<0?'i går':'om '+nn+' dage'}`:`${up.length} løb uden dato`):'Tilføj dine løb, så planlægger Vyro træningen frem mod dem.';
-  el.innerHTML=`<button type="button" class="rtab" id="raceTab" aria-expanded="${racesOpen}" aria-controls="raceBody"><span class="rtt"><span class="rth">Mine løb${up.length?`<i class="rcn">${up.length}</i>`:''}</span><span class="rts">${sub}</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  el.innerHTML=`<button type="button" class="rtab" id="raceTab" aria-expanded="${racesOpen}" aria-controls="raceBody"><span class="rtt"><span class="rth">Mine løb${up.length?`<i class="rcn">${up.length}</i>`:''}</span><span class="rts">${sub}</span></span></button>
   <div class="rbody" id="raceBody"${racesOpen?'':' hidden'}>`+
     (up.length?`<div class="rl">${up.map(r=>{const dt=r.date?parseKey(r.date):null,n=cnt(r),P=prio(r),rt=r.route||{},o=raceOpen==r.id;
       return`<div class="rli${P=='A'?' a':''}${o?' open':''}"><button type="button" class="rhd" data-ropen="${esc(r.id)}" aria-expanded="${o}"><span class="rdt">${dt?`<b>${dt.getDate()}</b><span>${MON[dt.getMonth()]}</span>`:'<b>?</b>'}</span>
         <span class="rmid"><strong>${esc(r.name)}</strong><span class="rmt">${[esc(rt.label||''),n==null?'dato mangler':n==0?'<em>i dag</em>':n<0?'i går':`om ${n} dage`].filter(Boolean).join(' · ')}</span></span>
-        <span class="pri${P=='A'?' pA':''}">${P}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`+
+        <span class="pri${P=='A'?' pA':''}">${P}</span></button>`+
         (o?`<div class="rdet">
           <p class="rwhen">${dt?`${WD[dt.getDay()]} ${dt.getDate()}. ${MON[dt.getMonth()]} ${dt.getFullYear()}${r.start?' · start kl. '+esc(r.start):''}`:'Dato ikke kendt endnu'}</p>
           <div class="rfx">${[rt.km?`<span><b>${n0(rt.km)}</b> km</span>`:'',rt.elev?`<span><b>${n0(rt.elev)}</b> hm</span>`:'',r.place?`<span>${esc(r.place)}</span>`:''].filter(Boolean).join('')}</div>
