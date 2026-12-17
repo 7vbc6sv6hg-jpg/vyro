@@ -352,6 +352,26 @@ body{padding-bottom:110px}
 .fbd{width:100%;max-width:520px;margin-bottom:env(safe-area-inset-bottom)}
 .fbd textarea{width:100%;box-sizing:border-box;background:var(--p2);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px;font:inherit;font-size:16px;resize:vertical}
 .fbd .primary{width:100%}
+.races .rl{display:grid;gap:10px;margin-top:6px}
+.rli{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--p2);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.rli.a{border-color:#ff8a3d;background:linear-gradient(135deg,#2a1a0c,var(--p2) 70%)}
+.rdt{display:grid;place-items:center;background:var(--p1);border-radius:12px;height:52px;line-height:1}
+.rdt b{font:800 24px/1 "Barlow Condensed",sans-serif}.rdt span{font-size:12px;color:var(--mute);text-transform:uppercase}
+.rmid strong{display:block;font-size:16px;line-height:1.25;overflow-wrap:anywhere}.rmid p{font-size:13px;color:var(--mute);margin-top:2px}.rmid em{color:var(--fuel);font-style:normal;font-weight:700}
+.rdi{display:flex;gap:8px;align-items:center;flex-wrap:wrap;white-space:nowrap;font-size:13px;color:var(--fuel);margin-top:6px}.rdi input{max-width:170px;background:var(--p1);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:4px 6px;font:inherit}
+.rpri{display:flex;gap:4px}.rpri button{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--p1);color:var(--mute);font:800 16px/1 "Barlow Condensed",sans-serif}
+.rpri button[aria-pressed=true]{background:var(--fuel);border-color:var(--fuel);color:#1a0d03}
+.rli{grid-template-columns:52px minmax(0,1fr)}
+.rpri{grid-column:1/-1;grid-row:2;justify-self:start}
+.racts{grid-column:1/-1;grid-row:2;justify-self:end;display:flex;gap:8px}
+@media(min-width:620px){.rli{grid-template-columns:52px minmax(0,1fr) auto auto}.rpri,.racts{grid-row:1;grid-column:auto}}
+.plan .ph.rc .pt b{color:#ffb27a!important}.plan .ph.rc.main .pt b{color:var(--fuel)!important}
+.plan .px2{margin-top:4px;font-size:14px;color:var(--mute);display:flex;gap:8px;align-items:center}
+.pri{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;font:800 13px/1 "Barlow Condensed",sans-serif;background:var(--p2);color:var(--ink)}.pri.pA{background:var(--fuel);color:#1a0d03}
+.rman{margin-top:12px}.rman summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px;display:flex;align-items:center}
+.rmf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.rmf label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.rmf label:first-child{grid-column:1/-1}.rmf input,.rmf select{background:var(--p2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:16px;min-width:0}
+.rmf button{grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -392,6 +412,7 @@ body{padding-bottom:110px}
     <div class="card sc"><p class="eyebrow">Fitness</p><div class="scv" id="fiVal">–</div><p class="note" id="fiSub"></p><svg class="spark" id="fiSvg" viewBox="0 0 300 90" preserveAspectRatio="none" role="img" aria-label="Fitness de sidste 6 uger"></svg><div class="slg"><span>6 uger siden</span><span>i dag</span></div></div>
   </div>
 
+  <div class="card mt races" id="races"></div>
   <div class="card mt plan" id="plan"></div>
 
   <div class="grid mt">
@@ -444,6 +465,15 @@ body{padding-bottom:110px}
     <form class="ask" id="raceF" style="margin-top:12px"><input id="raceQ" type="search" placeholder="Fx Grejsdalsløbet" aria-label="Løbets navn" autocomplete="off" maxlength="80"><button class="primary" id="raceB" type="submit">Find</button></form>
     <p class="note hit" id="raceMsg" aria-live="polite" style="margin-top:8px"></p>
     <div id="raceRes"></div>
+    <details class="rman"><summary>Tilføj selv uden søgning</summary>
+      <form id="raceMan" class="rmf">
+        <label>Navn<input id="rmN" maxlength="60" required placeholder="Fx Hærvejsløbet"></label>
+        <label>Dato<input id="rmD" type="date"></label>
+        <label>Sport<select id="rmS"><option value="bike">Cykling</option><option value="run">Løb</option></select></label>
+        <label>Distance (km)<input id="rmK" type="number" inputmode="decimal" min="1" max="1000" required></label>
+        <label>Højdemeter<input id="rmH" type="number" inputmode="numeric" min="0" max="20000"></label>
+        <button class="primary" type="submit">Tilføj løb</button>
+      </form></details>
   </div>
   <div class="chips mt" id="trips" role="group" aria-label="Vælg tur"></div>
   <div class="card mt cmc"><div class="ch"><h3>Kulhydrat i timen</h3><span class="note">dit loft</span></div><div class="seg seg3" id="cmx" role="group" aria-label="Kulhydratloft"></div><p class="note" id="cmxN" style="margin-top:8px"></p></div>
