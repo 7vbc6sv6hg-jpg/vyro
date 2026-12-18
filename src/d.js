@@ -55,6 +55,74 @@ function renderPlan(){
     return`<div class="ph ${st}"><div class="dot">${dot}</div><div><div class="pt"><b>${esc(p.n)}</b><span class="pd">${fmtD(p.from)} – ${fmtD(p.to)}</span></div>${st=='cur'?`<p class="px">${esc(p.txt)}</p><p class="left">${left} ${left==1?'dag':'dage'} tilbage</p>`:''}</div></div>`}).join('');
 }
 
+/* ---------- KALENDER ---------- */
+// Foreslået uge: man hvile · tir kvalitet · ons udholdenhed · tor kvalitet · fre let · lør langtur · søn udholdenhed.
+// Hver 4. uge er en let uge. Løb styrer dagene omkring sig (åbnere, løbsdag, restitution). I dag vises det rigtige dagens pas.
+const LONGMIN={'Aerob base':150,'Opbygning':180,'Genopbygning':180,'Løbsspecifik':210,'Nedtrapning':90,'Restitution':75};
+const MONTHS=['januar','februar','marts','april','maj','juni','juli','august','september','oktober','november','december'];
+let calM=null,calSel=today;
+function calPlan(k){
+  const dt=parseKey(k),wd=(dt.getDay()+6)%7,s=season();
+  const rc=races.find(r=>r.date==k);
+  if(rc)return{n:'Løbsdag: '+rc.name,why:'Følg fuelplanen, start roligt og kør dit eget løb.',s:[],race:rc};
+  const c=raceCtx(k);
+  if(c){const P=prio(c.rc);
+    if(c.d==1&&P!='C')return{...LIB.go.find(w=>w.n.startsWith('Åbnere')),why:`${c.rc.name} er i morgen. Korte, skarpe intervaller holder benene friske.`};
+    if(c.d==2&&P=='A')return{...LIB.easy.find(w=>w.n=='Kadence og teknik'),why:`2 dage til ${c.rc.name}. Kort og roligt.`};
+    if(c.d==-1&&P!='C')return{...LIB.rest[0],why:`Dagen efter ${c.rc.name}: restitution.`};}
+  const ph=s.ph.find(p=>!p.race&&dt>=p.from&&dt<=p.to)||s.cur,go=(ph&&ph.go&&ph.go.length?ph.go:['Sweet spot 3 × 12 min']).map(n=>LIB.go.find(w=>w.n==n)).filter(Boolean);
+  const pn=ph?ph.n:'',light=pn=='Restitution'||(isoWeek(dt)%4==0&&pn!='Nedtrapning'&&pn!='Løbsspecifik');
+  const end=LIB.easy[0],long=m=>({n:'Langtur',why:`Den lange tur bygger udholdenhed${pn?' i fasen '+pn.toLowerCase():''}. Øv fuelplanen undervejs.`,s:[[10,50,62,'Opvarmning'],[m,62,72,'Zone 2'],[8,45,58,'Nedkøling']]});
+  if(wd==0)return{...LIB.rest[1],why:'Fast hviledag – kroppen bliver stærkere, når den hviler.'};
+  if(wd==4)return{...LIB.rest[0],why:'Let dag før weekendens lange tur.'};
+  if(wd==5)return long(Math.round((LONGMIN[pn]||150)*(light?.6:1))-18);
+  if(wd==1||wd==3){if(light)return{...end,why:'Let uge: ingen intervaller, så kroppen kan nå at bygge sig op.'};const w=go[(wd==1?0:1)%go.length];return{...w,why:w.why}}
+  return{...end,why:end.why};
+}
+function calInfo(w){
+  const st=flat(w,typical()),mins=st.reduce((a,x)=>a+x.min,0),hard=st.filter(x=>x.n!='Pause').reduce((m,x)=>Math.max(m,(x.lo+x.hi)/2),0);
+  const col=w.race?'var(--fuel)':!mins?'#3a4651':w.n=='Langtur'?'#22d3ee':zoneOf(hard)[2];
+  return{mins,col,tss:tssOf(st)};
+}
+function calDay(k){
+  const done=acts.filter(a=>a.date==k);
+  if(k<today)return{k,done,w:null};
+  let w=calPlan(k);
+  if(k==today){const r=readiness(today,pmc());if(r)w=woFor(r.v)}
+  return{k,done,w};
+}
+function renderCal(){
+  const el=$('cal');if(!el)return;
+  const t=parseKey(today);if(!calM)calM=new Date(t.getFullYear(),t.getMonth(),1);
+  const y=calM.getFullYear(),m=calM.getMonth(),first=new Date(y,m,1),off=(first.getDay()+6)%7,n=new Date(y,m+1,0).getDate();
+  const minM=new Date(t.getFullYear(),t.getMonth()-2,1),maxM=new Date(t.getFullYear(),t.getMonth()+12,1);
+  let cells='';for(let i=0;i<off;i++)cells+='<div class="cd e"></div>';
+  for(let d=1;d<=n;d++){
+    const k=dkey(new Date(y,m,d)),D=calDay(k),inf=D.w?calInfo(D.w):null,past=k<today;
+    const mark=D.w&&D.w.race?`<span class="cf" aria-hidden="true">🏁</span>`:inf?`<i style="background:${inf.col};width:${inf.mins?Math.max(30,Math.min(100,inf.mins/2)):30}%"></i>`:'';
+    const dn=D.done.length?`<b class="ck" aria-hidden="true"></b>`:'';
+    const lbl=`${fmtLong(k)}${D.w?': '+D.w.n:''}${D.done.length?', '+D.done.length+' gennemført':''}`;
+    cells+=`<button type="button" class="cd${k==today?' td':''}${k==calSel?' sel':''}${past?' pst':''}${D.w&&D.w.race?' rc':''}" data-cal="${k}" aria-label="${esc(lbl)}" aria-pressed="${k==calSel}"><span>${d}</span>${dn}${mark}</button>`;
+  }
+  const S=calDay(calSel),si=S.w?calInfo(S.w):null;
+  const det=`<div class="cdet"><p class="cdk">${esc(fmtLong(calSel))}${calSel==today?' · i dag':''}</p>
+    ${S.w?`<div class="cpl" style="--c:${si.col}"><div><strong>${esc(S.w.n)}</strong><p>${esc(S.w.why||'')}</p></div>${si.mins?`<span>${hm(si.mins)}${si.tss?`<small>${si.tss} TSS</small>`:''}</span>`:''}</div>`:''}
+    ${S.done.map(a=>{const kd=kindOf(a.sport);return`<div class="cdn"><div class="ic" style="background:${a.zwift?'var(--fuel)':KCOL[kd]}">${IC[kd]}</div><div><strong>${esc(a.name)}</strong><p>Gennemført · ${hm(a.mins)}${a.km?' · '+dec(a.km)+' km':''}</p></div></div>`}).join('')}
+    ${!S.w&&!S.done.length?`<p class="note">${stOk?'Ingen træning registreret.':'Din træning fra Strava vises her.'}</p>`:''}
+    ${S.w&&S.w.race?`<button type="button" class="ghost sm" data-calfuel="${esc(S.w.race.id)}">Se fuelplan</button>`:''}
+    ${S.w&&calSel>today&&!S.w.race?'<p class="note cnt">Forslag ud fra din sæsonplan. Passet tilpasses din form på dagen.</p>':''}</div>`;
+  el.innerHTML=`<div class="ch"><div><h2>Kalender</h2><p class="note" style="margin-top:2px">Kommende pas og løb</p></div>
+    <div class="cnav"><button type="button" class="ghost sm" data-calm="-1" aria-label="Forrige måned"${calM<=minM?' disabled':''}>‹</button><b>${MONTHS[m]} ${y}</b><button type="button" class="ghost sm" data-calm="1" aria-label="Næste måned"${calM>=maxM?' disabled':''}>›</button></div></div>
+    <div class="cgrid" role="group" aria-label="${MONTHS[m]} ${y}">${['ma','ti','on','to','fr','lø','sø'].map(x=>`<div class="cw">${x}</div>`).join('')}${cells}</div>
+    <div class="cleg"><span><i style="background:#22d3ee"></i>Langtur</span><span><i style="background:#4fb3ff"></i>Rolig</span><span><i style="background:#3ddc97"></i>Tempo</span><span><i style="background:#ffc542"></i>Tærskel</span><span><i style="background:#ff8a3d"></i>VO2max</span><span><b class="ck"></b>Kørt</span><span>🏁 Løb</span></div>${det}`;
+}
+document.addEventListener('click',e=>{
+  const c=e.target.closest('#cal [data-cal],#cal [data-calm],#cal [data-calfuel]');if(!c)return;
+  if(c.dataset.calm){calM=new Date(calM.getFullYear(),calM.getMonth()+Number(c.dataset.calm),1);renderCal();return}
+  if(c.dataset.calfuel){trip='r:'+c.dataset.calfuel;ls.set('klar.trip',trip);renderFuel();location.hash='fuel';return}
+  calSel=c.dataset.cal;renderCal();const b=document.querySelector(`#cal [data-cal="${calSel}"]`);b&&b.focus({preventScroll:true});
+});
+
 /* ---------- TRÆNINGSSTATUS + FITNESS ---------- */
 function trainStatus(P){
   const p=P[today],p7=P[dkey(ago(7))],ramp=p.ctl-p7.ctl;

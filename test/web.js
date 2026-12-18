@@ -315,6 +315,27 @@ try {
   ok(sup, 'Indbygget stregkodelæser (iPhone) indlæses');
   }
 
+  console.log('8c. Kalender');
+  {
+    await p.goto('http://localhost:3100/#i-dag'); await p.waitForTimeout(1200);
+    const td = await p.$eval('#cal .cd.td', e => e.dataset.cal).catch(() => '');
+    ok(/^\d{4}-\d{2}-\d{2}$/.test(td) && await p.$$eval('#cal .cw', x => x.length) == 7, 'Kalender med i dag markeret', td);
+    const fut = await p.$$eval('#cal .cd[data-cal]', (x, t) => x.map(e => e.dataset.cal).filter(k => k > t), td);
+    if (fut.length) { await p.click(`[data-cal="${fut[0]}"]`); await p.waitForTimeout(200);
+      ok(/Forslag ud fra din sæsonplan/.test(await p.textContent('#cal .cdet')) && await p.$('#cal .cpl strong') != null, 'Kommende dag viser foreslået pas'); }
+    const pastDone = await p.$$eval('#cal .cd.pst .ck', x => x.length);
+    ok(pastDone > 0, 'Gennemførte ture markeres', pastDone);
+    const m0 = await p.textContent('#cal .cnav b'); await p.click('[data-calm="1"]'); await p.waitForTimeout(200);
+    ok(await p.textContent('#cal .cnav b') != m0, 'Bladr til næste måned');
+    await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 40); const k = d.toISOString().slice(0, 10); localStorage.setItem('vyro.races', JSON.stringify([{ id: 'kt', name: 'Testløbet', date: k, prio: 'A', sport: 'bike', route: { label: '100 km', km: 100, elev: 800 } }])); });
+    await p.reload(); await p.waitForTimeout(1200);
+    for (let i = 0; i < 3 && !(await p.$('#cal .cd.rc')); i++) { await p.click('[data-calm="1"]'); await p.waitForTimeout(150); }
+    ok(await p.$('#cal .cd.rc') != null, 'Løb vises i kalenderen');
+    await p.click('#cal .cd.rc'); await p.waitForTimeout(200);
+    ok(/Løbsdag: Testløbet/.test(await p.textContent('#cal .cdet')), 'Løbsdag i detaljer');
+    await p.evaluate(() => localStorage.removeItem('vyro.races'));
+  }
+
   console.log('9. Privatliv og vilkår');
   for (const pg of ['privatliv', 'vilkaar']) {
     const r = await ctx.request.get('http://localhost:3100/' + pg);

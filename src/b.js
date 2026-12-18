@@ -96,8 +96,8 @@ function flat(w,T){
   return out;
 }
 const prio=rc=>rc.prio||'B',PRN={A:0,B:1,C:2};
-function raceCtx(){
-  const T=parseKey(today);let best=null;
+function raceCtx(day=today){
+  const T=parseKey(day);let best=null;
   races.forEach(rc=>{if(!rc.date)return;const d=Math.round((parseKey(rc.date)-T)/864e5);
     if(d>=-1&&d<=2&&(!best||Math.abs(d)<Math.abs(best.d)||(d==best.d&&PRN[prio(rc)]<PRN[prio(best.rc)])))best={d,rc}});
   return best;
@@ -189,7 +189,7 @@ function renderToday(){
   }
   const k=(n,u,l,c)=>`<div class="k"><div class="num"${c?` style="color:${c}"`:''}>${n}${u?`<small>${u}</small>`:''}</div><p>${l}</p></div>`;
   $('hl').hidden=!!r;$('hl').classList.toggle('mt',false);
-  renderWorkout(r);renderWeek();renderStatus(P);renderPlan();renderRaces();
+  renderWorkout(r);renderWeek();renderStatus(P);renderPlan();renderRaces();renderCal();
   const rec=acts.slice(0,6);
   $('stList').innerHTML=rec.length?rec.map(x=>{const kd=kindOf(x.sport);return`<div class="it"><div class="ic" style="background:${x.zwift?'var(--fuel)':KCOL[kd]}">${IC[kd]}</div><div><strong>${esc(x.name)}</strong><p>${esc(fmtShort(x.date))} · ${hm(x.mins)}${x.km?' · '+dec(x.km)+' km':''}${x.zwift?' · Zwift':''}</p></div><div class="re">${x.re}<small>effort</small></div></div>`}).join('')
     :`<div class="empty"><p>${stOk?'Ingen aktiviteter de sidste 8 uger.':'Din træning fra Strava vises her.'}</p></div>`;

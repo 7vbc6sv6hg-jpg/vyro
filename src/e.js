@@ -12,7 +12,7 @@ function route(){
 }
 
 /* ---------- GENVEJE ---------- */
-const JUMP={'i-dag':[['Dagens pas','#wo','#hl'],['Status','#tsName'],['Mine løb','#races'],['Sæsonplan','#plan'],['Denne uge','#wkRange'],['Seneste træning','#stList']],
+const JUMP={'i-dag':[['Dagens pas','#wo','#hl'],['Status','#tsName'],['Mine løb','#races'],['Sæsonplan','#plan'],['Kalender','#cal'],['Denne uge','#wkRange'],['Seneste træning','#stList']],
   udvikling:[['FTP','.ftpc'],['Kraftkurve','.pcc'],['Rekorder','#prK'],['Dit år','#ytdK']],
   fuel:[['Kommende løb','.racec'],['Kulhydrat','.cmc'],['Fuelplan','.fhero'],['Undervejs','#steps'],['Forberedelse','#racePrep'],['Mit depot','#v-fuel [data-jdepot]'],['Kilder','.src']],
   profil:[['Rewind','#rwCard'],['Profil','#pName'],['Forbindelser','[data-jconn]'],['Abonnement','.subc'],['Venner','#friends'],['Hukommelse','#memList'],['Wattzoner','#pz'],['Pulszoner','#hz']]};
