@@ -464,3 +464,4 @@ function carbLoad(kg,CL,rc,t){
     <li><b>Spis kendt mad.</b> Prøv dagen af før et vigtigt løb, fx før en lang træningstur.</li></ul>
     <p class="note">Kilde: ACSM, Academy of Nutrition and Dietetics &amp; Dietitians of Canada 2016 (10–12 g/kg/dag i 36–48 t før indsatser over 90 min; 7–12 g/kg dagen før kortere). Mængderne er cirkatal.</p></div>`;
 }
+document.querySelector('.rext').addEventListener('click',()=>{const d=document.querySelector('details.rman');if(d)d.open=true;$('raceMsg').textContent='Fandt du løbet hos DCU? Skriv navn, dato og distance herunder.'});

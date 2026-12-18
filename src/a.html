@@ -410,7 +410,8 @@ body{padding-bottom:110px}
 .plan .ph.rc .pt b{color:#ffb27a!important}.plan .ph.rc.main .pt b{color:var(--fuel)!important}
 .plan .px2{margin-top:4px;font-size:14px;color:var(--mute);display:flex;gap:8px;align-items:center}
 .pri{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;font:800 13px/1 "Barlow Condensed",sans-serif;background:var(--p2);color:var(--ink)}.pri.pA{background:var(--fuel);color:#1a0d03}
-.rman{margin-top:12px}.rman summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px;display:flex;align-items:center}
+.rext{display:inline-flex;align-items:center;gap:6px;margin-top:10px;min-height:32px;color:var(--ink);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
+.rman{margin-top:4px}.rman summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px;display:flex;align-items:center}
 .rmf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.rmf label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 .rmf label:first-child{grid-column:1/-1}.rmf input,.rmf select{background:var(--p2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:16px;min-width:0}
 .rmf button{grid-column:1/-1}
@@ -530,6 +531,7 @@ body{padding-bottom:110px}
     <form class="ask" id="raceF" style="margin-top:12px"><input id="raceQ" type="search" placeholder="Fx Grejsdalsløbet" aria-label="Løbets navn" autocomplete="off" maxlength="80"><button class="primary" id="raceB" type="submit">Find</button></form>
     <p class="note hit" id="raceMsg" aria-live="polite" style="margin-top:8px"></p>
     <div id="raceRes"></div>
+    <a class="rext" href="https://www.cyklingdanmark.dk/community/loebskalender" target="_blank" rel="noopener">Find løb i DCU's kalender <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
     <details class="rman"><summary>Tilføj selv uden søgning</summary>
       <form id="raceMan" class="rmf">
         <label>Navn<input id="rmN" maxlength="60" required placeholder="Fx Hærvejsløbet"></label>
