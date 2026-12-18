@@ -33,6 +33,7 @@
 <ul>
 <li><b>Vercel Inc.</b> – hosting af app og server (funktioner kører i Frankfurt, EU).</li>
 <li><b>Upstash Inc.</b> – database til venneprofiler (Frankfurt, EU).</li>
+<li><b>Open Food Facts</b> (fransk forening, åben fødevaredatabase) – når du scanner en stregkode, slår Vyros server kun stregkodens nummer op. Der sendes ingen oplysninger om dig.</li>
 <li><b>Anthropic PBC</b> – AI (Claude) til coach, løbssøgning og scanning. Data kan behandles i USA. Ifølge Anthropics kommercielle vilkår bruges data fra API'et ikke til at træne deres modeller.</li>
 <li><b>Strava Inc.</b> – kilden til dine træningsdata; deres egen privatlivspolitik gælder for din Strava-konto.</li>
 </ul>
@@ -61,6 +62,7 @@
 <li><b>Strava data</b> (profile incl. weight and FTP, zones, activities, power streams): fetched on demand to calculate workouts, FTP trend, power curve and fuelling. Derived results are cached only in your browser.</li>
 <li><b>Your races, carb limit, products, coach notes</b>: stored only in your browser.</li>
 <li><b>Friends profile</b> (optional): display name, friend code, the races/season phase/today's workout you choose to share, and the codes you follow – stored with Upstash (Frankfurt, EU), keyed by your Strava athlete id. Strava data is never shared with friends.</li>
+<li><b>Barcodes</b>: when you scan a barcode, Vyro's server looks up only the barcode number in Open Food Facts. Nothing about you is sent.</li>
 <li><b>AI features</b>: text, images and a short training summary you send to the coach, race search or label scan are processed by Anthropic (Claude API). Vyro does not store them on the server.</li>
 <li><b>Technical logs</b> at Vercel (hosting), short retention.</li>
 </ul>

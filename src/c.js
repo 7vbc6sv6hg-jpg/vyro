@@ -107,9 +107,79 @@ $('scanIn').addEventListener('change',async ev=>{
     await saveProd(p);
     $('scanMsg').textContent=`${p.name} er tilføjet og valgt.`+(miss.length?` ${miss.join(' og ')} kunne ikke læses og er sat til 0 – scan gerne igen tættere på.`:'');
   }catch(e){
-    $('scanMsg').textContent=e&&e.code=='rate_limited'?'For mange scanninger lige nu – vent lidt.':'Scanningen mislykkedes. Prøv igen med et skarpere billede.';
+    $('scanMsg').textContent=e&&e.code=='rate_limited'?'For mange scanninger lige nu – vent lidt.':e&&e.code=='ai_off'?'Billedscanning er ikke slået til endnu – brug Stregkode i stedet.':'Scanningen mislykkedes. Prøv igen med et skarpere billede'+(foodApi?' – eller brug Stregkode.':'.');
   }finally{$('scanBtn').classList.remove('busy')}
 });
+
+/* ---------- STREGKODE (Open Food Facts) ---------- */
+let foodApi=null,bcStream=null,bcTimer=0,bcDet=null,bcBusy=false,bcHit=null;
+function bcStop(){clearTimeout(bcTimer);bcTimer=0;if(bcStream){bcStream.getTracks().forEach(t=>t.stop());bcStream=null}$('bcVid').srcObject=null}
+function bcClose(){bcStop();$('bcOv').hidden=true;document.body.style.overflow='';$('bcBtn').focus()}
+async function bcOpen(){
+  bcHit=null;bcBusy=false;$('bcRes').innerHTML='';$('bcIn').value='';$('bcOv').hidden=false;document.body.style.overflow='hidden';
+  $('bcV').hidden=false;$('bcMsg').textContent='Åbner kameraet …';
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('cam');
+    bcStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+    if($('bcOv').hidden){bcStop();return}
+    const v=$('bcVid');v.srcObject=bcStream;await v.play().catch(()=>{});
+    $('bcMsg').textContent='Hold stregkoden inden for rammen.';
+    if(!bcDet)bcDet=await foodApi.detector();
+    bcLoop();
+  }catch(e){
+    bcStop();$('bcV').hidden=true;
+    $('bcMsg').textContent=e&&e.name=='NotAllowedError'?'Vyro fik ikke lov til at bruge kameraet. Skriv nummeret under stregkoden i stedet, eller giv adgang i telefonens indstillinger.':'Kameraet kunne ikke åbnes. Skriv nummeret under stregkoden i stedet.';
+    $('bcIn').focus();
+  }
+}
+async function bcLoop(){
+  if(!bcStream||bcBusy)return;
+  const v=$('bcVid');
+  if(v.readyState>=2){try{const c=await bcDet.detect(v);const raw=c&&c[0]&&String(c[0].rawValue||'').replace(/\D/g,'');if(raw&&raw.length>=8){navigator.vibrate&&navigator.vibrate(60);bcStop();$('bcV').hidden=true;bcLookup(raw);return}}catch(e){}}
+  bcTimer=setTimeout(bcLoop,220);
+}
+async function bcLookup(code){
+  bcBusy=true;$('bcIn').value=code;$('bcMsg').textContent=`Fandt ${code} – henter produktet …`;$('bcRes').innerHTML='';
+  let r=null;
+  try{r=await foodApi.lookup(code)}
+  catch(e){bcBusy=false;$('bcMsg').textContent=e&&e.code=='rate_limited'?'For mange opslag lige nu – vent lidt.':e&&e.code=='not_connected'?'Forbind Strava først.':'Opslaget mislykkedes. Tjek forbindelsen og prøv igen.';return}
+  bcBusy=false;
+  if(!r||!r.found){$('bcMsg').textContent='Produktet findes ikke i databasen endnu. Udfyld tallene fra pakken herunder.';bcForm({code,name:'',type:'gel',serving:'',carbs:null,sodium:null,caffeine:0,ml:0,missing:['carbs','sodium','serving']},false);return}
+  const miss=r.missing||[];
+  $('bcMsg').textContent=miss.length?'Tjek de gule felter – de mangler i databasen. Tallene står på pakken.':'Tjek tallene, og tilføj produktet.';
+  bcForm({...r,code},true);
+}
+function bcForm(r,src){
+  bcHit=r;const m=new Set(r.missing||[]),val=v=>v==null?'':esc(String(v));
+  $('bcRes').innerHTML=`<form class="bcform" id="bcSave">
+    <label class="w">Navn<input name="name" maxlength="80" required value="${val(r.name)}"${r.name?'':' class="miss"'}></label>
+    <label>Type<select name="type">${Object.entries(PTYPE).map(([k,l])=>`<option value="${k}"${k==r.type?' selected':''}>${esc(l)}</option>`).join('')}</select></label>
+    <label>Portion<input name="serving" maxlength="80" placeholder="fx 1 gel (40 g)" value="${val(r.serving)}"${m.has('serving')?' class="miss"':''}></label>
+    <label>Kulhydrat (g)<input name="carbs" type="number" inputmode="decimal" min="0" max="300" step="0.1" required value="${val(r.carbs)}"${m.has('carbs')?' class="miss"':''}></label>
+    <label>Natrium (mg)<input name="sodium" type="number" inputmode="numeric" min="0" max="5000" step="1" value="${val(r.sodium)}"${m.has('sodium')?' class="miss"':''}></label>
+    <label>Koffein (mg)<input name="caffeine" type="number" inputmode="numeric" min="0" max="500" step="1" value="${val(r.caffeine||0)}"></label>
+    <label>Vand (ml, drik)<input name="ml" type="number" inputmode="numeric" min="0" max="2000" step="50" value="${val(r.ml||0)}"></label>
+    <button class="primary" type="submit">Tilføj til depot</button>
+    ${src?'<p class="bcsrc">Tal pr. portion fra <a href="https://world.openfoodfacts.org/product/'+esc(r.code)+'" target="_blank" rel="noopener">Open Food Facts</a> – tjek mod pakken.</p>':''}
+  </form>`;
+  const f=$('bcSave');(f.querySelector('.miss')||f.querySelector('[name=carbs]')).focus({preventScroll:true});
+  f.querySelector('.miss')&&f.querySelector('.miss').scrollIntoView({block:'center'});
+}
+$('bcBtn').addEventListener('click',bcOpen);
+$('bcX').addEventListener('click',bcClose);
+$('bcOv').addEventListener('click',e=>{if(e.target.id=='bcOv')bcClose()});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&!$('bcOv').hidden)bcClose()});
+$('bcF').addEventListener('submit',e=>{e.preventDefault();const c=$('bcIn').value.replace(/\D/g,'');if(c.length<8||c.length>14){$('bcMsg').textContent='Stregkoden skal være 8–14 cifre.';return}bcStop();$('bcV').hidden=true;bcLookup(c)});
+$('bcRes').addEventListener('submit',async e=>{
+  if(e.target.id!='bcSave')return;e.preventDefault();
+  const fd=new FormData(e.target),g=k=>String(fd.get(k)||'').trim(),t=['gel','drink','bar','chew','salt'].includes(g('type'))?g('type'):'gel';
+  const name=g('name').slice(0,80);if(!name||g('carbs')===''){$('bcMsg').textContent='Skriv mindst navn og kulhydrat.';return}
+  const old=bcHit&&bcHit.code?prods.find(x=>x.code==bcHit.code):null;
+  const p={id:old?old.id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),code:bcHit&&bcHit.code||'',name,type:t,serving:g('serving').slice(0,80),
+    carbs:N(g('carbs')),sodium:N(g('sodium')),caffeine:N(g('caffeine')),ml:t=='drink'?(N(g('ml'))||500):0,sel:true,at:Date.now()};
+  await saveProd(p);bcClose();$('scanMsg').textContent=`${p.name} er ${old?'opdateret':'tilføjet og valgt'}.`;
+});
+(async()=>{try{foodApi=await window.claude?.use?.('food');if(foodApi){$('bcBtn').hidden=false;$('depotNote').textContent='Scan stregkoden på dine gels og drikke – eller tag et billede af næringsdeklarationen. Planen bruger dine egne produkter.'}}catch(e){}})();
 
 /* ---------- CONNECTORS ---------- */
 const ATHLETE_URL='https://www.athletedata.health/dashboard/billing';

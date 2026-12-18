@@ -156,7 +156,24 @@
     unfollow: id => soc('POST', { action: 'unfollow', id })
   };
 
-  window.claude = { use: async n => (n == 'mcp' ? mcp : n == 'sample' ? sample : n == 'social' ? social : null) };
+  /* ---------- Stregkoder (Open Food Facts via Vyros server) ---------- */
+  const food = {
+    lookup: async code => {
+      const r = await fetch('/api/food?code=' + encodeURIComponent(code), { credentials: 'same-origin' });
+      if (r.status == 401) { showConnect(); throw { code: 'not_connected' }; }
+      if (r.status == 429) throw { code: 'rate_limited' };
+      if (!r.ok) throw { code: 'upstream_error' };
+      return r.json();
+    },
+    // Telefonens egen stregkodelæser, hvis den findes (Android/Chrome) – ellers Vyros egen (iPhone/Safari).
+    detector: async () => {
+      const F = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
+      try { if ('BarcodeDetector' in window && (await window.BarcodeDetector.getSupportedFormats()).includes('ean_13')) return new window.BarcodeDetector({ formats: F }); } catch {}
+      const m = await import('/vendor/barcode.js');
+      return new m.BarcodeDetector({ formats: F });
+    }
+  };
+  window.claude = { use: async n => (n == 'mcp' ? mcp : n == 'sample' ? sample : n == 'social' ? social : n == 'food' ? food : null) };
 
   // "Forbind med Strava"-bjælke, når brugeren ikke er logget ind
   function bar() {

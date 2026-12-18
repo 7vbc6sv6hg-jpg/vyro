@@ -414,6 +414,28 @@ body{padding-bottom:110px}
 .rmf{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.rmf label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 .rmf label:first-child{grid-column:1/-1}.rmf input,.rmf select{background:var(--p2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:16px;min-width:0}
 .rmf button{grid-column:1/-1}
+.dbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.bcov{position:fixed;inset:0;z-index:60;background:rgba(5,8,11,.86);display:flex;align-items:flex-start;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 12px 16px;overflow-y:auto}
+.bcov[hidden]{display:none}
+.bcbox{width:100%;max-width:440px;background:var(--p1);border:1px solid var(--line);border-radius:22px;padding:16px}
+.bchd{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.bcx{width:40px;height:40px;border-radius:50%;background:var(--p2);color:var(--ink);border:0;font-size:16px;cursor:pointer}
+.bcv{position:relative;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:#000}
+.bcv[hidden]{display:none}
+.bcv video{width:100%;height:100%;object-fit:cover;display:block}
+.bcfr{position:absolute;left:12%;right:12%;top:30%;bottom:30%;border:2px solid var(--fuel);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.bcfr::after{content:"";position:absolute;left:6px;right:6px;top:50%;height:2px;background:var(--fuel);opacity:.8;animation:bcl 1.6s ease-in-out infinite alternate}
+@keyframes bcl{from{transform:translateY(-28px)}to{transform:translateY(28px)}}
+@media (prefers-reduced-motion:reduce){.bcfr::after{animation:none}}
+.bcv+.note{margin:10px 0 8px}
+.bcform{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.bcform label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.bcform .w{grid-column:1/-1}
+.bcform input,.bcform select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:#0d1217;color:var(--ink);font:16px Inter,sans-serif;padding:0 12px}
+.bcform input.miss{border-color:var(--easy)}
+.bcform .primary{grid-column:1/-1;min-height:48px;border-radius:14px;font-weight:700;border:0;cursor:pointer}
+.bcsrc{grid-column:1/-1;font-size:12px;color:var(--mute)}
+.bcsrc a{color:var(--mute)}
 </style>
 </head>
 <body>
@@ -534,8 +556,9 @@ body{padding-bottom:110px}
   <div class="phases" id="phases"></div>
   <div class="card mt rprep" id="racePrep" hidden></div>
   <div class="card mt" data-jdepot>
-    <div class="ch"><div><h2>Mit depot</h2><p class="note" style="margin-top:4px">Tag et billede af næringsdeklarationen – Vyro aflæser tallene, og planen bruger dine egne produkter.</p></div>
-      <label class="btn" id="scanBtn"><input class="vh" type="file" id="scanIn" accept="image/*" capture="environment">Scan produkt</label></div>
+    <div class="ch"><div><h2>Mit depot</h2><p class="note" style="margin-top:4px" id="depotNote">Tag et billede af næringsdeklarationen – Vyro aflæser tallene, og planen bruger dine egne produkter.</p></div>
+      <div class="dbtns"><button type="button" class="btn" id="bcBtn" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M3 5h2v14H3zm3 0h1v14H6zm2 0h2v14H8zm3 0h1v14h-1zm3 0h2v14h-2zm3 0h1v14h-1zm2 0h2v14h-2z"/></svg>Stregkode</button>
+      <label class="btn" id="scanBtn"><input class="vh" type="file" id="scanIn" accept="image/*" capture="environment">Scan produkt</label></div></div>
     <p class="note hit" id="scanMsg" aria-live="polite"></p>
     <div class="prods" id="prods"></div>
   </div>
@@ -607,6 +630,13 @@ body{padding-bottom:110px}
   <p class="note mt">Opsig når som helst. Prøven kræver ikke kort.</p>
 </section>
 </main>
+<div class="bcov" id="bcOv" hidden role="dialog" aria-modal="true" aria-labelledby="bcH"><div class="bcbox">
+  <div class="bchd"><h3 id="bcH">Scan stregkode</h3><button type="button" class="bcx" id="bcX" aria-label="Luk">✕</button></div>
+  <div class="bcv" id="bcV"><video id="bcVid" playsinline muted autoplay></video><div class="bcfr"></div></div>
+  <p class="note hit" id="bcMsg" aria-live="polite">Hold stregkoden inden for rammen.</p>
+  <form class="ask" id="bcF"><input id="bcIn" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Eller skriv nummeret" aria-label="Stregkodens nummer"><button class="primary" type="submit">Søg</button></form>
+  <div id="bcRes"></div>
+</div></div>
 <footer><div class="wrap">Vyro · vejledende værktøj, ikke medicinsk rådgivning. · <button type="button" class="fblink" id="fbOpen">Giv feedback</button> · <a href="https://vyro-six-jet.vercel.app/privatliv" target="_blank" rel="noopener">Privatlivspolitik</a> · <a href="https://vyro-six-jet.vercel.app/vilkaar" target="_blank" rel="noopener">Vilkår</a></div></footer>
 <button type="button" class="fbfab" id="fbFab" aria-label="Giv feedback">💬</button>
 <div class="fbw" id="fbW" role="dialog" aria-modal="true" aria-labelledby="fbH" hidden><form class="card fbd" id="fbF">

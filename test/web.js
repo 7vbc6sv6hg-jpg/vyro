@@ -107,10 +107,24 @@ const upstash = http.createServer((req, res) => {
     res.end(JSON.stringify(req.url == '/pipeline' ? j.map(one) : one(j)));
   });
 });
+// Falsk Open Food Facts
+const offLog = [];
+const OFFP = {
+  '5711111111111': { product_name: 'Maurten Gel 100', brands: 'Maurten', categories_tags: ['en:energy-gels'], serving_quantity: 40, nutriments: { carbohydrates_100g: 62.5, sodium_100g: 0.0425 } },
+  '5722222222222': { product_name: 'SiS Beta Fuel', brands: 'SiS', categories_tags: ['en:sports-drinks', 'en:powders'], serving_size: '1 scoop (84 g)', nutriments: { carbohydrates_serving: 80, salt_serving: 0.5 } },
+  '5733333333333': { product_name: 'Ukendt gel', brands: '', categories_tags: [], nutriments: {} }
+};
+const off = http.createServer((req, res) => {
+  offLog.push({ url: req.url, ua: req.headers['user-agent'] });
+  const m = req.url.match(/\/api\/v2\/product\/(\d+)\.json/), pr = m && OFFP[m[1]];
+  res.writeHead(pr ? 200 : 404, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(pr ? { status: 1, product: pr } : { status: 0 }));
+});
+await new Promise(r => off.listen(4400, r));
 await new Promise(r => upstash.listen(4300, r));
 await new Promise(r => claudeFake.listen(4200, r));
 await new Promise(r => fake.listen(4100, r));
-const env = { ...process.env, PORT: '3100', STRAVA_BASE: 'http://localhost:4100', STRAVA_CLIENT_ID: '308443', STRAVA_CLIENT_SECRET: 'hemmelig', SESSION_SECRET: 'x'.repeat(40), ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: 'http://localhost:4200', UPSTASH_REDIS_REST_URL: 'http://localhost:4300', UPSTASH_REDIS_REST_TOKEN: 'kv-token' };
+const env = { ...process.env, PORT: '3100', STRAVA_BASE: 'http://localhost:4100', STRAVA_CLIENT_ID: '308443', STRAVA_CLIENT_SECRET: 'hemmelig', SESSION_SECRET: 'x'.repeat(40), ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: 'http://localhost:4200', UPSTASH_REDIS_REST_URL: 'http://localhost:4300', UPSTASH_REDIS_REST_TOKEN: 'kv-token', OFF_BASE: 'http://localhost:4400' };
 const dev = spawn('node', ['scripts/dev.js'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise(r => dev.stdout.once('data', r));
 
@@ -260,6 +274,42 @@ try {
   ok(lastF.status() == 429, 'Gæt på koder begrænses', lastF.status());
   await ctx2.close();
 
+  console.log('8b. Stregkode');
+  {
+  const fa = await (await ctx.request.get('http://localhost:3100/api/food?code=5711111111111')).json();
+  ok(fa.found && fa.name == 'Maurten Gel 100' && fa.type == 'gel' && fa.carbs == 25 && fa.sodium == 17 && fa.serving == '1 gel (40 g)', 'Gel omregnes til pr. portion', JSON.stringify(fa));
+  const fb = await (await ctx.request.get('http://localhost:3100/api/food?code=5722222222222')).json();
+  ok(fb.type == 'drink' && fb.carbs == 80 && fb.sodium == 200 && fb.ml == 500, 'Drik: salt omregnes til natrium', JSON.stringify(fb));
+  ok(/^Vyro\/1\.0/.test(offLog[0] && offLog[0].ua || ''), 'Sender Vyros egen User-Agent', offLog[0] && offLog[0].ua);
+  const offN = offLog.length; await ctx.request.get('http://localhost:3100/api/food?code=5711111111111');
+  ok(offLog.length == offN && kv.has('food:5711111111111'), 'Opslag gemmes i cache');
+  const bad = await ctx.request.get('http://localhost:3100/api/food?code=12;DROP');
+  ok(bad.status() == 400, 'Ugyldig kode afvises', bad.status());
+  const anonF = await b.newContext().then(c => c.request.get('http://localhost:3100/api/food?code=5711111111111'));
+  ok(anonF.status() == 401, 'Stregkode kræver login', anonF.status());
+  await p.goto('http://localhost:3100/#fuel'); await p.waitForTimeout(1200);
+  ok(await p.isVisible('#bcBtn'), 'Stregkode-knap vises');
+  await p.click('#bcBtn'); await p.waitForTimeout(800);
+  ok(await p.isVisible('#bcOv') && /nummer/i.test(await p.textContent('#bcMsg')), 'Uden kamera: beder om nummeret', await p.textContent('#bcMsg'));
+  await p.fill('#bcIn', '5711111111111'); await p.click('#bcF button'); await p.waitForTimeout(700);
+  ok(await p.inputValue('#bcSave [name=carbs]') == '25' && await p.inputValue('#bcSave [name=name]') == 'Maurten Gel 100', 'Produktet udfyldes automatisk');
+  await p.click('#bcSave .primary'); await p.waitForTimeout(500);
+  const pr1 = await p.evaluate(() => JSON.parse(localStorage.getItem('klar.prods') || '[]'));
+  ok(pr1.some(x => x.code == '5711111111111' && x.carbs == 25 && x.sel) && await p.isHidden('#bcOv'), 'Tilføjes til depot og vinduet lukker');
+  await p.click('#bcBtn'); await p.waitForTimeout(500); await p.fill('#bcIn', '5711111111111'); await p.click('#bcF button'); await p.waitForTimeout(600);
+  await p.fill('#bcSave [name=carbs]', '26'); await p.click('#bcSave .primary'); await p.waitForTimeout(400);
+  const pr2 = await p.evaluate(() => JSON.parse(localStorage.getItem('klar.prods') || '[]').filter(x => x.code == '5711111111111'));
+  ok(pr2.length == 1 && pr2[0].carbs == 26, 'Samme stregkode opdaterer i stedet for dublet', pr2.length);
+  await p.click('#bcBtn'); await p.waitForTimeout(500); await p.fill('#bcIn', '5733333333333'); await p.click('#bcF button'); await p.waitForTimeout(600);
+  ok(await p.$$eval('#bcSave .miss', x => x.length) >= 2 && /gule felter/.test(await p.textContent('#bcMsg')), 'Manglende tal markeres');
+  await p.fill('#bcIn', '5799999999999'); await p.click('#bcF button'); await p.waitForTimeout(600);
+  ok(/findes ikke/.test(await p.textContent('#bcMsg')) && await p.isVisible('#bcSave'), 'Ukendt vare: kan udfyldes selv');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  ok(await p.isHidden('#bcOv'), 'Escape lukker');
+  const sup = await p.evaluate(async () => { const m = await import('/vendor/barcode.js'); return (await m.BarcodeDetector.getSupportedFormats()).includes('ean_13'); });
+  ok(sup, 'Indbygget stregkodelæser (iPhone) indlæses');
+  }
+
   console.log('9. Privatliv og vilkår');
   for (const pg of ['privatliv', 'vilkaar']) {
     const r = await ctx.request.get('http://localhost:3100/' + pg);
@@ -280,6 +330,6 @@ try {
   const sw = await p.evaluate(() => document.documentElement.scrollWidth);
   ok(sw <= 390, 'Ingen vandret scroll', sw);
   await p.screenshot({ path: 'test/sidst.png' });
-} finally { await b.close(); dev.kill(); fake.close(); claudeFake.close(); upstash.close(); }
+} finally { await b.close(); dev.kill(); fake.close(); claudeFake.close(); upstash.close(); off.close(); }
 console.log(`\n${pass} bestået, ${fail} fejlet`);
 process.exit(fail ? 1 : 0);

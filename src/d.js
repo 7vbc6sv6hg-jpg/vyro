@@ -349,7 +349,9 @@ Brug kun oplysninger, du faktisk finder; skriv null, hvis noget er ukendt. Opfin
     if(!raceHit.routes.length){$('raceMsg').textContent='Fandt løbet, men ingen distancer. Prøv igen.';return}
     $('raceMsg').textContent=web?'':'Bemærk: websøgning er ikke tilgængelig her, så oplysningerne er fra Claudes viden og bør tjekkes.';
     renderRaceHit();
-  }catch(e){$('raceMsg').textContent=e&&e.code=='rate_limited'?'For mange søgninger lige nu – prøv igen om lidt.':'Søgningen mislykkedes. Prøv igen.'}
+  }catch(e){const c=e&&e.code;
+    $('raceMsg').textContent=c=='rate_limited'?'For mange søgninger lige nu – prøv igen om lidt.':c=='ai_off'?'Løbssøgning er ikke slået til endnu. Tilføj løbet selv herunder.':c=='not_connected'?'Forbind Strava først – så kan du søge efter løb.':'Søgningen mislykkedes. Prøv igen, eller tilføj løbet selv herunder.';
+    if(c!='rate_limited'&&c!='not_connected'){const d=document.querySelector('details.rman');if(d)d.open=true}}
   finally{$('raceB').disabled=false}
 }
 function renderRaceHit(){

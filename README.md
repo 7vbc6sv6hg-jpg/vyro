@@ -8,6 +8,7 @@ Dagens træningspas og fuelplan ud fra dine Strava-ture.
 - `api/ai/` – coach (`coach`), løbssøgning med websøgning (`race`) og scanning af etiketter (`scan`). Prompterne ligger på serveren; kræver Strava-login; dagligt loft pr. bruger
 - `api/_power.js` – bedste watt over 5 s–60 min ud fra wattdata; browseren analyserer 40 ture pr. besøg og husker resultatet
 - `api/social.js` – venner: venneprofil med kode, følg/stop med at følge. Gemmer kun det, brugeren deler fra Vyro (løb, sæsonfase, dagens pas) – aldrig Strava-data
+- `api/food.js` – stregkode → produkt via Open Food Facts (ingen AI). Gemmer opslag i Upstash i 30 dage. `src/vendor/` er stregkodelæseren til iPhone (barcode-detector + zxing-wasm, MIT-licens)
 - `api/_store.js` – lille klient til Upstash Redis (REST)
 - `api/_lib.js` – krypteret session-cookie og automatisk fornyelse af Strava-tokens
 - `scripts/build.js` – samler appen til `public/`
