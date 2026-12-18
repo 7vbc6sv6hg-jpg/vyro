@@ -164,9 +164,9 @@ try {
   console.log('5. Sikkerhed');
   const n0 = log.token.length;
   const bad = await ctx.request.get('http://localhost:3100/api/strava/callback?code=x&state=forkert&scope=read,activity:read_all', { maxRedirects: 0 });
-  ok(bad.headers().location == '/?strava=fejl#profil' && log.token.length == n0, 'Forkert state afvises (CSRF)', bad.headers().location);
-  const bp = await ctx.newPage(); await bp.goto('http://localhost:3100/?strava=fejl#profil'); await bp.waitForTimeout(500);
-  ok(/mislykkedes/.test(await bp.textContent('#stConnect')), 'Fejlbesked vises til brugeren');
+  ok(bad.headers().location == '/?strava=fejl-state#profil' && log.token.length == n0, 'Forkert state afvises (CSRF)', bad.headers().location);
+  const bp = await ctx.newPage(); await bp.goto('http://localhost:3100/?strava=fejl-noegle#profil'); await bp.waitForTimeout(500);
+  ok(/afviste Vyros nøgle/.test(await bp.textContent('#stConnect')), 'Præcis fejlbesked vises til brugeren');
   await ctx.addCookies([{ name: 'vyro_s', value: 'snyd', url: 'http://localhost:3100' }]);
   const r2 = await p.evaluate(() => fetch('/api/strava/data?kind=athlete&r=2').then(r => r.status));
   ok(r2 == 401, 'Falsk cookie afvises', r2);

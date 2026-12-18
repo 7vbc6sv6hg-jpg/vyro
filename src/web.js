@@ -179,7 +179,7 @@
   // Besked efter login-forsøg
   const q = new URLSearchParams(location.search).get('strava');
   if (q) {
-    const msg = { afvist: 'Du afviste adgang til Strava.', fejl: 'Forbindelsen til Strava mislykkedes – prøv igen.', 'mangler-adgang': 'Vyro skal have adgang til dine aktiviteter – sæt flueben ved aktiviteter, når Strava spørger.' }[q];
+    const msg = { afvist: 'Du afviste adgang til Strava.', fejl: 'Forbindelsen til Strava mislykkedes – prøv igen.', 'fejl-state': 'Forbindelsen til Strava mislykkedes (login udløb eller startede på en anden adresse) – prøv igen fra samme side.', 'fejl-noegle': 'Forbindelsen til Strava mislykkedes: Strava afviste Vyros nøgle. Tjek STRAVA_CLIENT_ID og STRAVA_CLIENT_SECRET i Vercel.', 'fejl-session': 'Forbindelsen til Strava mislykkedes: SESSION_SECRET i Vercel mangler eller er for kort (mindst 32 tegn).', 'mangler-adgang': 'Vyro skal have adgang til dine aktiviteter – sæt flueben ved aktiviteter, når Strava spørger.' }[q];
     addEventListener('DOMContentLoaded', () => { if (msg) { const b = bar(); b.querySelector('span').textContent = msg; } history.replaceState(null, '', location.pathname + location.hash); });
   }
   // Afbryd-knap i Profil
