@@ -14,7 +14,8 @@ http.createServer(async (req, res) => {
       if (!f.startsWith(path.join(root, 'api')) || !fs.existsSync(f)) { res.statusCode = 404; return res.end('404'); }
       return (await import(f)).default(req, res);
     }
-    const f = path.join(root, 'public', p == '/' ? 'index.html' : p);
+    let f = path.join(root, 'public', p == '/' ? 'index.html' : p);
+    if (!path.extname(f) && fs.existsSync(f + '.html')) f += '.html'; // som cleanUrls på Vercel
     if (!f.startsWith(path.join(root, 'public')) || !fs.existsSync(f)) { res.statusCode = 404; return res.end('404'); }
     res.setHeader('Content-Type', types[path.extname(f)] || 'application/octet-stream');
     fs.createReadStream(f).pipe(res);

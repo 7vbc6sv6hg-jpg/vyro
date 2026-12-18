@@ -260,11 +260,22 @@ try {
   ok(lastF.status() == 429, 'Gæt på koder begrænses', lastF.status());
   await ctx2.close();
 
-  console.log('9. Afbryd');
+  console.log('9. Privatliv og vilkår');
+  for (const pg of ['privatliv', 'vilkaar']) {
+    const r = await ctx.request.get('http://localhost:3100/' + pg);
+    const t = await r.text();
+    ok(r.status() == 200 && /<h1>/.test(t) && !/\/\*STYLE\*\//.test(t) && /Strava/.test(t), '/' + pg + ' vises', r.status());
+  }
+  ok(/privatliv/.test(await p.innerHTML('footer')), 'Link i bunden af appen');
+  await ctx.request.post('http://localhost:3100/api/social', { data: { action: 'save', card: { name: 'José P.' } } });
+  await ctx.request.post('http://localhost:3100/api/social', { data: { action: 'follow', code: codeB } });
+  ok(kv.has('p:42') && sets.get('f:42').size == 1, 'Klar til afbryd-test');
+  console.log('10. Afbryd');
   await p.goto('http://localhost:3100/api/strava/login'); await p.waitForURL('http://localhost:3100/#i-dag'); await p.waitForTimeout(800);
   await p.goto('http://localhost:3100/api/strava/logout'); await p.waitForTimeout(800);
   ok(/^Bearer at\d+$/.test(log.deauth || ''), 'Adgang tilbagekaldes hos Strava');
   ok(!(await ctx.cookies()).some(c => c.name == 'vyro_s' && c.value), 'Cookie slettes');
+  ok(!kv.has('p:42') && !(sets.get('f:42') || new Set()).size, 'Venneprofil og venneliste slettes ved afbrydelse');
   ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
   const sw = await p.evaluate(() => document.documentElement.scrollWidth);
   ok(sw <= 390, 'Ingen vandret scroll', sw);

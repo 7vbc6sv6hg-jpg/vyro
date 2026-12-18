@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privatlivspolitik · Vyro</title><style>/*STYLE*/</style></head><body><main>
+<div class="top"><a href="/">← Vyro</a><span class="meta"><a href="#en">English version</a> · <a href="/vilkaar">Vilkår</a></span></div>
+<h1>Privatlivspolitik</h1><p class="meta">Gældende fra 18. december 2026</p>
+
+<div class="box"><b>Kort fortalt:</b> Vyro henter din træning fra Strava for at foreslå dagens pas og din fuelplan. Vi gemmer ikke dine Strava-data på vores server, vi sælger ingen data, og vi viser aldrig dine Strava-data til andre. Du kan til enhver tid afbryde forbindelsen og slette dine data.</div>
+
+<h2>1. Dataansvarlig</h2>
+<p>José Pedersen, Danmark (privatperson).<br>Kontakt: e-mailadresse indsættes snart.</p>
+
+<h2>2. Hvilke data og hvorfor</h2>
+<div class="tw"><table>
+<tr><th>Data</th><th>Formål</th><th>Hvor det ligger</th></tr>
+<tr><td>Strava-adgang (adgangs- og fornyelsestoken, atlet-id)</td><td>Logge dig ind og hente din træning</td><td>Krypteret i en cookie i din egen browser (ikke i en database)</td></tr>
+<tr><td>Strava-data: profil (navn, vægt, FTP), zoner, aktiviteter og wattdata</td><td>Beregne dagens træningspas, readiness, FTP-udvikling, kraftkurve og fuelplan</td><td>Hentes fra Strava, når du bruger appen. Mellemresultater (fx dine bedste watt) gemmes kun i din browser</td></tr>
+<tr><td>Dine kommende løb, kulhydratloft, produkter i "Mit depot", coachens noter</td><td>Planlægning og fuelplan</td><td>Kun i din browser</td></tr>
+<tr><td>Venneprofil (hvis du opretter en): visningsnavn, vennekode, de løb, den sæsonfase og det dagens pas, du vælger at dele, og koderne på dem, du følger</td><td>Vise dine venner det, du selv deler</td><td>Database hos Upstash (Frankfurt, EU), knyttet til dit Strava-atlet-id</td></tr>
+<tr><td>Tekst og billeder, du sender til coachen, løbssøgningen eller scanning af etiketter, samt et kort resumé af din træning</td><td>Give svar fra AI-coachen, finde løbsinfo, aflæse næringsindhold</td><td>Sendes til Anthropic (Claude API) for at lave svaret. Vyro gemmer det ikke på serveren</td></tr>
+<tr><td>Tekniske logs (IP-adresse, tidspunkt, fejl)</td><td>Drift og sikkerhed</td><td>Hos Vercel (hosting), slettes automatisk efter kort tid</td></tr>
+</table></div>
+<p>Retsgrundlaget er, at behandlingen er nødvendig for at levere den tjeneste, du beder om (GDPR art. 6, stk. 1, litra b). Vi bruger ingen reklame- eller statistik-cookies. Vyro sætter kun to nødvendige cookies: én til dit login og én kortvarig sikkerheds-cookie under login.</p>
+
+<h2>3. Strava</h2>
+<ul>
+<li>Vyro bruger kun data fra din egen Strava-konto og viser dem kun til dig.</li>
+<li>Dine venner ser aldrig dine Strava-data (ture, watt, puls, vægt, ruter) – kun det, du selv deler fra Vyro.</li>
+<li>Strava-data bruges ikke til at træne AI-modeller.</li>
+<li>Trykker du "Afbryd Strava" i Profil, tilbagekalder Vyro adgangen hos Strava, sletter login-cookien og sletter din venneprofil og din venneliste.</li>
+</ul>
+
+<h2>4. Databehandlere</h2>
+<ul>
+<li><b>Vercel Inc.</b> – hosting af app og server (funktioner kører i Frankfurt, EU).</li>
+<li><b>Upstash Inc.</b> – database til venneprofiler (Frankfurt, EU).</li>
+<li><b>Anthropic PBC</b> – AI (Claude) til coach, løbssøgning og scanning. Data kan behandles i USA. Ifølge Anthropics kommercielle vilkår bruges data fra API'et ikke til at træne deres modeller.</li>
+<li><b>Strava Inc.</b> – kilden til dine træningsdata; deres egen privatlivspolitik gælder for din Strava-konto.</li>
+</ul>
+<p>Overførsel til USA sker på grundlag af EU-Kommissionens standardkontraktbestemmelser eller EU-US Data Privacy Framework, som leverandørerne har tilsluttet sig.</p>
+
+<h2>5. Hvor længe</h2>
+<ul>
+<li>Login-cookien udløber efter 180 dage, eller når du afbryder Strava.</li>
+<li>Venneprofilen gemmes, indtil du sletter den (Profil → Venner → Slet venneprofil) eller afbryder Strava.</li>
+<li>Data i din browser slettes, når du rydder browserdata for siden.</li>
+</ul>
+
+<h2>6. Dine rettigheder</h2>
+<p>Du har ret til indsigt, berigtigelse, sletning, begrænsning, dataportabilitet og indsigelse. Det meste kan du selv gøre i appen. Ellers skriv til os. Du kan klage til Datatilsynet (datatilsynet.dk).</p>
+
+<h2>7. Børn</h2><p>Vyro er beregnet til personer på 15 år eller derover.</p>
+<h2>8. Ændringer</h2><p>Ændrer vi politikken væsentligt, skriver vi det i appen.</p>
+
+<hr id="en">
+<h1>Privacy policy (English)</h1><p class="meta">Effective 18 December 2026</p>
+<div class="box"><b>In short:</b> Vyro reads your training from Strava to suggest today's workout and your fuelling plan. We do not store your Strava data on our servers, we do not sell data, and we never show your Strava data to other users. You can disconnect and delete your data at any time.</div>
+<h2>Controller</h2><p>José Pedersen, Denmark (individual). Contact: email address coming soon.</p>
+<h2>What we process and why</h2>
+<ul>
+<li><b>Strava access</b> (access/refresh token, athlete id): stored encrypted in a cookie in your own browser – used to sign you in and fetch your training.</li>
+<li><b>Strava data</b> (profile incl. weight and FTP, zones, activities, power streams): fetched on demand to calculate workouts, FTP trend, power curve and fuelling. Derived results are cached only in your browser.</li>
+<li><b>Your races, carb limit, products, coach notes</b>: stored only in your browser.</li>
+<li><b>Friends profile</b> (optional): display name, friend code, the races/season phase/today's workout you choose to share, and the codes you follow – stored with Upstash (Frankfurt, EU), keyed by your Strava athlete id. Strava data is never shared with friends.</li>
+<li><b>AI features</b>: text, images and a short training summary you send to the coach, race search or label scan are processed by Anthropic (Claude API). Vyro does not store them on the server.</li>
+<li><b>Technical logs</b> at Vercel (hosting), short retention.</li>
+</ul>
+<p>Legal basis: performance of the service you request (GDPR Art. 6(1)(b)). No advertising or analytics cookies.</p>
+<h2>Strava</h2><p>Vyro only uses data from your own Strava account and only shows it to you. Strava data is not used to train AI models. "Disconnect Strava" revokes access at Strava, deletes the login cookie and deletes your friends profile and follow list.</p>
+<h2>Processors</h2><p>Vercel (hosting, Frankfurt), Upstash (database, Frankfurt), Anthropic (AI, may process in the USA; per Anthropic's commercial terms API data is not used for model training). Transfers to the USA rely on Standard Contractual Clauses or the EU-US Data Privacy Framework.</p>
+<h2>Your rights</h2><p>Access, rectification, erasure, restriction, portability and objection. Complaints: the Danish Data Protection Agency (datatilsynet.dk).</p>
+</main></body></html>

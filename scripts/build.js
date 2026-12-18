@@ -8,4 +8,7 @@ html += ['b.js', 'plan.js', 'c.js', 'd.js', 's.js', 'e.js'].map(r).join('');
 fs.mkdirSync(new URL('../public/', import.meta.url), { recursive: true });
 fs.writeFileSync(new URL('../public/index.html', import.meta.url), html);
 fs.writeFileSync(new URL('../public/web.js', import.meta.url), r('web.js'));
+// Privatlivspolitik og vilkår (served som /privatliv og /vilkaar)
+const css = r('sider/_style.css');
+for (const p of ['privatliv', 'vilkaar']) fs.writeFileSync(new URL('../public/' + p + '.html', import.meta.url), r('sider/' + p + '.html').replace('/*STYLE*/', css));
 console.log('Bygget: public/index.html (' + Math.round(html.length / 1024) + ' kB)');
