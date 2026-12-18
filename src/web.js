@@ -57,7 +57,9 @@
       const cy = new Date().getFullYear(), yrs = [cy, cy - 1, cy - 2], lists = {};
       for (const y of yrs) lists[y] = await yearList(y, refresh && y == cy);
       const pb = LS.get('vyro.pb', {});
-      const todo = yrs.flatMap(y => lists[y].filter(a => !pb[a.id]).sort((a, b) => b.wa - a.wa || b.mt - a.mt)).slice(0, BUDGET);
+      // Skiftevis fra hvert år (hårdeste ture først), så alle tre år kommer med fra første besøg
+      const q = yrs.map(y => lists[y].filter(a => !pb[a.id]).sort((a, b) => b.wa - a.wa || b.mt - a.mt)), todo = [];
+      for (let k = 0; todo.length < BUDGET && q.some(x => x.length); k++) { const x = q[k % q.length]; if (x.length) todo.push(x.shift()); }
       let i = 0, stop = false;
       const worker = async () => { while (!stop && i < todo.length) { const a = todo[i++];
         try { const r = await get({ kind: 'power', id: a.id }); pb[a.id] = { d: a.d, b: r.b || {} }; }
@@ -65,7 +67,8 @@
       await Promise.all([worker(), worker(), worker()]);
       LS.set('vyro.pb', pb);
       const tot = yrs.reduce((n, y) => n + lists[y].length, 0), done = yrs.reduce((n, y) => n + lists[y].filter(a => pb[a.id]).length, 0);
-      progress(done, tot);
+      progress(done, tot, stop);
+      if (done < tot && !stop) more();
       return { lists, pb };
     })().finally(() => setTimeout(() => { job = null; }, 0));
     return job;
@@ -78,12 +81,22 @@
     return Object.entries(all).flatMap(([k, xs]) => xs.sort((a, b) => b.v - a.v).slice(0, n)
       .map(x => ({ sport: 'Ride', best_effort_type: k, value: x.v, unit: 'watts', year: yy, date: x.d })));
   }
-  function progress(done, tot) {
+  // Næste portion efter 5 minutter, mens appen er åben (skåner Stravas fælles grænse på 200 kald pr. 15 min)
+  let moreT = 0;
+  function more() {
+    if (moreT) return;
+    moreT = setTimeout(function go() {
+      if (document.hidden) { document.addEventListener('visibilitychange', go, { once: true }); return; }
+      moreT = 0; window.dispatchEvent(new Event('vyro:powermore'));
+    }, 5 * 60e3);
+  }
+  function progress(done, tot, paused) {
     const anchor = document.getElementById('ftpBars'); if (!anchor) return;
     let p = document.getElementById('pwProg');
     if (!p) { p = document.createElement('p'); p.id = 'pwProg'; p.className = 'note'; p.style.marginTop = '10px'; anchor.after(p); }
     p.hidden = done >= tot;
-    p.textContent = `Vyro har analyseret ${done} af ${tot} ture med watt fra de sidste 3 år. Resten hentes automatisk, næste gang du åbner appen.`;
+    const min = Math.ceil((tot - done) / BUDGET) * 5;
+    p.textContent = `Vyro har analyseret ${done} af ${tot} ture med watt fra de sidste 3 år. ` + (paused ? 'Strava beder os vente lidt – resten hentes, næste gang du åbner appen.' : `Resten hentes automatisk, mens appen er åben (ca. ${min} min).`);
   }
 
   /* ---------- AI: coach, løbssøgning og scanning via Vyros server ---------- */

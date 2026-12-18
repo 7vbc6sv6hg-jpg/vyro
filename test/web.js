@@ -196,6 +196,11 @@ try {
   ok(/analyseret \d+ af \d+ ture/.test(await p.textContent('#pwProg').catch(() => '')), 'Fremdrift vises', await p.textContent('#pwProg').catch(() => 'mangler'));
   const pb = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('vyro.pb') || '{}')));
   ok(pb.length > 0 && pb.every(x => x.b[1200] >= 250 && x.b[5] == 900), 'Bedste 20 min og 5 s regnes rigtigt', JSON.stringify(pb[0]));
+  const yrsDone = await p.evaluate(() => { const pb = JSON.parse(localStorage.getItem('vyro.pb') || '{}'); return [...new Set(Object.values(pb).map(x => x.d.slice(0, 4)))].length; });
+  ok(yrsDone == 3, 'Alle tre år analyseres fra første besøg', yrsDone);
+  ok(/mens appen er åben/.test(await p.textContent('#pwProg').catch(() => '')), 'Fortsætter mens appen er åben');
+  const sm = log.streams; await p.evaluate(() => window.dispatchEvent(new Event('vyro:powermore'))); await p.waitForTimeout(3000);
+  ok(log.streams - sm > 0 && log.streams - sm <= 40, 'Næste portion hentes uden at genåbne', log.streams - sm);
   const before = log.streams; await p.reload(); await p.waitForTimeout(4000);
   const pb2 = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('vyro.pb') || '{}')).length);
   ok(pb2 > pb.length && log.streams - before <= 40, 'Næste besøg analyserer nye ture, ikke de samme', `${pb.length} → ${pb2}`);
