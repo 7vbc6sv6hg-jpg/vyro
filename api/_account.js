@@ -1,0 +1,25 @@
+// Konto = brugerens Strava-atlet-id. Samtykke gemmes i login-cookien og (som dokumentation) i Upstash.
+import { redis, storeReady } from './_store.js';
+import { json } from './_lib.js';
+
+export const CONSENT_V = 1;
+// Nøgler fra browseren, der gemmes under kontoen. Kun det, brugeren selv har lavet i Vyro – aldrig data hentet fra Strava.
+export const SYNC_KEYS = ['vyro.races', 'klar.prods', 'vyro.mem', 'vyro.cmax', 'vyro.share', 'vyro.racesOpen', 'vyro.ftpPer', 'klar.trip'];
+
+export async function consentOf(s) {
+  if (s.cs && s.cs.v == CONSENT_V) return s.cs;
+  if (s.aid && storeReady()) {
+    try { const c = JSON.parse(await redis('GET', 'cs:' + s.aid) || 'null'); if (c && c.v == CONSENT_V) { s.cs = { v: c.v, health: !!c.health, ai: !!c.ai, at: c.at }; return s.cs; } } catch {}
+  }
+  return null;
+}
+
+// Svarer 403 og returnerer false, hvis brugeren ikke har givet det nødvendige samtykke.
+export async function needConsent(res, s, kind) {
+  const c = await consentOf(s);
+  if (!c || !c.health) { json(res, 403, { code: 'consent_required' }); return false; }
+  if (kind == 'ai' && !c.ai) { json(res, 403, { code: 'ai_consent' }); return false; }
+  return true;
+}
+
+export const accountKeys = aid => ['u:' + aid, 'cs:' + aid];

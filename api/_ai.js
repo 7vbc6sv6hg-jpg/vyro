@@ -2,6 +2,7 @@
 // Miljøvariabel: ANTHROPIC_API_KEY.
 import Anthropic from '@anthropic-ai/sdk';
 import { session, json } from './_lib.js';
+import { needConsent } from './_account.js';
 
 export const MODEL = 'claude-opus-5-5';
 // Ved et sikkerhedsafslag kører API'et samme forespørgsel på en passende reservemodel.
@@ -26,6 +27,7 @@ export async function guard(req, res, kind, maxBytes = 200_000) {
   let s;
   try { s = await session(req, res); } catch { json(res, 502, { code: 'upstream_error' }); return null; }
   if (!s) { json(res, 401, { code: 'not_connected' }); return null; }
+  if (!(await needConsent(res, s, 'ai'))) return null;
   if (!process.env.ANTHROPIC_API_KEY) { json(res, 503, { code: 'ai_not_configured' }); return null; }
   let body;
   try { body = await readJson(req, maxBytes); } catch (e) { json(res, e.status || 400, { code: e.code || 'bad_request' }); return null; }

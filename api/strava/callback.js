@@ -1,5 +1,6 @@
 // Strava sender brugeren tilbage hertil med en kode, som byttes til tokens.
 import { cookies, query, exchangeCode, saveSession, setCookie, redirect } from '../_lib.js';
+import { consentOf } from '../_account.js';
 export default async function handler(req, res) {
   const q = query(req), st = cookies(req).vyro_state;
   setCookie(req, res, 'vyro_state', '', 0);
@@ -9,7 +10,9 @@ export default async function handler(req, res) {
   if (!sc.includes('activity:read')) return redirect(res, '/?strava=mangler-adgang#profil');
   try {
     const t = await exchangeCode(q.code);
-    saveSession(req, res, { at: t.access_token, rt: t.refresh_token, exp: t.expires_at, aid: t.athlete && t.athlete.id, all: sc.includes('activity:read_all') });
+    const ns = { at: t.access_token, rt: t.refresh_token, exp: t.expires_at, aid: t.athlete && t.athlete.id, all: sc.includes('activity:read_all') };
+    await consentOf(ns); // tidligere samtykke på kontoen følger med til ny telefon
+    saveSession(req, res, ns);
     redirect(res, '/#i-dag');
   } catch (e) {
     // Præcis årsag, så fejlen kan findes (ingen hemmeligheder i beskeden)

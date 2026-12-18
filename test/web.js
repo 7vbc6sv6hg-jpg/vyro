@@ -8,6 +8,12 @@ const { chromium } = require('playwright');
 
 let pass = 0, fail = 0;
 const ok = (c, n, i = '') => { if (c) pass++; else { fail++; console.log('  ✗ ' + n + (i !== '' ? '  → ' + i : '')); } };
+// Samtykke-vinduet ved første login: sæt flueben og fortsæt
+async function consent(pg, ai = true) {
+  await pg.waitForSelector('#vco', { timeout: 4000 });
+  await pg.check('#vcT'); await pg.check('#vcH2'); if (ai) await pg.check('#vcA');
+  await pg.click('#vcOk'); await pg.waitForSelector('#vco', { state: 'detached', timeout: 4000 }); await pg.waitForTimeout(1500);
+}
 const log = { token: [], api: [] };
 let tokenN = 0, expired = false, athlete = 42;
 
@@ -86,12 +92,15 @@ const claudeFake = http.createServer((req, res) => {
   });
 });
 // Falsk Upstash Redis (REST): de kommandoer Vyro bruger
-const kv = new Map(), sets = new Map();
+const kv = new Map(), sets = new Map(), hashes = new Map();
 const rcmd = ([c, ...a]) => {
   c = c.toUpperCase();
   if (c == 'GET') return kv.has(a[0]) ? kv.get(a[0]) : null;
   if (c == 'SET') { if (a[2] == 'NX' && kv.has(a[0])) return null; kv.set(a[0], a[1]); return 'OK'; }
-  if (c == 'DEL') { let n = 0; a.forEach(k => { n += kv.delete(k) | sets.delete(k); }); return n; }
+  if (c == 'DEL') { let n = 0; a.forEach(k => { n += kv.delete(k) | sets.delete(k) | hashes.delete(k); }); return n; }
+  if (c == 'HSET') { const h = hashes.get(a[0]) || new Map(); for (let i = 1; i + 1 < a.length; i += 2) h.set(a[i], a[i + 1]); hashes.set(a[0], h); return 1; }
+  if (c == 'HGETALL') return [...(hashes.get(a[0]) || new Map())].flat();
+  if (c == 'HMGET') { const h = hashes.get(a[0]) || new Map(); return a.slice(1).map(f => h.has(f) ? h.get(f) : null); }
   if (c == 'MGET') return a.map(k => kv.has(k) ? kv.get(k) : null);
   if (c == 'SADD') { const st = sets.get(a[0]) || new Set(); a.slice(1).forEach(x => st.add(x)); sets.set(a[0], st); return 1; }
   if (c == 'SREM') { const st = sets.get(a[0]); a.slice(1).forEach(x => st && st.delete(x)); return 1; }
@@ -142,7 +151,15 @@ try {
   ok(r401 == 401, 'API afviser uden login', r401);
 
   console.log('2. Login');
-  await p.click('#stConnect a'); await p.waitForURL('http://localhost:3100/#i-dag'); await p.waitForTimeout(1500);
+  await p.click('#stConnect a'); await p.waitForURL('http://localhost:3100/#i-dag'); await p.waitForTimeout(800);
+  ok(await p.isVisible('#vco'), 'Samtykke vises ved første login');
+  const pre = await p.evaluate(() => fetch('/api/strava/data?kind=athlete').then(r => r.status));
+  ok(pre == 403, 'Ingen data før samtykke', pre);
+  ok(await p.isDisabled('#vcOk'), 'Fortsæt kræver flueben');
+  await p.check('#vcT'); ok(await p.isDisabled('#vcOk'), 'Begge påkrævede flueben skal sættes');
+  await consent(p);
+  const cs = JSON.parse(kv.get('cs:42') || '{}');
+  ok(cs.health === true && cs.ai === true && cs.terms === true && cs.v == 1 && cs.at, 'Samtykke dokumenteres (version, valg og tidspunkt)', JSON.stringify(cs));
   ok(log.authorize && log.authorize.client_id == '308443', 'Client ID sendes til Strava', log.authorize && log.authorize.client_id);
   ok(log.authorize && log.authorize.redirect_uri == 'http://localhost:3100/api/strava/callback', 'Korrekt callback', log.authorize && log.authorize.redirect_uri);
   ok(log.authorize && /activity:read_all/.test(log.authorize.scope), 'Beder om adgang til aktiviteter');
@@ -252,6 +269,9 @@ try {
   const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 } }), q = await ctx2.newPage();
   q.on('pageerror', e => errs.push('B: ' + e.message));
   await q.goto('http://localhost:3100/api/strava/login'); await q.waitForURL('http://localhost:3100/#i-dag'); athlete = 42;
+  await consent(q, false);
+  const qc = await ctx2.request.post('http://localhost:3100/api/ai/race', { data: { q: 'Grejsdalsløbet' } });
+  ok(qc.status() == 403 && (await qc.json()).code == 'ai_consent', 'AI kræver særskilt samtykke', qc.status());
   await q.goto('http://localhost:3100/#profil'); await q.waitForTimeout(1200);
   await q.fill('#socName', '<img src=x onerror=alert(1)>Mette'); await q.click('#socNew button'); await q.waitForTimeout(600);
   const codeB = (await q.textContent('#socCode').catch(() => '')).trim();
@@ -336,6 +356,31 @@ try {
     await p.evaluate(() => localStorage.removeItem('vyro.races'));
   }
 
+  console.log('8d. Konto og synkronisering');
+  {
+    await p.goto('http://localhost:3100/#fuel'); await p.waitForTimeout(800);
+    await p.evaluate(() => localStorage.setItem('vyro.races', JSON.stringify([{ id: 'sy', name: 'Synkløbet', date: '2027-06-01', prio: 'A', sport: 'bike', route: { label: '90 km', km: 90, elev: 600 } }])));
+    await p.waitForTimeout(2500);
+    const h = hashes.get('u:42') || new Map();
+    ok(/Synkløbet/.test(h.get('vyro.races') || ''), 'Løb gemmes under kontoen', [...h.keys()].join(','));
+    ok(![...h.keys()].some(k => /pb|yl|pw|prof|chat/.test(k)), 'Strava-data gemmes ikke på serveren', [...h.keys()].join(','));
+    const ctx3 = await b.newContext({ viewport: { width: 390, height: 844 } }), n = await ctx3.newPage();
+    n.on('pageerror', e => errs.push('N: ' + e.message));
+    await n.goto('http://localhost:3100/api/strava/login'); await n.waitForURL('http://localhost:3100/#i-dag'); await n.waitForTimeout(3000);
+    ok(!(await n.$('#vco')), 'Ny telefon: samtykket huskes');
+    ok(/Synkløbet/.test(await n.evaluate(() => localStorage.getItem('vyro.races') || '')), 'Ny telefon: løbene hentes fra kontoen');
+    await n.goto('http://localhost:3100/#i-dag'); await n.waitForTimeout(1200);
+    ok(/Synkløbet/.test(await n.textContent('#races')), 'Ny telefon: løbet vises i appen');
+    await n.evaluate(() => localStorage.setItem('vyro.races', '[]')); await n.waitForTimeout(2500);
+    await p.reload(); await p.waitForTimeout(3000);
+    ok(!/Synkløbet/.test(await p.evaluate(() => localStorage.getItem('vyro.races') || '')), 'Ændring på én telefon når den anden');
+    const big = await ctx.request.post('http://localhost:3100/api/sync', { data: { items: { 'vyro.races': { v: 'x'.repeat(200000), t: Date.now() }, 'evil.key': { v: '1', t: Date.now() } } } });
+    ok(big.status() == 200 && !(await big.json()).saved.length, 'For store data og ukendte nøgler afvises');
+    const so = await ctx3.request.post('http://localhost:3100/api/account', { data: { action: 'signout' } });
+    ok(so.status() == 200 && (await ctx3.request.get('http://localhost:3100/api/account')).status() == 401 && hashes.has('u:42'), 'Log ud bevarer kontoen');
+    await ctx3.close();
+  }
+
   console.log('9. Privatliv og vilkår');
   for (const pg of ['privatliv', 'vilkaar']) {
     const r = await ctx.request.get('http://localhost:3100/' + pg);
@@ -362,6 +407,7 @@ try {
   ok(/^Bearer at\d+$/.test(log.deauth || ''), 'Adgang tilbagekaldes hos Strava');
   ok(!(await ctx.cookies()).some(c => c.name == 'vyro_s' && c.value), 'Cookie slettes');
   ok(!kv.has('p:42') && !(sets.get('f:42') || new Set()).size, 'Venneprofil og venneliste slettes ved afbrydelse');
+  ok(!hashes.has('u:42') && !kv.has('cs:42'), 'Kontodata og samtykke slettes ved afbrydelse');
   ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
   const sw = await p.evaluate(() => document.documentElement.scrollWidth);
   ok(sw <= 390, 'Ingen vandret scroll', sw);

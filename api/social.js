@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { session, json } from './_lib.js';
 import { redis, pipeline, storeReady } from './_store.js';
+import { needConsent } from './_account.js';
 
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', MAX_FOLLOW = 100, FOLLOW_TRIES = 30;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -49,6 +50,7 @@ export default async function handler(req, res) {
   try { s = await session(req, res); } catch { return json(res, 502, { code: 'upstream_error' }); }
   if (!s || !s.aid) return json(res, 401, { code: 'not_connected' });
   if (!storeReady()) return json(res, 503, { code: 'not_configured' });
+  if (!(await needConsent(res, s))) return;
   const aid = String(s.aid);
   try {
     if (req.method == 'GET') return json(res, 200, await load(aid));

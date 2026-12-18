@@ -4,7 +4,10 @@
   if (window.claude) return; // kører inde i Claude: brug de rigtige forbindelser
   const ep = s => Math.floor(new Date(s).getTime() / 1000);
   let connected = null;
+  // Data hentes først, når brugeren har givet samtykke (se KONTO nederst)
+  let openGate; const gate = new Promise(r => { openGate = r; });
   async function get(params, refresh) {
+    await gate;
     const u = '/api/strava/data?' + new URLSearchParams(Object.assign({}, params, refresh ? { r: Date.now() } : {}));
     const r = await fetch(u, { credentials: 'same-origin' });
     const body = await r.json().catch(() => ({}));
@@ -101,6 +104,7 @@
 
   /* ---------- AI: coach, løbssøgning og scanning via Vyros server ---------- */
   async function post(url, body) {
+    await gate;
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
     if (r.status == 401) { showConnect(); throw { code: 'not_connected', text: 'Forbind Strava først – så kan coachen se din træning.' }; }
     if (r.status == 429) throw { code: 'rate_limited' };
@@ -156,6 +160,7 @@
 
   /* ---------- Venner (Vyros egen server) ---------- */
   async function soc(method, body) {
+    await gate;
     const r = await fetch('/api/social', { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
     const out = await r.json().catch(() => ({}));
     if (!r.ok) throw { code: out.code || 'server_error' };
@@ -172,6 +177,7 @@
   /* ---------- Stregkoder (Open Food Facts via Vyros server) ---------- */
   const food = {
     lookup: async code => {
+      await gate;
       const r = await fetch('/api/food?code=' + encodeURIComponent(code), { credentials: 'same-origin' });
       if (r.status == 401) { showConnect(); throw { code: 'not_connected' }; }
       if (r.status == 429) throw { code: 'rate_limited' };
@@ -212,9 +218,99 @@
     const msg = { afvist: 'Du afviste adgang til Strava.', fejl: 'Forbindelsen til Strava mislykkedes – prøv igen.', 'fejl-state': 'Forbindelsen til Strava mislykkedes (login udløb eller startede på en anden adresse) – prøv igen fra samme side.', 'fejl-noegle': 'Forbindelsen til Strava mislykkedes: Strava afviste Vyros nøgle. Tjek STRAVA_CLIENT_ID og STRAVA_CLIENT_SECRET i Vercel.', 'fejl-session': 'Forbindelsen til Strava mislykkedes: SESSION_SECRET i Vercel mangler eller er for kort (mindst 32 tegn).', 'mangler-adgang': 'Vyro skal have adgang til dine aktiviteter – sæt flueben ved aktiviteter, når Strava spørger.' }[q];
     addEventListener('DOMContentLoaded', () => { if (msg) { const b = bar(); b.querySelector('span').textContent = msg; } history.replaceState(null, '', location.pathname + location.hash); });
   }
-  // Afbryd-knap i Profil
+  /* ---------- KONTO: samtykke (GDPR art. 9) og synkronisering ---------- */
+  const SYNC = ['vyro.races', 'klar.prods', 'vyro.mem', 'vyro.cmax', 'vyro.share', 'vyro.racesOpen', 'vyro.ftpPer', 'klar.trip'];
+  const rawGet = k => Storage.prototype.getItem.call(localStorage, k);
+  const rawSet = Storage.prototype.setItem, rawDel = Storage.prototype.removeItem;
+  let meta = LS.get('vyro.syncMeta', {}), synced = false, dirty = new Set(), pushT = 0, consent = null;
+  const saveMeta = () => rawSet.call(localStorage, 'vyro.syncMeta', JSON.stringify(meta));
+  function touch(k, before) {
+    if (rawGet(k) === before) return;
+    if (!synced) { if (!meta[k]) meta[k] = 1; saveMeta(); return; } // ændringer under opstart må ikke overskrive nyere data fra en anden telefon
+    meta[k] = Date.now(); saveMeta(); dirty.add(k); clearTimeout(pushT); pushT = setTimeout(push, 1500);
+  }
+  Storage.prototype.setItem = function (k, v) { const b = this === localStorage && SYNC.includes(k) ? rawGet(k) : undefined; rawSet.call(this, k, v); if (b !== undefined) touch(k, b); };
+  Storage.prototype.removeItem = function (k) { const b = this === localStorage && SYNC.includes(k) ? rawGet(k) : undefined; rawDel.call(this, k); if (b !== undefined) touch(k, b); };
+  async function push(keep) {
+    if (!synced || !dirty.size) return;
+    const items = {}; dirty.forEach(k => { items[k] = { v: rawGet(k), t: meta[k] || 1 }; }); dirty.clear();
+    try { const r = await fetch('/api/sync', { method: 'POST', credentials: 'same-origin', keepalive: !!keep, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) }); if (!r.ok) throw 0; }
+    catch { Object.keys(items).forEach(k => dirty.add(k)); }
+  }
+  addEventListener('pagehide', () => push(true));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) push(true); });
+  async function startSync() {
+    SYNC.forEach(k => { if (rawGet(k) != null && !meta[k]) meta[k] = 1; });
+    let items;
+    try { const r = await fetch('/api/sync', { credentials: 'same-origin' }); if (!r.ok) return; items = (await r.json()).items || {}; } catch { return; }
+    let applied = false;
+    for (const k of SYNC) {
+      const sv = items[k], lt = meta[k] || 0;
+      if (sv && sv.t > lt) { if (sv.v == null) rawDel.call(localStorage, k); else rawSet.call(localStorage, k, sv.v); meta[k] = sv.t; applied = true; }
+      else if (lt && (!sv || lt > sv.t)) dirty.add(k);
+    }
+    saveMeta(); synced = true; push();
+    // Nye data fra en anden telefon: genindlæs én gang, så appen viser dem
+    if (applied && !sessionStorage.getItem('vyro.syncReload')) { sessionStorage.setItem('vyro.syncReload', '1'); location.reload(); }
+  }
+
+  const CSS = '.vco{position:fixed;inset:0;z-index:95;background:rgba(5,8,11,.9);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:max(20px,env(safe-area-inset-top)) 14px 20px;font:15px/1.5 Inter,system-ui,sans-serif;color:#eef2f5}'
+    + '.vcb{width:100%;max-width:460px;background:#131a20;border:1px solid #26313b;border-radius:22px;padding:22px}.vcb h2{font:800 28px/1.1 "Barlow Condensed",sans-serif;margin:0 0 8px}.vcb p{color:#93a1ad;margin:0 0 14px;font-size:14px}'
+    + '.vcb label{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;padding:12px 0;border-top:1px solid #26313b;cursor:pointer;font-size:14px}.vcb label small{display:block;color:#93a1ad;margin-top:3px}'
+    + '.vcb input{width:22px;height:22px;margin:1px 0 0;accent-color:#3ddc97}.vcb a{color:#eef2f5}.vcb .req{color:#ffc542;font-size:12px;font-weight:600}'
+    + '.vcb button{width:100%;min-height:50px;border-radius:14px;border:0;font:700 16px Inter,sans-serif;cursor:pointer;margin-top:12px;background:#eef2f5;color:#0b0f13}.vcb button:disabled{opacity:.4;cursor:default}'
+    + '.vcb .sec{background:transparent;color:#93a1ad;border:1px solid #26313b;font-weight:600}.vcb .dng{background:transparent;color:#ff5d6c;border:1px solid #4a2329;font-weight:600}.vcb .msg{color:#ffc542;font-size:13px;min-height:1em;margin:8px 0 0}';
+  // Fjerner brugerens data fra denne telefon (ved log ud / slet), så en anden bruger ikke ser dem
+  const wipe = () => SYNC.concat(['vyro.syncMeta', 'vyro.pb', 'vyro.yl', 'vyro.pw', 'klar.prof', 'vyro.chat', 'vyro.rewind', 'vyro.fb']).forEach(k => rawDel.call(localStorage, k));
+  function modal(manage) {
+    if (document.getElementById('vco')) return;
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    const w = document.createElement('div'); w.className = 'vco'; w.id = 'vco'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'vcH');
+    w.innerHTML = '<div class="vcb"><h2 id="vcH">' + (manage ? 'Konto og samtykke' : 'Før vi går i gang') + '</h2>'
+      + '<p>Vyro bruger din træning til at lave dagens pas og din fuelplan. Dine løb, produkter og indstillinger gemmes under din konto (Upstash, Frankfurt), så de følger med til en ny telefon. Strava-data gemmes ikke på serveren.</p>'
+      + (manage ? '' : '<label><input type="checkbox" id="vcT"><span>Jeg er mindst 15 år og accepterer <a href="/vilkaar" target="_blank" rel="noopener">vilkårene</a> og <a href="/privatliv" target="_blank" rel="noopener">privatlivspolitikken</a>. <span class="req">Påkrævet</span></span></label>'
+      + '<label><input type="checkbox" id="vcH2"><span>Jeg giver udtrykkeligt samtykke til, at Vyro behandler mine helbredsoplysninger – vægt, puls og pulszoner, watt og (når Garmin er forbundet) søvn, HRV og hvilepuls – for at lave træning og fuelplan. <span class="req">Påkrævet</span><small>GDPR art. 9, stk. 2, litra a. Du kan til enhver tid trække det tilbage ved at slette kontoen.</small></span></label>')
+      + '<label><input type="checkbox" id="vcA"' + (consent && consent.ai ? ' checked' : '') + '><span>AI-coach, løbssøgning og billedscanning <small>Dine beskeder, billeder og et kort resumé af din træning sendes til Anthropic (Claude, USA) – uden navn og e-mail – og bruges ikke til at træne AI. Valgfrit: uden dette virker resten af Vyro stadig.</small></span></label>'
+      + '<button type="button" id="vcOk"' + (manage ? '' : ' disabled') + '>' + (manage ? 'Gem' : 'Fortsæt') + '</button><p class="msg" id="vcMsg" aria-live="polite"></p>'
+      + (manage ? '<button type="button" class="sec" id="vcOut">Log ud</button><button type="button" class="dng" id="vcDel">Slet konto og alle data</button><button type="button" class="sec" id="vcX">Luk</button>'
+        : '<button type="button" class="sec" id="vcNo">Nej tak – afbryd forbindelsen</button>') + '</div>';
+    document.body.appendChild(w); document.body.style.overflow = 'hidden';
+    const $ = id => document.getElementById(id), close = () => { w.remove(); st.remove(); document.body.style.overflow = ''; };
+    const upd = () => { if (!manage) $('vcOk').disabled = !($('vcT').checked && $('vcH2').checked); };
+    if (!manage) { $('vcT').addEventListener('change', upd); $('vcH2').addEventListener('change', upd); }
+    $('vcOk').addEventListener('click', async () => {
+      $('vcOk').disabled = true; $('vcMsg').textContent = '';
+      try {
+        const r = await fetch('/api/account', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'consent', terms: true, health: true, ai: $('vcA').checked }) });
+        if (!r.ok) throw 0; consent = (await r.json()).consent; close();
+        if (!manage) { openGate(); startSync(); }
+      } catch { $('vcMsg').textContent = 'Kunne ikke gemme – prøv igen.'; $('vcOk').disabled = false; }
+    });
+    if (manage) {
+      $('vcX').addEventListener('click', close);
+      $('vcOut').addEventListener('click', async () => { await push(); await fetch('/api/account', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'signout' }) }).catch(() => {}); wipe(); location.href = '/#profil'; location.reload(); });
+      $('vcDel').addEventListener('click', async () => {
+        if (!confirm('Slet din Vyro-konto? Dine løb, produkter, venner og samtykke slettes på serveren, og Strava-forbindelsen afbrydes. Det kan ikke fortrydes.')) return;
+        await fetch('/api/account', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete' }) }).catch(() => {});
+        wipe();
+        location.href = '/#profil'; location.reload();
+      });
+    } else $('vcNo').addEventListener('click', () => { location.href = '/api/strava/logout'; });
+    setTimeout(() => (manage ? $('vcA') : $('vcT')).focus(), 50);
+  }
+  (async () => {
+    try {
+      const r = await fetch('/api/account', { credentials: 'same-origin' });
+      if (r.status == 401) { openGate(); return; } // ikke logget ind: appen viser "Forbind Strava"
+      if (!r.ok) { openGate(); return; }
+      consent = (await r.json()).consent;
+      if (consent) { openGate(); startSync(); }
+      else if (document.body) modal(false); else addEventListener('DOMContentLoaded', () => modal(false));
+    } catch { openGate(); }
+  })();
+  // Konto-link i Profil
   addEventListener('DOMContentLoaded', () => {
     const cn = document.getElementById('cnNote');
-    if (cn) { const a = document.createElement('a'); a.href = '/api/strava/logout'; a.textContent = 'Afbryd Strava'; a.style.cssText = 'display:inline-block;margin-top:10px;color:#93a1ad'; cn.after(a); }
+    if (cn) { const a = document.createElement('a'); a.href = '#profil'; a.id = 'vcLink'; a.textContent = 'Konto og samtykke'; a.style.cssText = 'display:inline-block;margin-top:10px;color:#93a1ad'; a.addEventListener('click', e => { e.preventDefault(); if (consent) modal(true); }); cn.after(a); }
   });
 })();

@@ -1,15 +1,13 @@
-// Afbryder forbindelsen: tilbagekalder adgangen hos Strava, sletter venneprofil/venneliste og cookien.
+// Afbryder forbindelsen og sletter kontoen: tilbagekalder adgangen hos Strava, sletter alt gemt (data, samtykke, venner) og cookien.
 import { session, clearSession, STRAVA, redirect } from '../_lib.js';
-import { redis, pipeline, storeReady } from '../_store.js';
+import { storeReady } from '../_store.js';
+import { deleteAll } from '../account.js';
 export default async function handler(req, res) {
   try {
     const s = await session(req, res);
     if (s) {
       await fetch(STRAVA + '/oauth/deauthorize', { method: 'POST', headers: { Authorization: 'Bearer ' + s.at } });
-      if (s.aid && storeReady()) {
-        const p = JSON.parse(await redis('GET', 'p:' + s.aid) || 'null');
-        await pipeline([['DEL', 'p:' + s.aid], ['DEL', 'f:' + s.aid], ...(p && p.code ? [['DEL', 'c:' + p.code]] : [])]);
-      }
+      if (s.aid && storeReady()) await deleteAll(s.aid);
     }
   } catch {}
   clearSession(req, res);
