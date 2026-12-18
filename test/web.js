@@ -317,6 +317,16 @@ try {
     ok(r.status() == 200 && /<h1>/.test(t) && !/\/\*STYLE\*\//.test(t) && /Strava/.test(t), '/' + pg + ' vises', r.status());
   }
   ok(/privatliv/.test(await p.innerHTML('footer')), 'Link i bunden af appen');
+  {
+    const mf = await ctx.request.get('http://localhost:3100/manifest.webmanifest'), mj = await mf.json().catch(() => ({}));
+    ok(mf.status() == 200 && mj.display == 'standalone' && mj.icons.length == 3, 'Manifest med fuldskærm og ikoner');
+    for (const ic of [...mj.icons.map(x => x.src), '/icons/apple-touch-icon.png']) { const r = await ctx.request.get('http://localhost:3100' + ic); ok(r.status() == 200 && /image\/png/.test(r.headers()['content-type']), 'Ikon ' + ic, r.status()); }
+    ok(await p.$eval('link[rel=apple-touch-icon]', x => x.href).catch(() => '') != '' && await p.$('meta[name=apple-mobile-web-app-capable]') != null, 'iPhone-tags');
+    const sw = await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!r; });
+    ok(sw, 'Service worker registreret');
+    const cdp = await ctx.newCDPSession(p), inst = await cdp.send('Page.getInstallabilityErrors');
+    ok(!inst.installabilityErrors.length, 'Chrome: appen kan installeres', JSON.stringify(inst.installabilityErrors));
+  }
   await ctx.request.post('http://localhost:3100/api/social', { data: { action: 'save', card: { name: 'José P.' } } });
   await ctx.request.post('http://localhost:3100/api/social', { data: { action: 'follow', code: codeB } });
   ok(kv.has('p:42') && sets.get('f:42').size == 1, 'Klar til afbryd-test');
