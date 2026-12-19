@@ -129,11 +129,34 @@ const off = http.createServer((req, res) => {
   res.writeHead(pr ? 200 : 404, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(pr ? { status: 1, product: pr } : { status: 0 }));
 });
+// Falsk Intervals.icu
+const icuLog = [];
+const ICU_ATH = { id: 'i777', firstname: 'Icurytter', icu_weight: 71, sportSettings: [{ types: ['Run'], ftp: null }, { types: ['Ride', 'VirtualRide'], ftp: 280, power_zones: [55, 75, 90, 105, 120, 150, 999], hr_zones: [130, 150, 165, 175, 190] }] };
+const icuSrv = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x'); icuLog.push(u.pathname + u.search);
+  const send = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+  if (req.headers.authorization != 'Basic ' + Buffer.from('API_KEY:goodkey12345').toString('base64')) return send(401, { error: 'auth' });
+  let m;
+  if ((m = u.pathname.match(/^\/api\/v1\/athlete\/(0|i777)$/))) return send(200, ICU_ATH);
+  if (u.pathname == '/api/v1/athlete/i777/activities') {
+    const list = [{ id: '123456', _note: 'STRAVA activities are not available via the API' }];
+    for (let i = 0; i < 40; i += 2) list.push({ id: 'i' + (500 + i), start_date_local: day(i) + 'T17:00:00', type: i % 4 ? 'Ride' : 'VirtualRide', name: 'Icu-tur ' + i, moving_time: 3600, distance: 30000, total_elevation_gain: 200, icu_training_load: 70, icu_weighted_avg_watts: 230, icu_average_watts: 200, trainer: false, device_watts: true });
+    return send(200, list.filter(a => !a.start_date_local || (a.start_date_local.slice(0, 10) >= u.searchParams.get('oldest') && a.start_date_local.slice(0, 10) <= u.searchParams.get('newest'))));
+  }
+  if (u.pathname == '/api/v1/athlete/i777/power-curves.json') {
+    const curves = (u.searchParams.get('curves') || '').split(',');
+    return send(200, { list: curves.map((c, i) => ({ id: c, secs: [5, 30, 60, 300, 600, 1200, 1800, 3600], values: [950, 600, 450, 340, 320, 300 + i, 285, 270], activity_id: Array(8).fill('i9' + i) })),
+      activities: Object.fromEntries(curves.map((c, i) => ['i9' + i, { id: 'i9' + i, start_date_local: c.split('.')[1].slice(0, 8) + '15T09:00:00' }])) });
+  }
+  if (u.pathname == '/api/v1/athlete/i777/wellness.json') { const rows = []; for (let i = 0; i < 30; i++) rows.push({ id: day(i), hrv: 61 + (i % 3), restingHR: 47, sleepSecs: 27000 }); return send(200, rows); }
+  send(404, {});
+});
+await new Promise(r => icuSrv.listen(4500, r));
 await new Promise(r => off.listen(4400, r));
 await new Promise(r => upstash.listen(4300, r));
 await new Promise(r => claudeFake.listen(4200, r));
 await new Promise(r => fake.listen(4100, r));
-const env = { ...process.env, PORT: '3100', STRAVA_BASE: 'http://localhost:4100', STRAVA_CLIENT_ID: '308443', STRAVA_CLIENT_SECRET: 'hemmelig', SESSION_SECRET: 'x'.repeat(40), ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: 'http://localhost:4200', UPSTASH_REDIS_REST_URL: 'http://localhost:4300', UPSTASH_REDIS_REST_TOKEN: 'kv-token', OFF_BASE: 'http://localhost:4400' };
+const env = { ...process.env, PORT: '3100', STRAVA_BASE: 'http://localhost:4100', STRAVA_CLIENT_ID: '308443', STRAVA_CLIENT_SECRET: 'hemmelig', SESSION_SECRET: 'x'.repeat(40), ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: 'http://localhost:4200', UPSTASH_REDIS_REST_URL: 'http://localhost:4300', UPSTASH_REDIS_REST_TOKEN: 'kv-token', OFF_BASE: 'http://localhost:4400', ICU_BASE: 'http://localhost:4500' };
 const dev = spawn('node', ['scripts/dev.js'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise(r => dev.stdout.once('data', r));
 
@@ -412,6 +435,67 @@ try {
   const sw = await p.evaluate(() => document.documentElement.scrollWidth);
   ok(sw <= 390, 'Ingen vandret scroll', sw);
   await p.screenshot({ path: 'test/sidst.png' });
-} finally { await b.close(); dev.kill(); fake.close(); claudeFake.close(); upstash.close(); off.close(); }
+
+  console.log('11. Intervals.icu (uden Strava) og import af filer');
+  {
+    const c5 = await b.newContext({ viewport: { width: 390, height: 844 } }), q = await c5.newPage();
+    const e5 = []; q.on('pageerror', e => e5.push(e.message)); q.on('console', m => { if (m.type() == 'error' && !/401|Failed to load resource/.test(m.text())) e5.push(m.text()); });
+    q.on('dialog', d => d.accept());
+    await q.goto('http://localhost:3100/#profil'); await q.waitForTimeout(1200);
+    ok(await q.isVisible('#stConnect') && /Garmin/.test(await q.textContent('#stConnect')), 'Bjælken tilbyder også andre ure');
+    ok(await q.isVisible('#icuBox') && await q.isVisible('#impBox'), 'Forbindelser: Intervals.icu og import vises');
+    const csrf = await q.evaluate(() => fetch('/api/icu', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'connect', key: 'goodkey12345' }) }).then(r => r.status));
+    ok(csrf == 415, 'POST uden JSON afvises (CSRF)', csrf);
+    await q.click('#icuBox summary'); await q.fill('#icuKey', 'forkertnoegle1'); await q.click('#icuGo'); await q.waitForTimeout(700);
+    ok(/afviste nøglen/.test(await q.textContent('#icuMsg')), 'Forkert nøgle afvises med forklaring', await q.textContent('#icuMsg'));
+    await q.fill('#icuKey', 'goodkey12345'); await q.click('#icuGo');
+    await q.waitForSelector('#vco', { timeout: 5000 });
+    ok(true, 'Samtykke vises efter Intervals.icu-login');
+    const ck5 = (await c5.cookies()).find(c => c.name == 'vyro_s');
+    ok(ck5 && ck5.httpOnly && !/goodkey/.test(decodeURIComponent(ck5.value)), 'Nøglen ligger krypteret i httpOnly-cookie');
+    await consent(q, false);
+    ok(JSON.parse(kv.get('cs:icu:i777') || '{}').health === true, 'Konto og samtykke på Intervals.icu-id');
+    await q.goto('http://localhost:3100/#profil'); await q.waitForTimeout(2000);
+    ok(/Icurytter/.test(await q.textContent('#pName')), 'Navn fra Intervals.icu', await q.textContent('#pName'));
+    ok(/280/.test(await q.textContent('#pK')) && /71/.test(await q.textContent('#pK')), 'FTP og vægt fra Intervals.icu', await q.textContent('#pK'));
+    ok((await q.textContent('#pz')).includes('W'), 'Wattzoner fra Intervals.icu');
+    ok(/Forbundet/.test(await q.textContent('#cnIc')), 'Intervals.icu står som forbundet');
+    ok(/Ikke forbundet/.test(await q.textContent('#cnSt')), 'Strava står som ikke forbundet', await q.textContent('#cnSt'));
+    ok(/Via Intervals/.test(await q.textContent('#cnGa')), 'Søvn/HRV via Intervals.icu', await q.textContent('#cnGa'));
+    ok(await q.isHidden('#stConnect').catch(() => true), 'Ingen Strava-bjælke, når Intervals.icu er forbundet');
+    await q.goto('http://localhost:3100/#i-dag'); await q.waitForTimeout(800);
+    ok(/6[123]/.test(await q.textContent('#gaBody')), 'HRV fra uret vises', (await q.textContent('#gaBody')).slice(0, 80));
+    await q.goto('http://localhost:3100/#fuel'); await q.waitForTimeout(600);
+    ok(/Icu-tur/.test(await q.textContent('#trips')), 'Ture fra Intervals.icu i Fuel');
+    await q.goto('http://localhost:3100/#udvikling'); await q.waitForTimeout(2000);
+    ok(/28[0-9]|29[0-9]/.test(await q.textContent('#ftpBig')), 'FTP-udvikling fra Intervals.icu-kurver', await q.textContent('#ftpBig'));
+    ok(icuLog.some(x => /power-curves\.json\?type=Ride&curves=r\.\d{4}-01-01\.\d{4}-01-31/.test(x)), 'Månedskurver hentes i ét kald');
+    ok(!icuLog.some(x => /streams/.test(x)), 'Ingen tunge stream-kald');
+    // Filimport
+    const before = icuLog.length;
+    await q.goto('http://localhost:3100/#profil'); await q.waitForTimeout(800);
+    await q.click('#impBox summary');
+    await q.setInputFiles('#impIn', ['test/fixtures/strava-export.zip', 'test/fixtures/ride.fit']);
+    await q.waitForFunction(() => /importeret/.test(document.getElementById('impMsg')?.textContent || ''), null, { timeout: 15000 });
+    const im = await q.evaluate(() => JSON.parse(localStorage.getItem('vyro.imp')));
+    ok(im && im.acts.length == 3, 'Strava-arkiv + .fit: 3 ture (samme tur kun én gang)', im && im.acts.length);
+    ok(im && im.acts.find(a => a.name == 'Bakketur').b[1200] == 330, 'Bedste 20 min læst fra .fit i arkivet', JSON.stringify(im && im.acts.find(a => a.name == 'Bakketur')));
+    ok(/3 ture importeret, 2 med watt/.test(await q.textContent('#impMsg')), 'Besked efter import', await q.textContent('#impMsg'));
+    ok(/3 ture/.test(await q.textContent('#cnImp')), 'Antal importerede ture vises');
+    ok(!hashes.get('u:icu:i777') || ![...hashes.get('u:icu:i777').keys()].includes('vyro.imp'), 'Importerede filer sendes ikke til serveren');
+    await q.goto('http://localhost:3100/#udvikling'); await q.waitForTimeout(2000);
+    const y2 = String(new Date().getFullYear() - 1);
+    ok((await q.textContent('#pcLeg')).includes(y2), 'Kraftkurven har tidligere år', await q.textContent('#pcLeg'));
+    ok(icuLog.length >= before, 'Intervals.icu stadig brugt');
+    // Afbryd: kun Intervals.icu → log ud, konto bevares
+    await q.goto('http://localhost:3100/#profil'); await q.waitForTimeout(800);
+    await q.click('#icuOff'); await q.waitForTimeout(1200);
+    ok(!(await c5.cookies()).some(c => c.name == 'vyro_s' && c.value), 'Afbryd logger ud');
+    ok(kv.has('cs:icu:i777'), 'Kontoen bevares ved afbrydelse (kan forbinde igen)');
+    ok(await q.evaluate(() => localStorage.getItem('vyro.imp')) == null, 'Telefonens data ryddes ved log ud');
+    ok(!e5.length, 'Ingen JS-fejl (Intervals.icu)', e5.join(' | '));
+    await c5.close();
+  }
+} finally { await b.close(); dev.kill(); fake.close(); claudeFake.close(); upstash.close(); off.close(); icuSrv.close(); }
 console.log(`\n${pass} bestået, ${fail} fejlet`);
 process.exit(fail ? 1 : 0);

@@ -293,23 +293,23 @@ const PWT=[['GreatestPower5s','5s',5],['GreatestPower30s','30s',30],['GreatestPo
 let pw=ls.get('vyro.pw',null),ftpPer=ls.get('vyro.ftpPer','m');
 async function loadPower(refresh){
   if(!mcp)return;
-  setBadge(['pwStat'],'Strava: henter …');
+  setBadge(['pwStat'],SRC()+': henter …');
   const y=new Date().getFullYear(),yrs=[y-2,y-1,y],res={};
   const rs=await Promise.allSettled(yrs.map(yy=>call('Strava','get_athlete_best_efforts',{best_effort_types:PWT.map(t=>t[0]),sports:['Ride','VirtualRide'],years:[yy]},refresh)));
   const ok=rs.filter(r=>r.status=='fulfilled');
-  if(!ok.length){setBadge(['pwStat'],pw?'Strava: ikke opdateret':errText('Strava',rs[0].reason),'warn');renderPower();return}
+  if(!ok.length){setBadge(['pwStat'],pw?SRC()+': ikke opdateret':errText(SRC(),rs[0].reason),'warn');renderPower();return}
   ok.forEach(r=>((r.value.payload||{}).efforts||[]).forEach(e=>{if(e.unit!='watts'||!(Number(e.value)>0))return;const k=e.year+'|'+e.best_effort_type;if(!res[k]||e.value>res[k].v)res[k]={v:Math.round(Number(e.value)),d:String(e.date||'')}}));
   const ef=[],seen=new Set();
   const rs2=await Promise.allSettled(yrs.map(yy=>call('Strava','get_athlete_best_efforts',{best_effort_types:['GreatestPower20min','GreatestPower1hr'],sports:['Ride','VirtualRide'],years:[yy],top_n:10},refresh)));
   rs2.concat(ok).forEach(r=>r.status=='fulfilled'&&((r.value.payload||{}).efforts||[]).forEach(e=>{const d=String(e.date||'').slice(0,10),v=Math.round(Number(e.value));
     if(e.unit!='watts'||!(v>0)||!/^\d{4}-\d{2}-\d{2}$/.test(d)||!/GreatestPower(20min|1hr)/.test(e.best_effort_type))return;const k=e.best_effort_type+d+v;if(seen.has(k))return;seen.add(k);ef.push({t:e.best_effort_type,v,d})}));
-  pw={at:Date.now(),yrs,res,ef};ls.set('vyro.pw',pw);setBadge(['pwStat'],'Strava '+timeOf(pw.at),'ok');renderPower();ensureYtd();
+  pw={at:Date.now(),yrs,res,ef};ls.set('vyro.pw',pw);setBadge(['pwStat'],SRC()+' '+timeOf(pw.at),'ok');renderPower();ensureYtd();
 }
 const YC=['#c084fc','#22d3ee','#ff9f2e'],YG=['linear-gradient(180deg,#d8b4fe,#7e3fc4)','linear-gradient(180deg,#67e8f9,#0e7490)','linear-gradient(180deg,#ffd15c,#ff7a2e)'],YD=['2 6','10 6',''];
 const PRC={GreatestPower5s:['#b18cff','Sprint'],GreatestPower1min:['#ff5d6c','Anaerob'],GreatestPower5min:['#ff8a3d','VO2max'],GreatestPower20min:['#ffc542','Tærskel'],GreatestPower1hr:['#3ddc97','Udholdenhed']};
 function renderPower(){
   const svg=$('pcSvg');
-  if(!pw){$('trSub').textContent='Din kraft og træning over tid';$('ftpBig').innerHTML='–<small>W</small>';$('ftpDelta').hidden=true;$('ftpWkg').textContent='Hentes automatisk fra Strava';$('ftpBars').innerHTML='';svg.innerHTML='';$('pcLeg').innerHTML='';$('prK').innerHTML='';renderYtd();return}
+  if(!pw){$('trSub').textContent='Din kraft og træning over tid';$('ftpBig').innerHTML='–<small>W</small>';$('ftpDelta').hidden=true;$('ftpWkg').textContent='Hentes automatisk fra '+SRC();$('ftpBars').innerHTML='';svg.innerHTML='';$('pcLeg').innerHTML='';$('prK').innerHTML='';renderYtd();return}
   const g=(y,t)=>pw.res[y+'|'+t],[y0,y1,cy]=pw.yrs;
   const est=y=>{const a=g(y,'GreatestPower20min'),b=g(y,'GreatestPower1hr');const v=Math.max(a?a.v*.95:0,b?b.v:0);return v?Math.round(v):null};
   const E=pw.yrs.map(est),c=E[2],l=E[1];

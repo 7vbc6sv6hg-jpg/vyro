@@ -12,9 +12,9 @@ html += ['b.js', 'plan.js', 'c.js', 'd.js', 's.js', 'e.js'].map(r).join('');
 fs.mkdirSync(new URL('../public/', import.meta.url), { recursive: true });
 fs.writeFileSync(new URL('../public/index.html', import.meta.url), html);
 fs.writeFileSync(new URL('../public/web.js', import.meta.url), r('web.js'));
-// Stregkodelæser til telefoner uden indbygget (se src/vendor)
+// Stregkodelæser til telefoner uden indbygget og import af .fit-filer (se src/vendor)
 fs.mkdirSync(new URL('../public/vendor/', import.meta.url), { recursive: true });
-for (const f of ['barcode.js', 'zxing_reader.wasm']) fs.copyFileSync(new URL('../src/vendor/' + f, import.meta.url), new URL('../public/vendor/' + f, import.meta.url));
+for (const f of ['barcode.js', 'zxing_reader.wasm', 'fitimport.js']) fs.copyFileSync(new URL('../src/vendor/' + f, import.meta.url), new URL('../public/vendor/' + f, import.meta.url));
 fs.mkdirSync(new URL('../public/icons/', import.meta.url), { recursive: true });
 for (const f of fs.readdirSync(new URL('../src/icons/', import.meta.url))) fs.copyFileSync(new URL('../src/icons/' + f, import.meta.url), new URL('../public/icons/' + f, import.meta.url));
 for (const f of ['manifest.webmanifest', 'sw.js']) fs.copyFileSync(new URL('../src/' + f, import.meta.url), new URL('../public/' + f, import.meta.url));

@@ -2,7 +2,7 @@
 // Der gemmes kun det, brugeren selv vælger at dele fra Vyro (løb, sæsonfase, dagens pas) – aldrig Strava-data.
 // Nøgler: p:<atlet-id> = profil (JSON), c:<kode> = atlet-id, f:<atlet-id> = sæt af koder, man følger.
 import crypto from 'node:crypto';
-import { session, json } from './_lib.js';
+import { session, json, notJson } from './_lib.js';
 import { redis, pipeline, storeReady } from './_store.js';
 import { needConsent } from './_account.js';
 
@@ -55,6 +55,7 @@ export default async function handler(req, res) {
   try {
     if (req.method == 'GET') return json(res, 200, await load(aid));
     if (req.method != 'POST') return json(res, 405, { code: 'method_not_allowed' });
+    if (notJson(req, res)) return;
     const b = await readBody(req);
 
     if (b.action == 'save') {

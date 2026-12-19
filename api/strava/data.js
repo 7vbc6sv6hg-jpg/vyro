@@ -6,7 +6,7 @@ export default async function handler(req, res) {
   const q = query(req);
   let s;
   try { s = await session(req, res); } catch { return json(res, 502, { code: 'upstream_error' }); }
-  if (!s) return json(res, 401, { code: 'not_connected' });
+  if (!s || !s.rt) return json(res, 401, { code: 'not_connected' });
   if (!(await needConsent(res, s))) return;
   const cache = q.r ? 'no-store' : 'private, max-age=300';
   try {

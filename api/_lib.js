@@ -42,6 +42,11 @@ export function json(res, code, obj, cache) {
   res.setHeader('Vary', 'Cookie');
   res.end(JSON.stringify(obj));
 }
+// POST skal være JSON: en formular fra et andet website kan ikke sende det uden CORS-godkendelse (beskytter mod CSRF)
+export const notJson = (req, res) => {
+  if (/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) return false;
+  json(res, 415, { code: 'json_required' }); return true;
+};
 export function redirect(res, to) { res.statusCode = 302; res.setHeader('Location', to); res.end(); }
 
 async function tokenCall(params) {
@@ -52,16 +57,22 @@ async function tokenCall(params) {
 }
 export async function exchangeCode(code) { return tokenCall({ code, grant_type: 'authorization_code' }); }
 
-// Giver et gyldigt access token for brugeren (fornyer automatisk) – eller null, hvis ikke logget ind.
+// Giver brugerens session – eller null, hvis ikke logget ind. En session har Strava (rt/at) og/eller Intervals.icu (icu).
+// Strava-tokenet fornyes automatisk.
+export const readSession = req => unseal(cookies(req)[COOKIE] || '');
 export async function session(req, res) {
-  const s = unseal(cookies(req)[COOKIE] || '');
-  if (!s || !s.rt) return null;
-  if (!s.at || s.exp - 120 < Date.now() / 1000) {
+  const s = readSession(req);
+  if (!s || (!s.rt && !s.icu)) return null;
+  if (s.rt && (!s.at || s.exp - 120 < Date.now() / 1000)) {
     try {
       const t = await tokenCall({ grant_type: 'refresh_token', refresh_token: s.rt });
       Object.assign(s, { at: t.access_token, rt: t.refresh_token, exp: t.expires_at });
       saveSession(req, res, s);
-    } catch (e) { if (e.status == 400 || e.status == 401) { clearSession(req, res); return null; } throw e; }
+    } catch (e) {
+      if (e.status != 400 && e.status != 401) throw e;
+      if (!s.icu) { clearSession(req, res); return null; }
+      delete s.rt; delete s.at; delete s.exp; saveSession(req, res, s); // Strava afbrudt, Intervals.icu virker stadig
+    }
   }
   return s;
 }
@@ -69,6 +80,7 @@ export const saveSession = (req, res, s) => setCookie(req, res, COOKIE, seal(s),
 export const clearSession = (req, res) => setCookie(req, res, COOKIE, '', 0);
 
 export async function strava(s, path, params = {}) {
+  if (!s.at) throw Object.assign(new Error('Strava ikke forbundet'), { status: 401 });
   const u = new URL(STRAVA + '/api/v3' + path);
   Object.entries(params).forEach(([k, v]) => v != null && v !== '' && u.searchParams.set(k, v));
   const r = await fetch(u, { headers: { Authorization: 'Bearer ' + s.at } });

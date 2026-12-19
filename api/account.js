@@ -1,6 +1,6 @@
-// Konto: samtykke (GDPR art. 9 for helbredsoplysninger), log ud og slet konto.
+// Konto (Strava- eller Intervals.icu-login): samtykke (GDPR art. 9 for helbredsoplysninger), log ud og slet konto.
 // GET → { consent, store }   POST { action: 'consent', terms, health, ai } | { action: 'signout' } | { action: 'delete' }
-import { session, json, saveSession, clearSession, STRAVA } from './_lib.js';
+import { session, json, saveSession, clearSession, STRAVA, notJson } from './_lib.js';
 import { redis, pipeline, storeReady } from './_store.js';
 import { CONSENT_V, consentOf, accountKeys } from './_account.js';
 
@@ -14,8 +14,9 @@ export default async function handler(req, res) {
   let s;
   try { s = await session(req, res); } catch { return json(res, 502, { code: 'upstream_error' }); }
   if (!s) return json(res, 401, { code: 'not_connected' });
-  if (req.method == 'GET') return json(res, 200, { consent: await consentOf(s), version: CONSENT_V, store: storeReady() });
+  if (req.method == 'GET') return json(res, 200, { consent: await consentOf(s), version: CONSENT_V, store: storeReady(), providers: { strava: !!s.rt, icu: !!s.icu } });
   if (req.method != 'POST') return json(res, 405, { code: 'method_not_allowed' });
+  if (notJson(req, res)) return;
   let b; try { b = await body(req); } catch { return json(res, 400, { code: 'bad_json' }); }
 
   if (b.action == 'consent') {
@@ -30,7 +31,7 @@ export default async function handler(req, res) {
   }
   if (b.action == 'signout') { clearSession(req, res); return json(res, 200, { ok: true }); }
   if (b.action == 'delete') {
-    try { await fetch(STRAVA + '/oauth/deauthorize', { method: 'POST', headers: { Authorization: 'Bearer ' + s.at } }); } catch {}
+    if (s.at) try { await fetch(STRAVA + '/oauth/deauthorize', { method: 'POST', headers: { Authorization: 'Bearer ' + s.at } }); } catch {}
     if (s.aid && storeReady()) await deleteAll(s.aid);
     clearSession(req, res);
     return json(res, 200, { ok: true });

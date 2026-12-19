@@ -1,5 +1,5 @@
 // Strava sender brugeren tilbage hertil med en kode, som byttes til tokens.
-import { cookies, query, exchangeCode, saveSession, setCookie, redirect } from '../_lib.js';
+import { cookies, query, exchangeCode, saveSession, readSession, setCookie, redirect } from '../_lib.js';
 import { consentOf } from '../_account.js';
 export default async function handler(req, res) {
   const q = query(req), st = cookies(req).vyro_state;
@@ -11,6 +11,9 @@ export default async function handler(req, res) {
   try {
     const t = await exchangeCode(q.code);
     const ns = { at: t.access_token, rt: t.refresh_token, exp: t.expires_at, aid: t.athlete && t.athlete.id, all: sc.includes('activity:read_all') };
+    // Allerede logget ind med Intervals.icu på denne telefon: behold kontoen og forbindelsen
+    const old = readSession(req);
+    if (old && old.icu && !old.rt) { ns.icu = old.icu; ns.aid = old.aid; ns.cs = old.cs; }
     await consentOf(ns); // tidligere samtykke på kontoen følger med til ny telefon
     saveSession(req, res, ns);
     redirect(res, '/#i-dag');

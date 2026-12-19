@@ -34,7 +34,7 @@ function renderFuel(){
   const gotC=p.carb&&!p.generic?`<p class="hit">dine produkter: ${p.gotC} g/t</p>`:'';
   $('kpis').innerHTML=[[p.carb,'g','kulhydrat i timen',gotC],[p.mins<45?'–':p.fl,'ml','væske i timen',''],[p.mins<45?'–':p.na,'mg','natrium i timen',p.mins>=45&&!p.generic?`<p class="hit">dine produkter: ${p.gotNa} mg/t</p>`:''],[r10(p.totalC||p.carb*p.mins/60),'g','kulhydrat i alt','']]
     .map(([n,u,l,x])=>`<div class="kpi"><div class="num">${n}<small>${n==='–'?'':u}</small></div><p>${l}</p>${x}</div>`).join('');
-  $('cond').innerHTML=[`<span><b>${dec(f.kg,0)} kg</b> ${prof.weight?'fra Strava':'antaget'}</span>`,`<span><b>${Math.round(f.temp)} °C</b> ${t.indoor?'indendørs':t.race?(t.race.date?'normal for måneden':'antaget'):t.src=='skabelon'?'antaget':'fra turen'}</span>`,`<span>Svedtab <b>${['lavt','normalt','højt'][sweat]}</b>${t.indoor?' – indendørs':''}</span>`,(f.cmax?`<span>Loft <b>${f.cmax} g/t</b> · dit valg</span>`:`<span>Niveau <b>${LVN[L.l]}</b> · ${dec(L.wk)} t/uge${L.wkg?' · '+dec(L.wkg,2)+' W/kg':''}</span>`)].join('');
+  $('cond').innerHTML=[`<span><b>${dec(f.kg,0)} kg</b> ${prof.weight?'fra '+(window.VYRO_SRC||'Strava'):'antaget'}</span>`,`<span><b>${Math.round(f.temp)} °C</b> ${t.indoor?'indendørs':t.race?(t.race.date?'normal for måneden':'antaget'):t.src=='skabelon'?'antaget':'fra turen'}</span>`,`<span>Svedtab <b>${['lavt','normalt','højt'][sweat]}</b>${t.indoor?' – indendørs':''}</span>`,(f.cmax?`<span>Loft <b>${f.cmax} g/t</b> · dit valg</span>`:`<span>Niveau <b>${LVN[L.l]}</b> · ${dec(L.wk)} t/uge${L.wkg?' · '+dec(L.wkg,2)+' W/kg':''}</span>`)].join('');
   const packTxt=[...p.pack.map(({p:q,n})=>`${n}× ${esc(q.name)}`),p.drink&&p.dServTotal?`${dec(p.dServTotal,1).replace(',0','')} portion${p.dServTotal>1?'er':''} ${esc(p.drink.name)} (${dec(p.totalF/1000)} l)`:p.nEv?`${dec(p.totalF/1000)} l væske`:''].filter(Boolean);
   $('pack').innerHTML=packTxt.length?`<b>Pakkeliste</b>${packTxt.map(x=>`<span>${x}</span>`).join('')}`:'';
   const T=Math.max(p.mins,1),many=p.ev.length>8;
@@ -193,6 +193,7 @@ function errText(server,e){
   if(c=='held_export')return e.message||`${server} er ikke tilgængelig her.`;
   return`${server} kunne ikke opdateres lige nu.`;
 }
+const SRC=()=>window.VYRO_SRC||'Strava';
 const setBadge=(ids,txt,cls)=>ids.forEach(id=>{const el=$(id);if(!el)return;el.textContent=txt;el.className='badge'+(cls?' '+cls:'')});
 const SOFT=['server_unavailable','upstream_error','rate_limited','tool_error','response_too_large'];
 async function call(server,tool,input,refresh){
@@ -211,14 +212,14 @@ async function loadProfile(refresh){
   ls.set('klar.prof',prof);
 }
 async function loadStrava(refresh){
-  setBadge(['stStat'],'Strava: henter …');
+  setBadge(['stStat'],SRC()+': henter …');
   const pp=loadProfile(refresh).catch(()=>{});
   try{
-    let after=null,all=[],stamp=Date.now();
+    let after=null,all=[],stamp=Date.now(),via=null;
     for(let pg=0;pg<6;pg++){
       const inp={first:100,range_start:dkey(ago(150))+'T00:00:00',use_preferred_units:true};if(after)inp.after=after;
       const r=await call('Strava','list_activities',inp,refresh);const pl=r.payload||{};
-      if(r.cache)stamp=Math.min(stamp,r.cache.storedAt);
+      if(r.cache)stamp=Math.min(stamp,r.cache.storedAt);if(pl.via)via=pl.via;
       all=all.concat(Array.isArray(pl.activities)?pl.activities:[]);
       if(!pl.has_next_page||!pl.end_cursor)break;after=pl.end_cursor;
     }
@@ -229,14 +230,14 @@ async function loadStrava(refresh){
         virtual:/^Virtual/.test(sp),zwift:/zwift/i.test(String(x.name||''))||/^Virtual/.test(sp)}})
       .filter(a=>/^\d{4}-\d{2}-\d{2}$/.test(a.date)).sort((a,b)=>b.date.localeCompare(a.date));
     loads={};acts.forEach(x=>{loads[x.date]=(loads[x.date]||0)+x.re});
-    stOk=true;setBadge(['stStat'],'Strava '+timeOf(stamp),'ok');setBadge(['cnSt'],'Forbundet','ok');
+    stOk=true;setBadge(['stStat'],(via||'Strava')+' '+timeOf(stamp),'ok');if(via&&!/Strava/.test(via))setBadge(['cnSt'],'Ikke forbundet');else setBadge(['cnSt'],'Forbundet','ok');
     const zw=acts.filter(a=>a.zwift);setBadge(['cnZw'],zw.length?`${zw.length} ture`:'Ingen ture',zw.length?'ok':'');
   }catch(e){
     if(!SOFT.includes(e&&e.code)){acts=[];loads={};stOk=false}
-    setBadge(['stStat'],'Strava: '+(stOk?'ikke opdateret':'ikke forbundet'),'warn');setBadge(['cnSt'],errText('Strava',e),'warn');setBadge(['cnZw'],'Kommer via Strava','warn');
+    setBadge(['stStat'],SRC()+': '+(stOk?'ikke opdateret':'ikke forbundet'),'warn');setBadge(['cnSt'],errText('Strava',e),'warn');setBadge(['cnZw'],'Kommer via Strava','warn');
   }
   await pp;
-  $('pSrc').textContent=prof.weight||prof.ftp?'Vægt, FTP og zoner hentes automatisk fra Strava':'Forbind Strava for vægt, FTP og zoner';
+  $('pSrc').textContent=prof.weight||prof.ftp?'Vægt, FTP og zoner hentes automatisk fra '+SRC():'Forbind Strava eller Intervals.icu for vægt, FTP og zoner';
   renderAll();
 }
 /* Garmin via athletedata */
@@ -252,7 +253,7 @@ function sleepH(r){
 function gaNotSetUp(msg){
   garmin={};planned=[];gaState='none';
   setBadge(['gaStat'],'Garmin: ikke aktiv','warn');setBadge(['cnGa'],msg||'Ikke aktiv','warn');
-  $('gaBody').innerHTML=`<div class="empty"><p>Garmin er forbundet i athletedata, men data kræver en aktiv plan dér. Start prøveperioden, så kommer søvn, HRV, hvilepuls og dit træningsprogram automatisk med – og du kan sende pas til Zwift og Garmin. <a href="${ATHLETE_URL}" target="_blank" rel="noopener">Aktivér athletedata</a></p></div>`;
+  $('gaBody').innerHTML=window.VYRO_WEB?`<div class="empty"><p>Forbind dit ur via Intervals.icu (gratis) under <a href="#profil">Profil → Forbindelser</a>, så kommer søvn, HRV og hvilepuls automatisk med i dagens anbefaling.</p></div>`:`<div class="empty"><p>Garmin er forbundet i athletedata, men data kræver en aktiv plan dér. Start prøveperioden, så kommer søvn, HRV, hvilepuls og dit træningsprogram automatisk med – og du kan sende pas til Zwift og Garmin. <a href="${ATHLETE_URL}" target="_blank" rel="noopener">Aktivér athletedata</a></p></div>`;
   $('gaPlan').innerHTML='';
 }
 async function loadGarmin(refresh){
@@ -265,7 +266,7 @@ async function loadGarmin(refresh){
       const v={hrv:pick(x,HK),rhr:pick(x,RK),sleep:s!=null?Math.round(s*4)/4:null};if(v.hrv!=null||v.rhr!=null||v.sleep!=null)g[k]=v});
     if(!Object.keys(g).length){gaNotSetUp();renderAll();return}
     garmin=g;gaState='ok';
-    setBadge(['gaStat'],'Garmin '+timeOf(r.cache?r.cache.storedAt:Date.now()),'ok');setBadge(['cnGa'],'Forbundet','ok');
+    const gv=r.payload&&r.payload.via;setBadge(['gaStat'],(gv||'Garmin')+' '+timeOf(r.cache?r.cache.storedAt:Date.now()),'ok');setBadge(['cnGa'],gv?'Via '+gv:'Forbundet','ok');
     const k=g[today]?today:Object.keys(g).sort().pop(),v=g[k],ga=garminAt(k)||{};
     const t=(n,u,l,b)=>`<div class="k"><div class="num">${n==null?'–':esc(String(n).replace('.',','))}<small>${u}</small></div><p>${l}${b!=null&&n!=null?` <span class="mute">· snit ${dec(b,0)}</span>`:''}</p></div>`;
     $('gaBody').innerHTML=`<div class="kp">${t(v.sleep,'t','Søvn',ga.sleepb)}${t(v.hrv,'ms','HRV',ga.hrvb)}${t(v.rhr,'bpm','Hvilepuls',ga.rhrb)}</div>${k!=today?`<p class="note">Seneste data: ${esc(fmtLong(k))}</p>`:''}`;

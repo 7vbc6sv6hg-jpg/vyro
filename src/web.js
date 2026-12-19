@@ -1,32 +1,89 @@
-// Webversion: oversætter appens dataopkald til Vyros egen server (/api/strava/...).
+// Webversion: oversætter appens dataopkald til Vyros egen server (/api/strava/..., /api/icu) og importerede filer.
 // Appen er skrevet til Claude-forbindelser; denne bro giver samme svarformat.
+// Kilder: Strava, Intervals.icu (Garmin, Wahoo, COROS, Polar, Suunto …) og .fit/Strava-arkiv importeret på telefonen.
 (function () {
   if (window.claude) return; // kører inde i Claude: brug de rigtige forbindelser
   const ep = s => Math.floor(new Date(s).getTime() / 1000);
   let connected = null;
+  let prov = { strava: false, icu: false }; // sættes ud fra /api/account
+  window.VYRO_WEB = true;
   // Data hentes først, når brugeren har givet samtykke (se KONTO nederst)
   let openGate; const gate = new Promise(r => { openGate = r; });
   async function get(params, refresh) {
     await gate;
+    if (!prov.strava) throw { code: 'held_export', message: 'Strava er ikke forbundet' };
     const u = '/api/strava/data?' + new URLSearchParams(Object.assign({}, params, refresh ? { r: Date.now() } : {}));
     const r = await fetch(u, { credentials: 'same-origin' });
     const body = await r.json().catch(() => ({}));
-    if (r.status == 401) { connected = false; showConnect(); throw { code: 'held_export', message: 'Ikke forbundet' }; }
+    if (r.status == 401) { connected = false; prov.strava = false; showConnect(); throw { code: 'held_export', message: 'Ikke forbundet' }; }
     if (r.status == 429) throw { code: 'rate_limited', retryable: true, retryAfterMs: 15000 };
     if (!r.ok) throw { code: body.code || 'upstream_error' };
     connected = true; hideConnect();
     return body;
   }
+  // Intervals.icu via Vyros server (nøglen ligger krypteret i login-cookien)
+  async function icu(params, refresh) {
+    await gate;
+    if (!prov.icu) throw { code: 'held_export', message: 'Intervals.icu er ikke forbundet' };
+    const r = await fetch('/api/icu?' + new URLSearchParams(Object.assign({}, params, refresh ? { r: Date.now() } : {})), { credentials: 'same-origin' });
+    const body = await r.json().catch(() => ({}));
+    if (r.status == 401) { if (body.code == 'icu_key') throw { code: 'held_export', message: 'Intervals.icu afviste nøglen – forbind igen under Profil' }; prov.icu = false; throw { code: 'held_export', message: 'Intervals.icu er ikke forbundet' }; }
+    if (r.status == 429) throw { code: 'rate_limited' };
+    if (!r.ok) throw { code: body.code || 'upstream_error' };
+    return body;
+  }
+  // Importerede filer (gemmes kun på telefonen)
+  const imp = () => { try { return JSON.parse(localStorage.getItem('vyro.imp')) || { acts: [] }; } catch { return { acts: [] }; } };
+  const impAct = a => ({ id: a.id, name: a.name, sport_type: a.sport, start_local: a.start, trainer: !!a.trainer, average_watts: a.aw, weighted_average_watts: a.wa, device_watts: Object.keys(a.b || {}).length > 0,
+    summary: { moving_time: a.mt, relative_effort: null, distance: a.dist, elevation_gain: a.elev } });
+  const srcName = () => [prov.strava && 'Strava', prov.icu && 'Intervals.icu'].filter(Boolean).join(' + ') || (imp().acts.length ? 'Dine filer' : 'Strava');
+  // Samme tur fra flere kilder tæller én gang (start inden for 10 min og næsten samme varighed). Strava > Intervals.icu > filer.
+  const mins = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) / 60e3 : NaN; };
+  function merge(lists) {
+    const out = [];
+    for (const list of lists) for (const a of list) {
+      const t = mins(a.start_local), mt = Number(a.summary && a.summary.moving_time) || 0;
+      if (out.some(b => Math.abs(mins(b.start_local) - t) <= 10 && Math.abs((Number(b.summary.moving_time) || 0) - mt) <= Math.max(120, mt * .1))) continue;
+      out.push(a);
+    }
+    return out.sort((a, b) => String(b.start_local).localeCompare(String(a.start_local)));
+  }
+  async function allActivities(input, refresh) {
+    const from = input.range_start ? String(input.range_start).slice(0, 10) : '', to = input.range_end ? String(input.range_end).slice(0, 10) : '';
+    const lists = [], errs = [];
+    if (prov.strava) try {
+      const st = [];
+      for (let page = 1; page <= 8; page++) {
+        const pl = await get({ kind: 'activities', page, after: input.range_start ? ep(input.range_start) : '', before: input.range_end ? ep(input.range_end) + 86400 : '' }, refresh);
+        st.push(...pl.activities); if (!pl.has_next_page) break;
+      }
+      lists.push(st);
+    } catch (e) { errs.push(e); }
+    if (prov.icu) try { lists.push((await icu({ kind: 'activities', oldest: from, newest: to }, refresh)).activities); } catch (e) { errs.push(e); }
+    const im = imp().acts.filter(a => (!from || a.start.slice(0, 10) >= from) && (!to || a.start.slice(0, 10) <= to)).map(impAct);
+    if (im.length || imp().acts.length) lists.push(im);
+    if (!lists.length) { showConnect(); throw errs[0] || { code: 'held_export', message: 'Ikke forbundet' }; }
+    return merge(lists);
+  }
   const mcp = {
     async callTool(server, tool, input, o) {
       const refresh = !!(o && o.cache && o.cache.refresh);
+      await gate; // kilderne (prov) kendes først, når kontoen er læst
+      window.VYRO_SRC = srcName();
+      if (server == 'athletedata') {
+        // Søvn, HRV og hvilepuls fra uret via Intervals.icu
+        if (tool == 'get_daily_metrics' && prov.icu) return { payload: { rows: (await icu({ kind: 'wellness', days: input.days || 42 }, refresh)).rows, via: 'Intervals.icu' } };
+        if (tool == 'get_planned_workouts' && prov.icu) return { payload: { workouts: [] } };
+        throw { code: 'held_export', message: tool == 'push_workout_to_watch' ? 'Kommer snart' : 'Forbind Intervals.icu' };
+      }
       if (server != 'Strava') throw { code: 'held_export', message: 'Kommer snart' };
-      if (tool == 'get_athlete_profile') return { payload: await get({ kind: 'athlete' }, refresh) };
-      if (tool == 'get_athlete_zones') return { payload: await get({ kind: 'zones' }, refresh) };
+      // Profil og zoner: Strava først, ellers Intervals.icu
+      const either = async (kind, map) => { if (prov.strava) try { return { payload: await get({ kind }, refresh) }; } catch (e) { if (!prov.icu) throw e; } return { payload: map(await icu({ kind: 'profile' }, refresh)) }; };
+      if (tool == 'get_athlete_profile') return either('athlete', p => ({ athlete: { first_name: p.first_name, weight: p.weight, ftp: p.ftp } }));
+      if (tool == 'get_athlete_zones') return either('zones', p => ({ ftp: p.ftp, heart_rate_zones: p.heart_rate_zones, power_zones: p.power_zones }));
       if (tool == 'list_activities') {
-        const page = Number(input.after) || 1;
-        const pl = await get({ kind: 'activities', page, after: input.range_start ? ep(input.range_start) : '', before: input.range_end ? ep(input.range_end) + 86400 : '' }, refresh);
-        return { payload: { activities: pl.activities, has_next_page: pl.has_next_page, end_cursor: String(page + 1) } };
+        if (Number(input.after) > 1) return { payload: { activities: [], has_next_page: false } };
+        return { payload: { activities: await allActivities(input, refresh), has_next_page: false, via: srcName() } };
       }
       if (tool == 'get_athlete_best_efforts') return { payload: { efforts: await yearBests(Number(input.years[0]), refresh, input.top_n, input.best_effort_types) } };
       throw { code: 'tool_error' };
@@ -44,6 +101,7 @@
     const all = LS.get('vyro.yl', {}), c = all[yy], cy = new Date().getFullYear();
     const maxAge = yy == cy ? 6 * 3600e3 : 30 * 864e5;
     if (c && !refresh && Date.now() - c.at < maxAge) return c.list;
+    if (!prov.strava) return [];
     const list = [];
     for (let page = 1; page <= 8; page++) {
       const pl = await get({ kind: 'activities', page, after: ep(yy + '-01-01T00:00:00'), before: ep((yy + 1) + '-01-01T00:00:00') });
@@ -77,10 +135,18 @@
     return job;
   }
   async function yearBests(yy, refresh, topN, types) {
-    const { lists, pb } = await runJob(refresh);
-    const n = Math.min(10, Math.max(1, Number(topN) || 1)), all = {};
-    (lists[yy] || []).forEach(a => { const r = pb[a.id]; if (!r) return;
-      for (const [k, d] of Object.entries(DUR)) { if (types && !types.includes(k)) continue; const v = r.b[d]; if (v > 0) (all[k] = all[k] || []).push({ v, d: r.d }); } });
+    const n = Math.min(10, Math.max(1, Number(topN) || 1)), all = {}, errs = [];
+    const add = (b, dOf) => { for (const [k, d] of Object.entries(DUR)) { if (types && !types.includes(k)) continue; const v = b[d]; if (v > 0) (all[k] = all[k] || []).push({ v, d: dOf(d) }); } };
+    let any = false;
+    if (prov.strava) try { const { lists, pb } = await runJob(refresh); any = true; (lists[yy] || []).forEach(a => { const r = pb[a.id]; if (r) add(r.b, () => r.d); }); } catch (e) { errs.push(e); }
+    // Intervals.icu: bedste watt pr. måned (med dato)
+    if (prov.icu) try { (await icu({ kind: 'curves', year: yy }, refresh)).months.forEach(m => add(m.b, d => m.d[d])); any = true; } catch (e) { errs.push(e); }
+    // Importerede .fit-filer
+    const im = imp().acts.filter(a => a.start.slice(0, 4) == String(yy) && /Ride/.test(a.sport));
+    if (im.length || imp().acts.length) { any = true; im.forEach(a => add(a.b || {}, () => a.start.slice(0, 10))); }
+    if (!any) throw errs[0] || { code: 'held_export', message: 'Ikke forbundet' };
+    // Samme præstation fra flere kilder tæller én gang
+    for (const k of Object.keys(all)) { const seen = new Set(); all[k] = all[k].filter(x => { const key = x.d + '|' + x.v; return !seen.has(key) && seen.add(key); }); }
     return Object.entries(all).flatMap(([k, xs]) => xs.sort((a, b) => b.v - a.v).slice(0, n)
       .map(x => ({ sport: 'Ride', best_effort_type: k, value: x.v, unit: 'watts', year: yy, date: x.d })));
   }
@@ -201,15 +267,16 @@
     b = document.createElement('div');
     b.id = 'stConnect';
     b.setAttribute('role', 'region');
-    b.setAttribute('aria-label', 'Forbind Strava');
-    b.innerHTML = '<div><b>Forbind Strava</b><span>Vyro henter dine ture, FTP, vægt og zoner – intet at udfylde.</span></div><a href="/api/strava/login">Forbind med Strava</a>';
+    b.setAttribute('aria-label', 'Forbind din træning');
+    b.innerHTML = '<div><b>Forbind din træning</b><span>Vyro henter dine ture, FTP, vægt og zoner – intet at udfylde.</span></div><div class="stc"><a href="/api/strava/login">Forbind med Strava</a><a href="#profil" class="alt" id="stAlt">Garmin, Wahoo m.fl.</a></div>';
+    b.querySelector('#stAlt').addEventListener('click', () => setTimeout(() => { const c = document.querySelector('[data-jconn]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80));
     const st = document.createElement('style');
-    st.textContent = '#stConnect{position:sticky;top:0;z-index:60;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#1a232b;border-bottom:1px solid #26313b;padding:12px 16px;color:#eef2f5;font:15px/1.4 Inter,system-ui,sans-serif}#stConnect span{display:block;color:#93a1ad;font-size:13px}#stConnect a{background:#fc5200;color:#fff;font-weight:700;text-decoration:none;border-radius:10px;padding:10px 16px;min-height:24px;white-space:nowrap}';
+    st.textContent = '#stConnect{position:sticky;top:0;z-index:60;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#1a232b;border-bottom:1px solid #26313b;padding:12px 16px;color:#eef2f5;font:15px/1.4 Inter,system-ui,sans-serif}#stConnect span{display:block;color:#93a1ad;font-size:13px}#stConnect a{background:#fc5200;color:#fff;font-weight:700;text-decoration:none;border-radius:10px;padding:10px 16px;min-height:24px;white-space:nowrap}#stConnect .stc{display:flex;gap:8px;flex-wrap:wrap}#stConnect a.alt{background:transparent;border:1px solid #3a4651;color:#eef2f5}';
     document.head.appendChild(st);
     document.body.prepend(b);
     return b;
   }
-  function showConnect() { if (document.body) bar().hidden = false; else addEventListener('DOMContentLoaded', showConnect); }
+  function showConnect() { if (prov.icu || imp().acts.length) return; if (document.body) bar().hidden = false; else addEventListener('DOMContentLoaded', showConnect); }
   function hideConnect() { const b = document.getElementById('stConnect'); if (b) b.hidden = true; }
 
   // Besked efter login-forsøg
@@ -261,15 +328,15 @@
     + '.vcb button{width:100%;min-height:50px;border-radius:14px;border:0;font:700 16px Inter,sans-serif;cursor:pointer;margin-top:12px;background:#eef2f5;color:#0b0f13}.vcb button:disabled{opacity:.4;cursor:default}'
     + '.vcb .sec{background:transparent;color:#93a1ad;border:1px solid #26313b;font-weight:600}.vcb .dng{background:transparent;color:#ff5d6c;border:1px solid #4a2329;font-weight:600}.vcb .msg{color:#ffc542;font-size:13px;min-height:1em;margin:8px 0 0}';
   // Fjerner brugerens data fra denne telefon (ved log ud / slet), så en anden bruger ikke ser dem
-  const wipe = () => SYNC.concat(['vyro.syncMeta', 'vyro.pb', 'vyro.yl', 'vyro.pw', 'klar.prof', 'vyro.chat', 'vyro.rewind', 'vyro.fb']).forEach(k => rawDel.call(localStorage, k));
+  const wipe = () => SYNC.concat(['vyro.syncMeta', 'vyro.pb', 'vyro.yl', 'vyro.pw', 'klar.prof', 'vyro.chat', 'vyro.rewind', 'vyro.fb', 'vyro.imp']).forEach(k => rawDel.call(localStorage, k));
   function modal(manage) {
     if (document.getElementById('vco')) return;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const w = document.createElement('div'); w.className = 'vco'; w.id = 'vco'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'vcH');
     w.innerHTML = '<div class="vcb"><h2 id="vcH">' + (manage ? 'Konto og samtykke' : 'Før vi går i gang') + '</h2>'
-      + '<p>Vyro bruger din træning til at lave dagens pas og din fuelplan. Dine løb, produkter og indstillinger gemmes under din konto (Upstash, Frankfurt), så de følger med til en ny telefon. Strava-data gemmes ikke på serveren.</p>'
+      + '<p>Vyro bruger din træning til at lave dagens pas og din fuelplan. Dine løb, produkter og indstillinger gemmes under din konto (Upstash, Frankfurt), så de følger med til en ny telefon. Data fra Strava og Intervals.icu gemmes ikke på serveren, og importerede filer bliver på din telefon.</p>'
       + (manage ? '' : '<label><input type="checkbox" id="vcT"><span>Jeg er mindst 15 år og accepterer <a href="/vilkaar" target="_blank" rel="noopener">vilkårene</a> og <a href="/privatliv" target="_blank" rel="noopener">privatlivspolitikken</a>. <span class="req">Påkrævet</span></span></label>'
-      + '<label><input type="checkbox" id="vcH2"><span>Jeg giver udtrykkeligt samtykke til, at Vyro behandler mine helbredsoplysninger – vægt, puls og pulszoner, watt og (når Garmin er forbundet) søvn, HRV og hvilepuls – for at lave træning og fuelplan. <span class="req">Påkrævet</span><small>GDPR art. 9, stk. 2, litra a. Du kan til enhver tid trække det tilbage ved at slette kontoen.</small></span></label>')
+      + '<label><input type="checkbox" id="vcH2"><span>Jeg giver udtrykkeligt samtykke til, at Vyro behandler mine helbredsoplysninger – vægt, puls og pulszoner, watt og (når dit ur er forbundet via Intervals.icu) søvn, HRV og hvilepuls – for at lave træning og fuelplan. <span class="req">Påkrævet</span><small>GDPR art. 9, stk. 2, litra a. Du kan til enhver tid trække det tilbage ved at slette kontoen.</small></span></label>')
       + '<label><input type="checkbox" id="vcA"' + (consent && consent.ai ? ' checked' : '') + '><span>AI-coach, løbssøgning og billedscanning <small>Dine beskeder, billeder og et kort resumé af din træning sendes til Anthropic (Claude, USA) – uden navn og e-mail – og bruges ikke til at træne AI. Valgfrit: uden dette virker resten af Vyro stadig.</small></span></label>'
       + '<button type="button" id="vcOk"' + (manage ? '' : ' disabled') + '>' + (manage ? 'Gem' : 'Fortsæt') + '</button><p class="msg" id="vcMsg" aria-live="polite"></p>'
       + (manage ? '<button type="button" class="sec" id="vcOut">Log ud</button><button type="button" class="dng" id="vcDel">Slet konto og alle data</button><button type="button" class="sec" id="vcX">Luk</button>'
@@ -290,7 +357,7 @@
       $('vcX').addEventListener('click', close);
       $('vcOut').addEventListener('click', async () => { await push(); await fetch('/api/account', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'signout' }) }).catch(() => {}); wipe(); location.href = '/#profil'; location.reload(); });
       $('vcDel').addEventListener('click', async () => {
-        if (!confirm('Slet din Vyro-konto? Dine løb, produkter, venner og samtykke slettes på serveren, og Strava-forbindelsen afbrydes. Det kan ikke fortrydes.')) return;
+        if (!confirm('Slet din Vyro-konto? Dine løb, produkter, venner og samtykke slettes på serveren, forbindelserne afbrydes, og importerede filer fjernes fra telefonen. Det kan ikke fortrydes.')) return;
         await fetch('/api/account', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete' }) }).catch(() => {});
         wipe();
         location.href = '/#profil'; location.reload();
@@ -298,15 +365,92 @@
     } else $('vcNo').addEventListener('click', () => { location.href = '/api/strava/logout'; });
     setTimeout(() => (manage ? $('vcA') : $('vcT')).focus(), 50);
   }
+  /* ---------- FORBINDELSER: Intervals.icu og import af filer (Profil) ---------- */
+  const CCSS = '[data-jconn]{scroll-margin-top:190px}.vcx{display:grid;gap:10px;margin-top:8px;background:var(--p2);border-radius:14px;padding:14px}.vcx p{font-size:13px;color:var(--mute);margin:0}.vcx a{color:var(--ink)}'
+    + '.vcx input[type=text],.vcx input[type=password]{min-height:46px;border-radius:12px;border:1px solid var(--line);background:#0d1217;color:var(--ink);font:16px Inter,sans-serif;padding:0 12px;width:100%;box-sizing:border-box}'
+    + '.vcx label{display:grid;gap:4px;font-size:13px;color:var(--mute)}.vcx .row{display:flex;gap:8px;flex-wrap:wrap}.vcx button{background:var(--ink);color:#0b0f13}.vcx button.ghost{background:transparent;color:var(--mute)}'
+    + '.vcx .msg{color:var(--easy);min-height:1em}.vcx .msg.ok{color:var(--go)}.vcx summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}.vcfile{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:var(--ink);color:#0b0f13;border-radius:14px;min-height:46px;padding:0 18px;font-weight:600;cursor:pointer}'
+    + '.vcfile input{position:absolute;inset:0;opacity:0;cursor:pointer}.vcfile:focus-within{outline:2px solid var(--go);outline-offset:2px}';
+  const ICON = { icu: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 17l4-6 4 3 4-8 6 9"/></svg>',
+    file: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>' };
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const jpost = (url, b) => fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  function connUi() {
+    if (document.readyState == 'loading') { addEventListener('DOMContentLoaded', connUi, { once: true }); return; }
+    const card = document.querySelector('[data-jconn] .list'); if (!card) return;
+    if (!document.getElementById('vcxCss')) { const st = document.createElement('style'); st.id = 'vcxCss'; st.textContent = CCSS; document.head.appendChild(st); }
+    const g = document.querySelector('#cnGa'); if (g) { const t = g.parentElement.querySelector('p'); if (t) t.textContent = 'Søvn, HRV og hvilepuls via Intervals.icu'; }
+    const z = document.querySelector('#cnZw'); if (z) { const t = z.parentElement.querySelector('p'); if (t) t.textContent = 'Ture via Strava eller Intervals.icu'; }
+    let box = document.getElementById('vcx');
+    if (!box) { box = document.createElement('div'); box.id = 'vcx'; card.after(box); }
+    const n = imp().acts.length, last = n ? imp().acts[0].start.slice(0, 10) : '';
+    box.innerHTML = '<div class="list" style="margin-top:8px">'
+      + '<div class="cn"><div class="ic" style="background:#e8eef3">' + ICON.icu + '</div><div><strong>Intervals.icu</strong><p>Garmin, Wahoo, COROS, Polar, Suunto: ture, watt, søvn og HRV</p></div><span class="badge' + (prov.icu ? ' ok' : '') + '" id="cnIc">' + (prov.icu ? 'Forbundet' : 'Ikke forbundet') + '</span></div>'
+      + '<div class="cn"><div class="ic" style="background:#c9d4dd">' + ICON.file + '</div><div><strong>Importér filer</strong><p>.fit-filer eller hele dit Strava-arkiv (.zip)</p></div><span class="badge' + (n ? ' ok' : '') + '" id="cnImp">' + (n ? n + ' ture' : 'Ingen') + '</span></div></div>'
+      + (prov.icu
+        ? '<div class="vcx"><p>Vyro henter dine ture, watt, FTP, zoner, søvn, HRV og hvilepuls fra Intervals.icu. Nøglen ligger krypteret i din login-cookie og gemmes ikke i databasen.</p><div class="row"><button type="button" class="ghost" id="icuOff">Afbryd Intervals.icu</button></div><p class="msg" id="icuMsg" aria-live="polite"></p></div>'
+        : '<details class="vcx" id="icuBox"><summary>Forbind Intervals.icu (gratis)</summary>'
+          + '<p>1. Opret en gratis konto på <a href="https://intervals.icu" target="_blank" rel="noopener">intervals.icu</a> og forbind dit ur (Garmin, Wahoo, COROS, Polar eller Suunto) dér.<br>2. Gå til <a href="https://intervals.icu/settings" target="_blank" rel="noopener">intervals.icu/settings</a> → <b>Developer Settings</b> og kopiér din <b>API Key</b>.<br>3. Indsæt den her.</p>'
+          + '<form id="icuF" class="vcx" style="padding:0;background:none"><label>API-nøgle<input type="password" id="icuKey" autocomplete="off" spellcheck="false" required minlength="8" maxlength="80"></label>'
+          + '<label>Atlet-id (valgfrit, fx i123456)<input type="text" id="icuId" autocomplete="off" spellcheck="false" maxlength="13" inputmode="text"></label>'
+          + '<div class="row"><button type="submit" id="icuGo">Forbind</button></div><p class="msg" id="icuMsg" aria-live="polite"></p></form></details>')
+      + '<details class="vcx" id="impBox"><summary>Importér træningsfiler</summary>'
+      + '<p>Vælg .fit-filer fra dit ur eller cykelcomputer – eller hele dit Strava-arkiv: strava.com → Indstillinger → Min konto → <b>Download eller slet din konto</b> → Anmod om arkiv. Filerne læses på din telefon og sendes ikke til Vyro.</p>'
+      + '<div class="row"><label class="vcfile">Vælg filer<input type="file" id="impIn" multiple accept=".fit,.gz,.zip,.csv,application/zip,application/gzip"></label>'
+      + (n ? '<button type="button" class="ghost" id="impDel">Fjern importerede</button>' : '') + '</div>'
+      + '<p class="msg' + (n ? ' ok' : '') + '" id="impMsg" aria-live="polite">' + (n ? esc(n + ' ture importeret · nyeste ' + last) : '') + '</p></details>';
+    const $ = id => document.getElementById(id);
+    if ($('icuF')) $('icuF').addEventListener('submit', async e => {
+      e.preventDefault(); $('icuGo').disabled = true; $('icuMsg').className = 'msg'; $('icuMsg').textContent = 'Forbinder …';
+      try {
+        const r = await jpost('/api/icu', { action: 'connect', key: $('icuKey').value.trim(), id: $('icuId').value.trim() });
+        const b = await r.json().catch(() => ({}));
+        if (!r.ok) throw b.code;
+        $('icuMsg').className = 'msg ok'; $('icuMsg').textContent = 'Forbundet' + (b.name ? ' som ' + b.name : '') + ' – henter dine data …';
+        setTimeout(() => { location.hash = '#i-dag'; location.reload(); }, 600);
+      } catch (c) {
+        $('icuMsg').textContent = c == 'bad_key' ? 'Intervals.icu afviste nøglen. Tjek at du har kopieret hele API-nøglen – og prøv at udfylde dit atlet-id.' : c == 'other_account' ? 'Du er logget ind med en anden Intervals.icu-konto. Log ud under "Konto og samtykke" først.' : 'Kunne ikke forbinde lige nu – prøv igen.';
+        $('icuGo').disabled = false;
+      }
+    });
+    if ($('icuOff')) $('icuOff').addEventListener('click', async () => {
+      if (!confirm('Afbryd Intervals.icu? Vyro henter så ikke længere data derfra.' + (prov.strava ? '' : ' Du bliver logget ud – dine løb og indstillinger bliver gemt på kontoen, til du forbinder igen.'))) return;
+      const r = await jpost('/api/icu', { action: 'disconnect' }).catch(() => null), b = r && (await r.json().catch(() => ({})));
+      if (b && b.signedOut) { await push(); wipe(); }
+      location.reload();
+    });
+    $('impIn').addEventListener('change', async e => {
+      const files = [...e.target.files]; if (!files.length) return;
+      const msg = $('impMsg'); msg.className = 'msg'; msg.textContent = 'Læser filer …';
+      try {
+        const m = await import('/vendor/fitimport.js');
+        const r = await m.importFiles(files, p => { msg.textContent = `Læser … ${p.fits} træningsfiler fundet`; });
+        if (!r.acts.length) { msg.textContent = 'Fandt ingen træning i filerne. Vælg .fit-filer eller Strava-arkivets .zip.'; return; }
+        const old = imp().acts, byId = new Map(old.map(a => [a.start.slice(0, 16), a])); // samme startminut = samme tur
+        r.acts.forEach(a => byId.set(a.start.slice(0, 16), a));
+        const acts = [...byId.values()].sort((a, b) => b.start.localeCompare(a.start)).slice(0, 6000);
+        const save = list => { localStorage.setItem('vyro.imp', JSON.stringify({ at: Date.now(), acts: list })); };
+        try { save(acts); } catch { save(acts.filter(a => a.start >= String(new Date().getFullYear() - 3))); }
+        const w = r.acts.filter(a => Object.keys(a.b || {}).length).length;
+        connUi(); const m2 = $('impMsg'); m2.className = 'msg ok';
+        m2.textContent = `${r.acts.length} ture importeret${w ? `, ${w} med watt` : ''}${r.stat.bad ? ` · ${r.stat.bad} filer kunne ikke læses` : ''}.`;
+        $('impBox').open = true; hideConnect();
+        const rf = document.getElementById('refresh'); if (rf) rf.click();
+      } catch (err) { console.error(err); msg.textContent = 'Kunne ikke læse filerne. Er det et Strava-arkiv eller .fit-filer?'; }
+      e.target.value = '';
+    });
+    if ($('impDel')) $('impDel').addEventListener('click', () => { if (!confirm('Fjern alle importerede ture fra denne telefon?')) return; localStorage.removeItem('vyro.imp'); connUi(); const rf = document.getElementById('refresh'); if (rf) rf.click(); });
+  }
   (async () => {
     try {
       const r = await fetch('/api/account', { credentials: 'same-origin' });
-      if (r.status == 401) { openGate(); return; } // ikke logget ind: appen viser "Forbind Strava"
-      if (!r.ok) { openGate(); return; }
-      consent = (await r.json()).consent;
+      if (r.status == 401 || !r.ok) { openGate(); connUi(); return; } // ikke logget ind: appen viser "Forbind din træning"
+
+      const a = await r.json(); consent = a.consent; prov = Object.assign({ strava: false, icu: false }, a.providers || { strava: true });
+      connUi();
       if (consent) { openGate(); startSync(); }
       else if (document.body) modal(false); else addEventListener('DOMContentLoaded', () => modal(false));
-    } catch { openGate(); }
+    } catch { openGate(); connUi(); }
   })();
   // Konto-link i Profil
   addEventListener('DOMContentLoaded', () => {

@@ -1,6 +1,6 @@
 // Gemmer brugerens egne Vyro-data under kontoen, så intet går tabt ved ny telefon eller hjemmeskærm.
 // GET → { items: { nøgle: { v, t } } }   POST { items: { nøgle: { v, t } } } → gemmer de nøgler, der er nyere end serverens.
-import { session, json } from './_lib.js';
+import { session, json, notJson } from './_lib.js';
 import { redis, storeReady } from './_store.js';
 import { SYNC_KEYS, needConsent } from './_account.js';
 
@@ -26,6 +26,7 @@ export default async function handler(req, res) {
       return json(res, 200, { items });
     }
     if (req.method != 'POST') return json(res, 405, { code: 'method_not_allowed' });
+    if (notJson(req, res)) return;
     let b; try { b = await body(req); } catch (e) { return json(res, e.code == 'too_large' ? 413 : 400, { code: e.code || 'bad_json' }); }
     const inc = Object.entries(b.items || {}).filter(([k, x]) => SYNC_KEYS.includes(k) && x && Number.isFinite(x.t) && x.t > 0 && x.t <= Date.now() + 60_000);
     if (!inc.length) return json(res, 200, { saved: [] });

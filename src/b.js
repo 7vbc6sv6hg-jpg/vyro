@@ -290,6 +290,6 @@ function renderProfile(){
   const ftp=prof.ftp,pc=v=>Math.round(v/ftp*100);
   $('pz').innerHTML=zoneBar(prof.pz,PZC,'W',PZN,(z,i)=>!ftp?'':!z.max?`over ${pc(z.min)} % af FTP`:!z.min?`under ${pc(z.max)} % af FTP`:`${pc(z.min)}–${pc(z.max)} % af FTP`);
   $('hz').innerHTML=zoneBar(prof.hr,HZC,'bpm',HZN,(z,i)=>HZD[i]||'');
-  $('pzSrc').textContent=prof.ftp?`ud fra FTP ${prof.ftp} W`:'';$('hzSrc').textContent=prof.hr&&prof.hr.length?'fra Strava':'';
+  $('pzSrc').textContent=prof.ftp?`ud fra FTP ${prof.ftp} W`:'';$('hzSrc').textContent=prof.hr&&prof.hr.length?'fra '+(window.VYRO_SRC||'Strava'):'';
   $('icS').innerHTML=IC.other;$('icZ').innerHTML=IC.bike;$('icG').innerHTML=IC.run;
 }

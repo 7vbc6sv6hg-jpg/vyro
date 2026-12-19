@@ -6,7 +6,7 @@ export default async function handler(req, res) {
   try {
     const s = await session(req, res);
     if (s) {
-      await fetch(STRAVA + '/oauth/deauthorize', { method: 'POST', headers: { Authorization: 'Bearer ' + s.at } });
+      if (s.at) await fetch(STRAVA + '/oauth/deauthorize', { method: 'POST', headers: { Authorization: 'Bearer ' + s.at } });
       if (s.aid && storeReady()) await deleteAll(s.aid);
     }
   } catch {}

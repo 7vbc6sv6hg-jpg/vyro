@@ -10,6 +10,8 @@ Dagens træningspas og fuelplan ud fra dine Strava-ture.
 - `api/social.js` – venner: venneprofil med kode, følg/stop med at følge. Gemmer kun det, brugeren deler fra Vyro (løb, sæsonfase, dagens pas) – aldrig Strava-data
 - `api/account.js` – samtykke ved første login (GDPR art. 9 for helbredsoplysninger, særskilt AI-samtykke), log ud og slet konto. Data- og AI-endpoints afviser uden samtykke
 - `api/sync.js` – gemmer brugerens egne Vyro-data (løb, produkter, noter, indstillinger) under kontoen i Upstash, så de følger med til en ny telefon. Strava-data gemmes ikke
+- `api/icu.js` – Intervals.icu: brugeren indsætter sin egen API-nøgle (krypteret i login-cookien). Giver ture, watt pr. måned, zoner, søvn, HRV og hvilepuls – også for Garmin, Wahoo, COROS, Polar og Suunto. Man kan logge ind med Intervals.icu uden Strava
+- `src/vendor/fitimport.js` – import af .fit-filer og Strava-arkivet direkte på telefonen (Garmin FIT SDK + fflate; byg med `scripts/vendor/build.mjs`). Intet sendes til serveren
 - `api/food.js` – stregkode → produkt via Open Food Facts (ingen AI). Gemmer opslag i Upstash i 30 dage. `src/vendor/` er stregkodelæseren til iPhone (barcode-detector + zxing-wasm, MIT-licens)
 - `api/_store.js` – lille klient til Upstash Redis (REST)
 - `api/_lib.js` – krypteret session-cookie og automatisk fornyelse af Strava-tokens

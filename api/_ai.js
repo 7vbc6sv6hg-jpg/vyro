@@ -1,7 +1,7 @@
 // Fælles for AI-endpoints: Claude-klient, login-krav, dagligt loft og body-læsning.
 // Miljøvariabel: ANTHROPIC_API_KEY.
 import Anthropic from '@anthropic-ai/sdk';
-import { session, json } from './_lib.js';
+import { session, json, notJson } from './_lib.js';
 import { needConsent } from './_account.js';
 
 export const MODEL = 'claude-opus-5-5';
@@ -24,6 +24,7 @@ function overQuota(aid, kind) {
 // Kræver Strava-login og et POST-kald; returnerer { s, body } eller null (svar er sendt).
 export async function guard(req, res, kind, maxBytes = 200_000) {
   if (req.method != 'POST') { json(res, 405, { code: 'method_not_allowed' }); return null; }
+  if (notJson(req, res)) return null;
   let s;
   try { s = await session(req, res); } catch { json(res, 502, { code: 'upstream_error' }); return null; }
   if (!s) { json(res, 401, { code: 'not_connected' }); return null; }
