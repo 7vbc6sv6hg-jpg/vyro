@@ -135,7 +135,15 @@ const ICU_ATH = { id: 'i777', firstname: 'Icurytter', icu_weight: 71, sportSetti
 const icuSrv = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'); icuLog.push(u.pathname + u.search);
   const send = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
-  if (req.headers.authorization != 'Basic ' + Buffer.from('API_KEY:goodkey12345').toString('base64')) return send(401, { error: 'auth' });
+  if (u.pathname == '/oauth/authorize') {
+    icuLog.authorize = Object.fromEntries(u.searchParams);
+    const back = new URL(u.searchParams.get('redirect_uri')); back.search = new URLSearchParams({ code: 'icukode', state: u.searchParams.get('state') });
+    res.writeHead(302, { Location: back.toString() }); return res.end();
+  }
+  if (u.pathname == '/api/oauth/token') { let bd = ''; req.on('data', c => bd += c); req.on('end', () => { const f = new URLSearchParams(bd); icuLog.token = Object.fromEntries(f);
+    if (f.get('client_secret') != 'icu-hemmelig' || f.get('code') != 'icukode') return send(404, { error: 'Client and/or secret not found' });
+    send(200, { token_type: 'Bearer', access_token: 'icutok1', scope: 'ACTIVITY:READ', athlete: { id: 'i777', name: 'Icurytter' } }); }); return; }
+  if (req.headers.authorization != 'Basic ' + Buffer.from('API_KEY:goodkey12345').toString('base64') && req.headers.authorization != 'Bearer icutok1') return send(401, { error: 'auth' });
   let m;
   if ((m = u.pathname.match(/^\/api\/v1\/athlete\/(0|i777)$/))) return send(200, ICU_ATH);
   if (u.pathname == '/api/v1/athlete/i777/activities') {
@@ -156,7 +164,7 @@ await new Promise(r => off.listen(4400, r));
 await new Promise(r => upstash.listen(4300, r));
 await new Promise(r => claudeFake.listen(4200, r));
 await new Promise(r => fake.listen(4100, r));
-const env = { ...process.env, PORT: '3100', STRAVA_BASE: 'http://localhost:4100', STRAVA_CLIENT_ID: '308443', STRAVA_CLIENT_SECRET: 'hemmelig', SESSION_SECRET: 'x'.repeat(40), ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: 'http://localhost:4200', UPSTASH_REDIS_REST_URL: 'http://localhost:4300', UPSTASH_REDIS_REST_TOKEN: 'kv-token', OFF_BASE: 'http://localhost:4400', ICU_BASE: 'http://localhost:4500' };
+const env = { ...process.env, PORT: '3100', STRAVA_BASE: 'http://localhost:4100', STRAVA_CLIENT_ID: '308443', STRAVA_CLIENT_SECRET: 'hemmelig', SESSION_SECRET: 'x'.repeat(40), ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: 'http://localhost:4200', UPSTASH_REDIS_REST_URL: 'http://localhost:4300', UPSTASH_REDIS_REST_TOKEN: 'kv-token', OFF_BASE: 'http://localhost:4400', ICU_BASE: 'http://localhost:4500', ICU_CLIENT_ID: '99', ICU_CLIENT_SECRET: 'icu-hemmelig' };
 const dev = spawn('node', ['scripts/dev.js'], { env, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise(r => dev.stdout.once('data', r));
 
@@ -446,13 +454,19 @@ try {
     ok(await q.isVisible('#icuBox') && await q.isVisible('#impBox'), 'Forbindelser: Intervals.icu og import vises');
     const csrf = await q.evaluate(() => fetch('/api/icu', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'connect', key: 'goodkey12345' }) }).then(r => r.status));
     ok(csrf == 415, 'POST uden JSON afvises (CSRF)', csrf);
-    await q.click('#icuBox summary'); await q.fill('#icuKey', 'forkertnoegle1'); await q.click('#icuGo'); await q.waitForTimeout(700);
+    ok(await q.isVisible('#icuGoO') && await q.isHidden('#icuKey'), 'Én knap – nøglefeltet er gemt under "Avanceret"');
+    ok(await q.getAttribute('#stAlt', 'href') == '/api/icu/login', 'Bjælkens knap går direkte til Intervals.icu-login');
+    await q.click('#icuAdv summary'); await q.fill('#icuKey', 'forkertnoegle1'); await q.click('#icuGo'); await q.waitForTimeout(700);
     ok(/afviste nøglen/.test(await q.textContent('#icuMsg')), 'Forkert nøgle afvises med forklaring', await q.textContent('#icuMsg'));
-    await q.fill('#icuKey', 'goodkey12345'); await q.click('#icuGo');
+    const badSt = await c5.request.get('http://localhost:3100/api/icu/callback?code=icukode&state=forkert', { maxRedirects: 0 });
+    ok(badSt.headers().location == '/?icu=fejl#profil', 'Forkert state afvises (CSRF)', badSt.headers().location);
+    await q.click('#icuGoO'); await q.waitForURL('http://localhost:3100/#i-dag');
+    ok(icuLog.authorize && icuLog.authorize.client_id == '99' && icuLog.authorize.redirect_uri == 'http://localhost:3100/api/icu/callback' && /WELLNESS:READ/.test(icuLog.authorize.scope), 'Login sendes til Intervals.icu med rigtige oplysninger', JSON.stringify(icuLog.authorize));
+    ok(icuLog.token && icuLog.token.code == 'icukode', 'Kode byttes til adgang');
     await q.waitForSelector('#vco', { timeout: 5000 });
     ok(true, 'Samtykke vises efter Intervals.icu-login');
     const ck5 = (await c5.cookies()).find(c => c.name == 'vyro_s');
-    ok(ck5 && ck5.httpOnly && !/goodkey/.test(decodeURIComponent(ck5.value)), 'Nøglen ligger krypteret i httpOnly-cookie');
+    ok(ck5 && ck5.httpOnly && !/icutok/.test(decodeURIComponent(ck5.value)), 'Adgangen ligger krypteret i httpOnly-cookie');
     await consent(q, false);
     ok(JSON.parse(kv.get('cs:icu:i777') || '{}').health === true, 'Konto og samtykke på Intervals.icu-id');
     await q.goto('http://localhost:3100/#profil'); await q.waitForTimeout(2000);

@@ -269,7 +269,8 @@
     b.setAttribute('role', 'region');
     b.setAttribute('aria-label', 'Forbind din træning');
     b.innerHTML = '<div><b>Forbind din træning</b><span>Vyro henter dine ture, FTP, vægt og zoner – intet at udfylde.</span></div><div class="stc"><a href="/api/strava/login">Forbind med Strava</a><a href="#profil" class="alt" id="stAlt">Garmin, Wahoo m.fl.</a></div>';
-    b.querySelector('#stAlt').addEventListener('click', () => setTimeout(() => { const c = document.querySelector('[data-jconn]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80));
+    if (icuOauth) b.querySelector('#stAlt').href = '/api/icu/login';
+    b.querySelector('#stAlt').addEventListener('click', () => icuOauth || setTimeout(() => { const c = document.querySelector('[data-jconn]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80));
     const st = document.createElement('style');
     st.textContent = '#stConnect{position:sticky;top:0;z-index:60;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#1a232b;border-bottom:1px solid #26313b;padding:12px 16px;color:#eef2f5;font:15px/1.4 Inter,system-ui,sans-serif}#stConnect span{display:block;color:#93a1ad;font-size:13px}#stConnect a{background:#fc5200;color:#fff;font-weight:700;text-decoration:none;border-radius:10px;padding:10px 16px;min-height:24px;white-space:nowrap}#stConnect .stc{display:flex;gap:8px;flex-wrap:wrap}#stConnect a.alt{background:transparent;border:1px solid #3a4651;color:#eef2f5}';
     document.head.appendChild(st);
@@ -284,6 +285,11 @@
   if (q) {
     const msg = { afvist: 'Du afviste adgang til Strava.', fejl: 'Forbindelsen til Strava mislykkedes – prøv igen.', 'fejl-state': 'Forbindelsen til Strava mislykkedes (login udløb eller startede på en anden adresse) – prøv igen fra samme side.', 'fejl-noegle': 'Forbindelsen til Strava mislykkedes: Strava afviste Vyros nøgle. Tjek STRAVA_CLIENT_ID og STRAVA_CLIENT_SECRET i Vercel.', 'fejl-session': 'Forbindelsen til Strava mislykkedes: SESSION_SECRET i Vercel mangler eller er for kort (mindst 32 tegn).', 'mangler-adgang': 'Vyro skal have adgang til dine aktiviteter – sæt flueben ved aktiviteter, når Strava spørger.' }[q];
     addEventListener('DOMContentLoaded', () => { if (msg) { const b = bar(); b.querySelector('span').textContent = msg; } history.replaceState(null, '', location.pathname + location.hash); });
+  }
+  const qi = new URLSearchParams(location.search).get('icu');
+  if (qi) {
+    const msg = { afvist: 'Du afviste adgang hos Intervals.icu.', fejl: 'Forbindelsen til Intervals.icu mislykkedes – prøv igen.', 'anden-konto': 'Du er logget ind med en anden Intervals.icu-konto. Log ud under "Konto og samtykke" først.', 'ikke-klar': 'Forbindelsen til Garmin, Wahoo m.fl. er ikke slået til endnu.' }[qi];
+    addEventListener('DOMContentLoaded', () => { if (msg) { const b = bar(); b.hidden = false; b.querySelector('span').textContent = msg; } history.replaceState(null, '', location.pathname + location.hash); });
   }
   /* ---------- KONTO: samtykke (GDPR art. 9) og synkronisering ---------- */
   const SYNC = ['vyro.races', 'klar.prods', 'vyro.mem', 'vyro.cmax', 'vyro.share', 'vyro.racesOpen', 'vyro.ftpPer', 'klar.trip'];
@@ -370,13 +376,18 @@
     + '.vcx input[type=text],.vcx input[type=password]{min-height:46px;border-radius:12px;border:1px solid var(--line);background:#0d1217;color:var(--ink);font:16px Inter,sans-serif;padding:0 12px;width:100%;box-sizing:border-box}'
     + '.vcx label{display:grid;gap:4px;font-size:13px;color:var(--mute)}.vcx .row{display:flex;gap:8px;flex-wrap:wrap}.vcx button{background:var(--ink);color:#0b0f13}.vcx button.ghost{background:transparent;color:var(--mute)}'
     + '.vcx .msg{color:var(--easy);min-height:1em}.vcx .msg.ok{color:var(--go)}.vcx summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}.vcfile{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:var(--ink);color:#0b0f13;border-radius:14px;min-height:46px;padding:0 18px;font-weight:600;cursor:pointer}'
+    + '.vcgo{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;background:var(--go);color:#0b0f13!important;font-weight:700;text-decoration:none;text-align:center;padding:0 16px}.vcx details summary{font-weight:500;color:var(--mute);font-size:14px}'
     + '.vcfile input{position:absolute;inset:0;opacity:0;cursor:pointer}.vcfile:focus-within{outline:2px solid var(--go);outline-offset:2px}';
   const ICON = { icu: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 17l4-6 4 3 4-8 6 9"/></svg>',
     file: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>' };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const jpost = (url, b) => fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
-  function connUi() {
+  let icuOauth = false;
+  const icuCfg = fetch('/api/icu?kind=config').then(r => r.json()).then(c => { icuOauth = !!c.oauth; }).catch(() => {});
+  async function connUi() {
     if (document.readyState == 'loading') { addEventListener('DOMContentLoaded', connUi, { once: true }); return; }
+    await icuCfg;
+    const alt = document.getElementById('stAlt'); if (alt && icuOauth) alt.href = '/api/icu/login';
     const card = document.querySelector('[data-jconn] .list'); if (!card) return;
     if (!document.getElementById('vcxCss')) { const st = document.createElement('style'); st.id = 'vcxCss'; st.textContent = CCSS; document.head.appendChild(st); }
     const g = document.querySelector('#cnGa'); if (g) { const t = g.parentElement.querySelector('p'); if (t) t.textContent = 'Søvn, HRV og hvilepuls via Intervals.icu'; }
@@ -389,11 +400,14 @@
       + '<div class="cn"><div class="ic" style="background:#c9d4dd">' + ICON.file + '</div><div><strong>Importér filer</strong><p>.fit-filer eller hele dit Strava-arkiv (.zip)</p></div><span class="badge' + (n ? ' ok' : '') + '" id="cnImp">' + (n ? n + ' ture' : 'Ingen') + '</span></div></div>'
       + (prov.icu
         ? '<div class="vcx"><p>Vyro henter dine ture, watt, FTP, zoner, søvn, HRV og hvilepuls fra Intervals.icu. Nøglen ligger krypteret i din login-cookie og gemmes ikke i databasen.</p><div class="row"><button type="button" class="ghost" id="icuOff">Afbryd Intervals.icu</button></div><p class="msg" id="icuMsg" aria-live="polite"></p></div>'
-        : '<details class="vcx" id="icuBox"><summary>Forbind Intervals.icu (gratis)</summary>'
-          + '<p>1. Opret en gratis konto på <a href="https://intervals.icu" target="_blank" rel="noopener">intervals.icu</a> og forbind dit ur (Garmin, Wahoo, COROS, Polar eller Suunto) dér.<br>2. Gå til <a href="https://intervals.icu/settings" target="_blank" rel="noopener">intervals.icu/settings</a> → <b>Developer Settings</b> og kopiér din <b>API Key</b>.<br>3. Indsæt den her.</p>'
+        : '<div class="vcx" id="icuBox">' + (icuOauth
+            ? '<a class="vcgo" id="icuGoO" href="/api/icu/login">Forbind Garmin, Wahoo, COROS m.fl.</a><p>Ét tryk: du logger ind hos Intervals.icu (gratis) og trykker "Tillad". Har du ikke en konto, opretter du den undervejs og forbinder dit ur dér.</p>'
+            : '<p><b>Garmin, Wahoo, COROS, Polar og Suunto</b> kommer med ét tryk snart. Indtil da kan du forbinde via Intervals.icu nedenfor.</p>')
+          + '<details' + (icuOauth ? '' : ' open') + ' id="icuAdv"><summary>' + (icuOauth ? 'Avanceret: brug API-nøgle' : 'Forbind med Intervals.icu-nøgle') + '</summary>'
+          + '<p>1. Opret en gratis konto på <a href="https://intervals.icu" target="_blank" rel="noopener">intervals.icu</a> og forbind dit ur dér.<br>2. Gå til <a href="https://intervals.icu/settings" target="_blank" rel="noopener">intervals.icu/settings</a> → <b>Developer Settings</b> og kopiér din <b>API Key</b>.<br>3. Indsæt den her.</p>'
           + '<form id="icuF" class="vcx" style="padding:0;background:none"><label>API-nøgle<input type="password" id="icuKey" autocomplete="off" spellcheck="false" required minlength="8" maxlength="80"></label>'
           + '<label>Atlet-id (valgfrit, fx i123456)<input type="text" id="icuId" autocomplete="off" spellcheck="false" maxlength="13" inputmode="text"></label>'
-          + '<div class="row"><button type="submit" id="icuGo">Forbind</button></div><p class="msg" id="icuMsg" aria-live="polite"></p></form></details>')
+          + '<div class="row"><button type="submit" id="icuGo">Forbind</button></div><p class="msg" id="icuMsg" aria-live="polite"></p></form></details></div>')
       + '<details class="vcx" id="impBox"><summary>Importér træningsfiler</summary>'
       + '<p>Vælg .fit-filer fra dit ur eller cykelcomputer – eller hele dit Strava-arkiv: strava.com → Indstillinger → Min konto → <b>Download eller slet din konto</b> → Anmod om arkiv. Filerne læses på din telefon og sendes ikke til Vyro.</p>'
       + '<div class="row"><label class="vcfile">Vælg filer<input type="file" id="impIn" multiple accept=".fit,.gz,.zip,.csv,application/zip,application/gzip"></label>'
@@ -432,7 +446,7 @@
         const save = list => { localStorage.setItem('vyro.imp', JSON.stringify({ at: Date.now(), acts: list })); };
         try { save(acts); } catch { save(acts.filter(a => a.start >= String(new Date().getFullYear() - 3))); }
         const w = r.acts.filter(a => Object.keys(a.b || {}).length).length;
-        connUi(); const m2 = $('impMsg'); m2.className = 'msg ok';
+        await connUi(); const m2 = $('impMsg'); m2.className = 'msg ok';
         m2.textContent = `${r.acts.length} ture importeret${w ? `, ${w} med watt` : ''}${r.stat.bad ? ` · ${r.stat.bad} filer kunne ikke læses` : ''}.`;
         $('impBox').open = true; hideConnect();
         const rf = document.getElementById('refresh'); if (rf) rf.click();

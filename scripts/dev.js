@@ -7,6 +7,9 @@ try { fs.readFileSync(path.join(root, '.env'), 'utf8').split('\n').forEach(l => 
 const port = Number(process.env.PORT) || 3000;
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json' };
 http.createServer(async (req, res) => {
+  // Omskrivninger som i vercel.json (kun præcise stier)
+  const rw = (JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8')).rewrites || []).find(r => r.source == new URL(req.url, 'http://x').pathname);
+  if (rw) { const u0 = new URL(req.url, 'http://x'), d = new URL(rw.destination, 'http://x'); u0.searchParams.forEach((v, k) => d.searchParams.set(k, v)); req.url = d.pathname + d.search; }
   const p = new URL(req.url, 'http://x').pathname;
   try {
     if (p.startsWith('/api/')) {

@@ -1,8 +1,11 @@
-// Intervals.icu: brugeren indsætter sin egen API-nøgle (intervals.icu → Indstillinger → Developer Settings).
-// Nøglen ligger krypteret i login-cookien – aldrig i databasen. Data hentes direkte og gemmes ikke på serveren.
+// Intervals.icu: "Log ind med Intervals.icu" (OAuth, ét klik) – eller som reserve brugerens egen API-nøgle.
+// Adgangen ligger krypteret i login-cookien – aldrig i databasen. Data hentes direkte og gemmes ikke på serveren.
+// Miljøvariabler til OAuth: ICU_CLIENT_ID, ICU_CLIENT_SECRET (fra Intervals.icu, når Vyro er godkendt som app).
+// GET /api/icu/login → Intervals.icu → /api/icu/callback   GET ?kind=config → { oauth }
 // POST { action: 'connect', key, id? } | { action: 'disconnect' }
 // GET ?kind=profile | activities&oldest&newest | curves&year | wellness&days
-import { session, readSession, saveSession, clearSession, json, query, notJson } from './_lib.js';
+import crypto from 'node:crypto';
+import { session, readSession, saveSession, clearSession, json, query, notJson, cookies, setCookie, redirect, origin } from './_lib.js';
 import { consentOf, needConsent } from './_account.js';
 
 const ICU = () => (process.env.ICU_BASE || 'https://intervals.icu').replace(/\/$/, '');
@@ -12,7 +15,8 @@ const DURS = [5, 30, 60, 300, 600, 1200, 1800, 3600];
 async function icu(c, path, params = {}) {
   const u = new URL(ICU() + '/api/v1' + path.replace('{id}', encodeURIComponent(c.id)));
   Object.entries(params).forEach(([k, v]) => v != null && v !== '' && u.searchParams.set(k, v));
-  const r = await fetch(u, { headers: { Authorization: 'Basic ' + Buffer.from('API_KEY:' + c.key).toString('base64'), Accept: 'application/json' } });
+  const auth = c.tok ? 'Bearer ' + c.tok : 'Basic ' + Buffer.from('API_KEY:' + c.key).toString('base64');
+  const r = await fetch(u, { headers: { Authorization: auth, Accept: 'application/json' } });
   if (!r.ok) throw Object.assign(new Error('Intervals.icu ' + r.status), { status: r.status });
   return r.json();
 }
@@ -51,7 +55,51 @@ export function curvesOf(set, months) {
   }).filter(x => Object.keys(x.b).length);
 }
 
+const oauthReady = () => !!(process.env.ICU_CLIENT_ID && process.env.ICU_CLIENT_SECRET);
+// Gemmer Intervals.icu-adgangen i sessionen; en eksisterende Strava-konto beholdes
+async function connectAs(req, res, c) {
+  const s = readSession(req) || {}, ns = s.rt || s.icu ? s : {};
+  if (ns.icu && ns.icu.id != c.id && !ns.rt) return false; // anden Intervals.icu-konto: log ud først
+  ns.icu = c;
+  if (!ns.aid) ns.aid = 'icu:' + c.id;
+  await consentOf(ns);
+  saveSession(req, res, ns);
+  return true;
+}
+async function oauth(req, res, q) {
+  if (!oauthReady()) return redirect(res, '/?icu=ikke-klar#profil');
+  if (q.kind == 'login') {
+    const state = crypto.randomBytes(16).toString('hex');
+    setCookie(req, res, 'vyro_istate', state, 600);
+    const u = new URL(ICU() + '/oauth/authorize');
+    u.search = new URLSearchParams({ client_id: process.env.ICU_CLIENT_ID, redirect_uri: origin(req) + '/api/icu/callback', scope: 'ACTIVITY:READ,WELLNESS:READ,SETTINGS:READ', state }).toString();
+    return redirect(res, u.toString());
+  }
+  const st = cookies(req).vyro_istate;
+  setCookie(req, res, 'vyro_istate', '', 0);
+  if (q.error) return redirect(res, '/?icu=afvist#profil');
+  if (!q.code || !st || q.state !== st) return redirect(res, '/?icu=fejl#profil');
+  try {
+    const r = await fetch(ICU() + '/api/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: new URLSearchParams({ client_id: process.env.ICU_CLIENT_ID, client_secret: process.env.ICU_CLIENT_SECRET, code: q.code, redirect_uri: origin(req) + '/api/icu/callback' }) });
+    if (!r.ok) throw Object.assign(new Error('Intervals.icu token ' + r.status), { status: r.status });
+    const t = await r.json(), tok = String(t.access_token || '');
+    if (!tok) throw new Error('intet token');
+    let id = String((t.athlete && t.athlete.id) || '');
+    if (!/^i?\d{1,12}$/.test(id)) id = String((await icu({ id: '0', tok }, '/athlete/{id}')).id || '');
+    if (!/^i?\d{1,12}$/.test(id) || id == '0') throw new Error('intet atlet-id');
+    if (!(await connectAs(req, res, { id, tok }))) return redirect(res, '/?icu=anden-konto#profil');
+    redirect(res, '/#i-dag');
+  } catch (e) {
+    console.error('Intervals.icu-login fejlede:', e.status || '', e.message);
+    redirect(res, '/?icu=fejl#profil');
+  }
+}
+
 export default async function handler(req, res) {
+  const q0 = query(req);
+  if (req.method == 'GET' && (q0.kind == 'login' || q0.kind == 'callback')) return oauth(req, res, q0);
+  if (req.method == 'GET' && q0.kind == 'config') return json(res, 200, { oauth: oauthReady() });
   if (req.method == 'POST') {
     if (notJson(req, res)) return;
     let b; try { b = await body(req); } catch { return json(res, 400, { code: 'bad_json' }); }
@@ -63,12 +111,7 @@ export default async function handler(req, res) {
       try { a = await icu({ id, key }, '/athlete/{id}'); } catch (e) { return json(res, e.status == 401 || e.status == 403 || e.status == 404 ? 400 : 502, { code: e.status == 401 || e.status == 403 || e.status == 404 ? 'bad_key' : 'upstream_error' }); }
       const aid = String(a.id || id);
       if (!/^i?\d{1,12}$/.test(aid) || aid == '0') return json(res, 400, { code: 'bad_key' });
-      const ns = s.rt || s.icu ? s : {};
-      if (ns.icu && ns.icu.id != aid && !ns.rt) return json(res, 409, { code: 'other_account' }); // log ud først
-      ns.icu = { id: aid, key };
-      if (!ns.aid) ns.aid = 'icu:' + aid;
-      await consentOf(ns);
-      saveSession(req, res, ns);
+      if (!(await connectAs(req, res, { id: aid, key }))) return json(res, 409, { code: 'other_account' });
       return json(res, 200, { ok: true, name: String(a.firstname || '').slice(0, 40) });
     }
     if (b.action == 'disconnect') {

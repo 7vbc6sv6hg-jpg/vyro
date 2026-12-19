@@ -36,5 +36,15 @@
       ]
     }
   ],
-  "cleanUrls": true
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/api/icu/login",
+      "destination": "/api/icu?kind=login"
+    },
+    {
+      "source": "/api/icu/callback",
+      "destination": "/api/icu?kind=callback"
+    }
+  ]
 }
