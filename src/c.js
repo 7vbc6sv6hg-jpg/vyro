@@ -103,11 +103,14 @@ function stkCanvas(){
   x.fillStyle='#3ddc97';x.font=F('800',44);x.fillText('VYRO',90,H-170);
   return c;
 }
+let dlApi=null;(async()=>{try{dlApi=await window.claude?.use?.('downloads')}catch(e){}})();
 $('stkWall').addEventListener('click',async()=>{
   if(!fuelNow)return;
   try{if(document.fonts&&document.fonts.ready)await document.fonts.ready}catch(e){}
   const c=stkCanvas(),blob=await new Promise(r=>c.toBlob(r,'image/png')),name='fuelplan-'+(fuelNow.t.name||'tur').toLowerCase().replace(/æ/g,'ae').replace(/ø/g,'oe').replace(/å/g,'aa').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)+'.png';
   if(!blob){$('stkMsg').textContent='Kunne ikke lave billedet.';return}
+  if(dlApi){try{await dlApi.save({filename:name,data:blob});$('stkMsg').textContent='Billedet er gemt. Vælg det som baggrund på låseskærmen – så har du planen ved hånden på turen.'}
+    catch(e){$('stkMsg').textContent=e&&e.code=='declined'?'':'Kunne ikke gemme billedet her.'}return}
   const file=new File([blob],name,{type:'image/png'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Fuelplan'});$('stkMsg').textContent='Gem billedet, og vælg det som baggrund på låseskærmen.';return}}catch(e){if(e&&e.name=='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
