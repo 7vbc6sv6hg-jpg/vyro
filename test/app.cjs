@@ -98,6 +98,14 @@ async function open(b, sc, width = 390, hash = 'i-dag') {
     ok(dl && /^fuelplan-.*\.png$/.test(dl.suggestedFilename()), 'Låseskærm-baggrund hentes som billede', dl && dl.suggestedFilename());
     const sz = await p.evaluate(() => { const c = stkCanvas(); return c.width + 'x' + c.height; });
     ok(sz == '1170x2532', 'Baggrund i telefonformat', sz);
+    ok(await p.evaluate(() => { const c = stkSheet(); return c.width + 'x' + c.height; }) == '2480x3508', 'Mærkat-ark i A4 300 dpi');
+    const m = await b.newPage({ viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148' });
+    await m.addInitScript(mock, { acts: 'bike' }); await m.goto(URL + '#fuel'); await m.waitForTimeout(900);
+    await m.fill('#raceQ', 'Testløbet'); await m.click('#raceB'); await m.waitForTimeout(300); await m.click('[data-rt="1"]'); await m.waitForTimeout(400);
+    await m.evaluate(() => { window.print = () => { window.__printed = 1; }; });
+    const [d2] = await Promise.all([m.waitForEvent('download', { timeout: 5000 }).catch(() => null), m.click('#stkPrint')]);
+    ok(d2 && /^fuelmaerkat-.*\.png$/.test(d2.suggestedFilename()) && !(await m.evaluate(() => window.__printed)), 'På telefon bliver mærkatet et billede (print blokeres der)', d2 && d2.suggestedFilename());
+    await m.close();
     ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
     await p.close();
   }

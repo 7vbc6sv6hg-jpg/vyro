@@ -72,16 +72,60 @@ function stkData(){
     rows:p.ev.map(e=>({t:hm(e.t),what:e.items.length?qtyTxt(e.items):'Drik',ml:`${e.ml} ml${e.caf?` · ${Math.round(e.caf)} mg koffein`:''}`})),
     tot:`${r10(p.totalC||p.carb*p.mins/60)} g kulhydrat · ${dec(p.totalF/1000)} l væske`};
 }
-$('stkPrint').addEventListener('click',()=>{
+// Printdialog virker kun i en almindelig browser på computer. I Claude-artefaktet (iframe) og i appen på
+// hjemmeskærmen bliver window.print() blokeret uden besked – der laves i stedet et A4-billede i ægte størrelse.
+const canPrint=()=>{try{return window.top===window&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches&&!/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)}catch(e){return false}};
+const stkName=k=>'fuel'+k+'-'+(fuelNow.t.name||'tur').toLowerCase().replace(/æ/g,'ae').replace(/ø/g,'oe').replace(/å/g,'aa').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)+'.png';
+async function saveImg(c,name,okMsg){
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  if(!blob){$('stkMsg').textContent='Kunne ikke lave billedet.';return}
+  if(dlApi){try{await dlApi.save({filename:name,data:blob});$('stkMsg').textContent=okMsg}
+    catch(e){$('stkMsg').textContent=e&&e.code=='declined'?'':'Kunne ikke gemme billedet her.'}return}
+  const file=new File([blob],name,{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Fuelplan'});$('stkMsg').textContent=okMsg;return}}catch(e){if(e&&e.name=='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  $('stkMsg').textContent=okMsg;
+}
+// A4 i 300 dpi med to strimler à 40 mm (én til styret, én i reserve). Printes i 100 % / "faktisk størrelse".
+function stkSheet(){
+  const D=stkData(),mm=11.811,W=2480,H=3508,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const F=(w,s)=>`${w} ${s}px "Barlow Condensed", Arial, sans-serif`,I=(w,s)=>`${w} ${s}px Inter, Arial, sans-serif`;
+  const fit=(t,max)=>{if(x.measureText(t).width<=max)return t;while(t.length>2&&x.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…'};
+  const wrap=(t,max)=>{const w=t.split(' '),L=[''];w.forEach(z=>{const n=L[L.length-1]?L[L.length-1]+' '+z:z;if(x.measureText(n).width<=max||!L[L.length-1])L[L.length-1]=n;else L.push(z)});return L.length>2?[L[0],fit(L.slice(1).join(' '),max)]:L};
+  const sw=40*mm,pad=3*mm,x0=[15*mm,15*mm+sw+10*mm],tc=11*mm,maxH=H-30*mm;
+  x.fillStyle='#555';x.font=I('500',30);x.fillText('Print i 100 % (faktisk størrelse). Klip langs den stiplede linje, og tape strimlen på styret.',x0[0],10*mm);
+  x0.forEach(sx=>{let y=15*mm+pad;const ix=sx+pad+tc,iw=sw-2*pad-tc;
+    x.fillStyle='#000';x.font=F('800',50);wrap(D.title.toUpperCase(),sw-2*pad).forEach(l=>{x.fillText(l,sx+pad,y+40);y+=54});y+=4;
+    x.fillStyle='#444';x.font=I('500',26);x.fillText(fit(D.sub,sw-2*pad),sx+pad,y+24);y+=46;
+    let shown=0;
+    for(const r of D.rows){x.font=I('600',32);const L=wrap(r.what,iw),rh=22+L.length*38+40;
+      if(y+rh+80>maxH)break;
+      x.fillStyle='#bbb';x.fillRect(sx+pad,y,sw-2*pad,2);
+      x.fillStyle='#000';x.font=F('800',46);x.fillText(r.t,sx+pad,y+52);
+      x.font=I('600',32);L.forEach((l,i)=>x.fillText(l,ix,y+46+i*38));
+      x.fillStyle='#555';x.font=I('500',26);x.fillText(fit(r.ml,iw),ix,y+46+L.length*38);
+      y+=rh;shown++}
+    if(shown<D.rows.length){x.fillStyle='#555';x.font=I('500',26);x.fillText(`+ ${D.rows.length-shown} mere i appen`,sx+pad,y+30);y+=40}
+    x.fillStyle='#000';x.fillRect(sx+pad,y+6,sw-2*pad,4);x.font=I('700',26);
+    wrap(D.tot,sw-2*pad).forEach((l,i)=>x.fillText(l,sx+pad,y+40+i*32));y+=40+32*2;
+    x.strokeStyle='#888';x.lineWidth=3;x.setLineDash([18,12]);x.strokeRect(sx,15*mm,sw,y-15*mm);x.setLineDash([])});
+  return c;
+}
+$('stkPrint').addEventListener('click',async()=>{
   if(!fuelNow)return;const D=stkData();
+  if(!canPrint()){
+    try{if(document.fonts&&document.fonts.ready)await document.fonts.ready}catch(e){}
+    return saveImg(stkSheet(),stkName('maerkat'),'Mærkatet er gemt som billede. Åbn det, vælg Print, og print i 100 % – klip strimlen ud og tape den på styret.');
+  }
   const card=`<div class="stkc"><h1>${esc(D.title)}</h1><p class="sd">${esc(D.sub)}</p><ol>${D.rows.map(r=>`<li><b>${esc(r.t)}</b><span>${esc(r.what)}<small>${esc(r.ml)}</small></span></li>`).join('')}</ol><p class="tot">${esc(D.tot)}</p></div>`;
   const sk=$('stk');if(sk.parentNode!=document.body)document.body.append(sk); // print viser kun body>#stk
   sk.innerHTML=card+card; // to eksemplarer: ét til styret, ét i reserve
   document.body.classList.add('printing');
   const done=()=>{document.body.classList.remove('printing');removeEventListener('afterprint',done)};
   addEventListener('afterprint',done);
-  // Klassen virker kun i print, så den må blive på, indtil printdialogen lukkes (iOS printer asynkront).
-  try{window.print()}catch(e){done();$('stkMsg').textContent='Udskrivning er ikke tilladt her – brug "Gem som baggrund".'}
+  // Klassen virker kun i print, så den må blive på, indtil printdialogen lukkes.
+  try{window.print()}catch(e){done();saveImg(stkSheet(),stkName('maerkat'),'Mærkatet er gemt som billede. Print det i 100 %.')}
 });
 function stkCanvas(){
   const D=stkData(),W=1170,H=2532,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
@@ -107,14 +151,7 @@ let dlApi=null;(async()=>{try{dlApi=await window.claude?.use?.('downloads')}catc
 $('stkWall').addEventListener('click',async()=>{
   if(!fuelNow)return;
   try{if(document.fonts&&document.fonts.ready)await document.fonts.ready}catch(e){}
-  const c=stkCanvas(),blob=await new Promise(r=>c.toBlob(r,'image/png')),name='fuelplan-'+(fuelNow.t.name||'tur').toLowerCase().replace(/æ/g,'ae').replace(/ø/g,'oe').replace(/å/g,'aa').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)+'.png';
-  if(!blob){$('stkMsg').textContent='Kunne ikke lave billedet.';return}
-  if(dlApi){try{await dlApi.save({filename:name,data:blob});$('stkMsg').textContent='Billedet er gemt. Vælg det som baggrund på låseskærmen – så har du planen ved hånden på turen.'}
-    catch(e){$('stkMsg').textContent=e&&e.code=='declined'?'':'Kunne ikke gemme billedet her.'}return}
-  const file=new File([blob],name,{type:'image/png'});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Fuelplan'});$('stkMsg').textContent='Gem billedet, og vælg det som baggrund på låseskærmen.';return}}catch(e){if(e&&e.name=='AbortError')return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-  $('stkMsg').textContent='Billedet er gemt. Vælg det som baggrund på låseskærmen – så har du planen ved hånden på turen.';
+  saveImg(stkCanvas(),stkName('plan'),'Billedet er gemt. Vælg det som baggrund på låseskærmen – så har du planen ved hånden på turen.');
 });
 $('cmx').addEventListener('click',e=>{const b=e.target.closest('[data-cmx]');if(!b)return;cmax=b.dataset.cmx;ls.set('vyro.cmax',cmax);renderFuel()});
 $('trips').addEventListener('click',e=>{const b=e.target.closest('[data-trip]');if(!b)return;trip=b.dataset.trip;ls.set('klar.trip',trip);renderFuel()});
