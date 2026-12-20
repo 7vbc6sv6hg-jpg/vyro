@@ -79,6 +79,8 @@ const claudeFake = http.createServer((req, res) => {
     const last = j.messages[j.messages.length - 1];
     if (j.stream) {
       if (Array.isArray(last.content) && last.content[0].type == 'tool_result') return sse(res, [{ type: 'text', parts: ['Noteret – ', 'jeg husker dit mål.'] }], 'end_turn');
+      if (/flyt/i.test(JSON.stringify(last.content))) { const k = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+        return sse(res, [{ type: 'tool_use', id: 'toolu_2', name: 'move_session', input: { from: k(2), to: k(3) } }], 'tool_use'); }
       if (/husk/i.test(JSON.stringify(last.content))) return sse(res, [{ type: 'text', parts: ['Godt mål! '] }, { type: 'tool_use', id: 'toolu_1', name: 'remember', input: { fact: 'Mål: Grejsdalsløbet juni 2027.' } }], 'tool_use');
       return sse(res, [{ type: 'text', parts: ['Kør roligt i dag ', 'i zone 2.'] }], 'end_turn');
     }
@@ -271,6 +273,9 @@ try {
   ok(await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.mem') || '[]').some(m => /Grejsdal/.test(m.t))), 'Coachen husker målet (remember)');
   const tr = ai.calls.filter(c => c.body.stream).pop();
   ok(tr && tr.body.messages.some(m => Array.isArray(m.content) && m.content.some(x => x.type == 'tool_use')), 'Svar med værktøj sendes uændret tilbage');
+  await p.fill('#q', 'Kan du flytte mit pas, jeg kan ikke i overmorgen?'); await p.click('#askB'); await p.waitForTimeout(1800);
+  ok(/Kalenderen er opdateret/.test(await p.textContent('#chat')) && Object.keys(JSON.parse(await p.evaluate(() => localStorage.getItem('vyro.calMov') || '{}'))).length == 2, 'Coachen flytter et pas i kalenderen', (await p.textContent('#chat')).slice(-80));
+  await p.evaluate(() => localStorage.setItem('vyro.calMov', '{}'));
   await p.goto('http://localhost:3100/#fuel'); await p.waitForTimeout(800);
   await p.fill('#raceQ', 'Testløbet'); await p.click('#raceB'); await p.waitForTimeout(1500);
   ok(/Testløbet/.test(await p.textContent('#raceRes')), 'Løbssøgning virker', await p.textContent('#raceMsg'));
@@ -384,7 +389,20 @@ try {
     ok(await p.$('#cal .cd.rc') != null, 'Løb vises i kalenderen');
     await p.click('#cal .cd.rc'); await p.waitForTimeout(200);
     ok(/Løbsdag: Testløbet/.test(await p.textContent('#cal .cdet')), 'Løbsdag i detaljer');
+    ok(/om 5 uger \(40 dage\)/.test(await p.textContent('#races')), 'Nedtælling i uger til løbet', (await p.textContent('#races')).slice(0, 120));
     await p.evaluate(() => localStorage.removeItem('vyro.races'));
+    await p.reload(); await p.waitForTimeout(1200);
+    const tm = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); });
+    while (!(await p.$(`#cal [data-cal="${tm}"]`))) { await p.click('[data-calm="1"]'); await p.waitForTimeout(150); }
+    await p.click(`#cal [data-cal="${tm}"]`); await p.waitForTimeout(200);
+    const n1 = await p.textContent('#cal .cpl strong');
+    await p.click('#cal [data-calmvo]'); await p.waitForTimeout(200);
+    const to = await p.$eval('#cal [data-calmv]', e => e.dataset.calmv);
+    await p.click('#cal [data-calmv]'); await p.waitForTimeout(200);
+    ok(/Flyttet fra/.test(await p.textContent('#cal .cdet')) && await p.textContent('#cal .cpl strong') == n1, 'Flyt pas til en anden dag', to);
+    ok(JSON.parse(await p.evaluate(() => localStorage.getItem('vyro.calMov')))[to] == tm, 'Flyttet pas gemmes');
+    await p.click('#cal [data-calrst]'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => localStorage.getItem('vyro.calMov')) == '{}', 'Nulstil flyttede pas');
   }
 
   console.log('8d. Konto og synkronisering');

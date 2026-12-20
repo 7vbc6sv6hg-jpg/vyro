@@ -292,7 +292,7 @@
     addEventListener('DOMContentLoaded', () => { if (msg) { const b = bar(); b.hidden = false; b.querySelector('span').textContent = msg; } history.replaceState(null, '', location.pathname + location.hash); });
   }
   /* ---------- KONTO: samtykke (GDPR art. 9) og synkronisering ---------- */
-  const SYNC = ['vyro.races', 'klar.prods', 'vyro.mem', 'vyro.cmax', 'vyro.share', 'vyro.racesOpen', 'vyro.ftpPer', 'klar.trip'];
+  const SYNC = ['vyro.races', 'klar.prods', 'vyro.mem', 'vyro.cmax', 'vyro.share', 'vyro.racesOpen', 'vyro.ftpPer', 'klar.trip', 'vyro.calMov', 'vyro.onb'];
   const rawGet = k => Storage.prototype.getItem.call(localStorage, k);
   const rawSet = Storage.prototype.setItem, rawDel = Storage.prototype.removeItem;
   let meta = LS.get('vyro.syncMeta', {}), synced = false, dirty = new Set(), pushT = 0, consent = null;

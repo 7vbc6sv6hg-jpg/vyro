@@ -89,6 +89,35 @@ async function open(b, sc, width = 390, hash = 'i-dag') {
     await p.click('#fbFab'); await p.fill('#fbT', 'Test af feedback'); await p.click('#fbS'); await p.waitForTimeout(200);
     ok(/Tak/.test(await p.textContent('#fbMsg')), 'Feedback gemmes');
     ok(await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.fb') || '[]').some(f => f.view == 'fuel' && f.text == 'Test af feedback')), 'Feedback har side og tekst');
+    await p.keyboard.press('Escape');
+    ok(!(await p.isHidden('#stkB')), 'Fuel-mærkat-knapper vises');
+    await p.evaluate(() => { window.print = () => { window.__printed = document.querySelectorAll('#stk .stkc').length; }; });
+    await p.click('#stkPrint'); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => window.__printed) == 2 && /Testløbet/.test(await p.textContent('#stk')), 'Mærkat til styret bygges og printes');
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), p.click('#stkWall')]);
+    ok(dl && /^fuelplan-.*\.png$/.test(dl.suggestedFilename()), 'Låseskærm-baggrund hentes som billede', dl && dl.suggestedFilename());
+    const sz = await p.evaluate(() => { const c = stkCanvas(); return c.width + 'x' + c.height; });
+    ok(sz == '1170x2532', 'Baggrund i telefonformat', sz);
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+    await p.close();
+  }
+
+  console.log('3b. Start-guide');
+  {
+    const { p, errs } = await open(b, { acts: 'bike' });
+    ok(!(await p.$('#onb:not([hidden])')), 'Ingen start-guide i automatiske tests uden ?onb=1');
+    await p.goto(URL + '?onb=1#i-dag'); await p.waitForTimeout(1800);
+    ok(await p.isVisible('#onb') && /Trin 1 af 3/.test(await p.textContent('#onb')), 'Start-guide vises første gang');
+    await p.click('#onb [data-onb="next"]'); await p.waitForTimeout(100);
+    ok(/Scan din første gel/.test(await p.textContent('#onb')) && await p.$$eval('#onb .onbp i.on', x => x.length) == 2, 'Trin 2 med fremdrift');
+    await p.click('#onb [data-onb="next"]'); await p.waitForTimeout(100);
+    ok(/Dit første pas/.test(await p.textContent('#onb')), 'Trin 3: dagens pas');
+    await p.click('#onb [data-onb="done"]'); await p.waitForTimeout(100);
+    ok(await p.isHidden('#onb') && await p.evaluate(() => localStorage.getItem('vyro.onb')) == '1', 'Guiden lukkes og huskes');
+    await p.evaluate(() => { location.hash = 'profil'; }); await p.waitForTimeout(200);
+    await p.click('#onbRe'); await p.waitForTimeout(100);
+    ok(await p.isVisible('#onb'), 'Guiden kan åbnes igen fra Profil');
+    await p.keyboard.press('Escape');
     ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
     await p.close();
   }

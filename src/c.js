@@ -2,7 +2,7 @@
 /* ---------- FUEL ---------- */
 const PTYPE={gel:'Gel',drink:'Drik / pulver',bar:'Bar',chew:'Chews',salt:'Salt / elektrolyt'};
 const INT=['Rolig','Moderat','Hård','Race'];
-let prods=ls.get('klar.prods',[]),pcol=null,trip=ls.get('klar.trip','wo');
+let prods=ls.get('klar.prods',[]),pcol=null,trip=ls.get('klar.trip','wo'),fuelNow=null;
 const PRESETS=[['p:long','Langtur 3 t','bike',180,1,10],['p:gf','Gran fondo 5 t','bike',300,1,15],['p:half','Halvmaraton','run',120,3,12],['p:mara','Maraton','run',240,3,12]];
 function tripList(){
   const out=[];const r=readiness(today,pmc());
@@ -62,7 +62,57 @@ function renderFuel(){
   const post=[`<b>Inden for 1 t:</b> ${r5(kg)}–${r5(kg*1.2)} g kulhydrat`,`<b>Protein:</b> ${r5(kg*.3)} g (fx skyr, mælk, æg)`,`<b>Væske:</b> 1,5 l pr. kg tabt vægt`];
   $('phases').innerHTML=[['Før',pre],['Under',during],['Efter',post]].map(([h,l])=>`<div class="card phase"><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
   renderRacePrep(t,f,p);
+  fuelNow={t,f,p};$('stkB').hidden=!p.ev.length;$('stkMsg').textContent='';
 }
+/* ---------- FUEL-MÆRKAT (print til styret) OG BAGGRUND (låseskærm) ---------- */
+const qtyTxt=items=>{const m=new Map();items.forEach(p=>m.set(p,(m.get(p)||0)+1));return[...m].map(([p,n])=>`${n>1?n+'× ':''}${p.name}`).join(' + ')};
+function stkData(){
+  const{t,p}=fuelNow,d=t.race&&t.race.date?t.race.date:t.id=='wo'?today:'';
+  return{title:t.name,sub:[d?fmtLong(d):'',hm(p.mins),`${p.carb} g/t`].filter(Boolean).join(' · '),
+    rows:p.ev.map(e=>({t:hm(e.t),what:e.items.length?qtyTxt(e.items):'Drik',ml:`${e.ml} ml${e.caf?` · ${Math.round(e.caf)} mg koffein`:''}`})),
+    tot:`${r10(p.totalC||p.carb*p.mins/60)} g kulhydrat · ${dec(p.totalF/1000)} l væske`};
+}
+$('stkPrint').addEventListener('click',()=>{
+  if(!fuelNow)return;const D=stkData();
+  const card=`<div class="stkc"><h1>${esc(D.title)}</h1><p class="sd">${esc(D.sub)}</p><ol>${D.rows.map(r=>`<li><b>${esc(r.t)}</b><span>${esc(r.what)}<small>${esc(r.ml)}</small></span></li>`).join('')}</ol><p class="tot">${esc(D.tot)}</p></div>`;
+  const sk=$('stk');if(sk.parentNode!=document.body)document.body.append(sk); // print viser kun body>#stk
+  sk.innerHTML=card+card; // to eksemplarer: ét til styret, ét i reserve
+  document.body.classList.add('printing');
+  const done=()=>{document.body.classList.remove('printing');removeEventListener('afterprint',done)};
+  addEventListener('afterprint',done);
+  // Klassen virker kun i print, så den må blive på, indtil printdialogen lukkes (iOS printer asynkront).
+  try{window.print()}catch(e){done();$('stkMsg').textContent='Udskrivning er ikke tilladt her – brug "Gem som baggrund".'}
+});
+function stkCanvas(){
+  const D=stkData(),W=1170,H=2532,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0b0f13');g.addColorStop(1,'#141d25');x.fillStyle=g;x.fillRect(0,0,W,H);
+  const F=(w,s)=>`${w} ${s}px "Barlow Condensed", Inter, system-ui, sans-serif`,I=(w,s)=>`${w} ${s}px Inter, system-ui, sans-serif`;
+  const fit=(txt,max)=>{if(x.measureText(txt).width<=max)return txt;while(txt.length>3&&x.measureText(txt+'…').width>max)txt=txt.slice(0,-1);return txt+'…'};
+  let y=820;x.fillStyle='#ff8a3d';x.font=F('700',40);x.fillText('FUELPLAN',90,y);
+  y+=88;x.fillStyle='#eef2f5';x.font=F('800',84);x.fillText(fit(D.title.toUpperCase(),W-180),90,y);
+  y+=60;x.fillStyle='#93a1ad';x.font=I('500',36);x.fillText(fit(D.sub,W-180),90,y);
+  const top=y+50,bottom=H-330,rh=Math.min(104,Math.max(58,(bottom-top)/Math.max(1,D.rows.length)));
+  const n=Math.min(D.rows.length,Math.floor((bottom-top)/rh));
+  D.rows.slice(0,n).forEach((r,i)=>{const ry=top+i*rh;
+    x.fillStyle='#26313b';x.fillRect(90,ry,W-180,2);
+    x.fillStyle='#ff8a3d';x.font=F('800',rh*.55);x.fillText(r.t,90,ry+rh*.66);
+    x.fillStyle='#eef2f5';x.font=I('600',rh*.34);x.fillText(fit(r.what,W-420),300,ry+rh*.46);
+    x.fillStyle='#4fb3ff';x.font=I('500',rh*.26);x.fillText(fit(r.ml,W-420),300,ry+rh*.82)});
+  if(n<D.rows.length){x.fillStyle='#93a1ad';x.font=I('500',30);x.fillText(`+ ${D.rows.length-n} mere i appen`,300,top+n*rh+44)}
+  x.fillStyle='#eef2f5';x.font=I('700',38);x.fillText(fit(D.tot,W-180),90,H-250);
+  x.fillStyle='#3ddc97';x.font=F('800',44);x.fillText('VYRO',90,H-170);
+  return c;
+}
+$('stkWall').addEventListener('click',async()=>{
+  if(!fuelNow)return;
+  try{if(document.fonts&&document.fonts.ready)await document.fonts.ready}catch(e){}
+  const c=stkCanvas(),blob=await new Promise(r=>c.toBlob(r,'image/png')),name='fuelplan-'+(fuelNow.t.name||'tur').toLowerCase().replace(/æ/g,'ae').replace(/ø/g,'oe').replace(/å/g,'aa').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)+'.png';
+  if(!blob){$('stkMsg').textContent='Kunne ikke lave billedet.';return}
+  const file=new File([blob],name,{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Fuelplan'});$('stkMsg').textContent='Gem billedet, og vælg det som baggrund på låseskærmen.';return}}catch(e){if(e&&e.name=='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  $('stkMsg').textContent='Billedet er gemt. Vælg det som baggrund på låseskærmen – så har du planen ved hånden på turen.';
+});
 $('cmx').addEventListener('click',e=>{const b=e.target.closest('[data-cmx]');if(!b)return;cmax=b.dataset.cmx;ls.set('vyro.cmax',cmax);renderFuel()});
 $('trips').addEventListener('click',e=>{const b=e.target.closest('[data-trip]');if(!b)return;trip=b.dataset.trip;ls.set('klar.trip',trip);renderFuel()});
 

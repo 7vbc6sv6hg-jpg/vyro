@@ -13,6 +13,8 @@ const TOOLS = [
     input_schema: { type: 'object', properties: { fact: { type: 'string' } }, required: ['fact'] }, eager_input_streaming: true },
   { name: 'forget', description: 'Slet en kendsgerning fra hukommelsen ud fra dens id.',
     input_schema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }, eager_input_streaming: true },
+  { name: 'move_session', description: 'Byt de planlagte pas på to dage i Vyros kalender. Datoer som YYYY-MM-DD, fra i morgen og højst 4 uger frem. Løbsdage kan ikke flyttes.',
+    input_schema: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } }, required: ['from', 'to'] }, eager_input_streaming: true },
 ];
 
 const okRole = m => m && (m.role == 'user' || m.role == 'assistant') && (typeof m.content == 'string' || Array.isArray(m.content));

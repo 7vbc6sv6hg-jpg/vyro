@@ -55,9 +55,35 @@ $('bill').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!
   $('bill').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==b));$('prP').textContent=y?'49 kr':'79 kr';$('prN').textContent=y?'599 kr årligt':'faktureres månedligt'});
 $('subGo').addEventListener('click',()=>{$('subMsg').textContent='Betaling er ikke sat op endnu – alt i Pro er åbent, mens Vyro er i test.'});
 
+/* ---------- START-GUIDE (første gang) ---------- */
+let onbI=0;
+const ONB=[
+  ()=>({h:'Forbind din træning',t:'Vyro henter dine ture, FTP og zoner automatisk – du skal ikke taste noget.',ok:stOk?'✓ Din træning er forbundet':'',
+    b:stOk?[['Næste','next','primary']]:window.VYRO_WEB?[['Forbind Strava','/api/strava/login','btn'],['Garmin, Wahoo m.fl.','conn','ghost'],['Spring over','next','ghost']]:[['Næste','next','primary']]}),
+  ()=>({h:'Scan din første gel',t:'Scan stregkoden eller tag et billede af næringsdeklarationen. Så bygger fuelplanen på dine egne produkter.',ok:prods.length?'✓ Du har '+prods.length+' produkt'+(prods.length>1?'er':'')+' i depotet':'',
+    b:[['Scan nu','scan','btn'],['Spring over','next','ghost']]}),
+  ()=>{const r=readiness(today,pmc()),w=r&&woFor(r.v);return{h:'Dit første pas',t:w?'I dag foreslår Vyro: '+w.n+'. Du finder det øverst på I dag – med zoner, watt og fuel.':'Når din træning er forbundet, får du et pas hver dag – tilpasset din form.',b:[['Se dagens pas','done','primary']]}}];
+function onbShow(){let w=$('onb');if(!w){w=document.createElement('div');w.id='onb';w.className='onb';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-labelledby','onbH');document.body.append(w)}
+  const S=ONB[onbI]();
+  w.innerHTML=`<div class="onbc"><div class="onbp">${ONB.map((_,i)=>`<i class="${i<=onbI?'on':''}"></i>`).join('')}</div><small>Trin ${onbI+1} af ${ONB.length}</small><h2 id="onbH">${S.h}</h2><p>${S.t}</p>${S.ok?`<p class="onbok">${S.ok}</p>`:''}<div class="onbb">`+
+    S.b.map(([l,a,c])=>a[0]=='/'?`<a class="${c}" href="${a}" data-onb="go">${l}</a>`:`<button type="button" class="${c}" data-onb="${a}">${l}</button>`).join('')+'</div></div>';
+  w.hidden=false;const f=w.querySelector('[data-onb]');f&&f.focus()}
+function onbEnd(){ls.set('vyro.onb',1);const w=$('onb');if(w)w.hidden=true}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-onb]');if(!b)return;const a=b.dataset.onb;
+  if(a=='go'){ls.set('vyro.onb',1);return}
+  if(a=='next'){onbI++;onbI<ONB.length?onbShow():onbEnd();return}
+  if(a=='done'){onbEnd();location.hash='i-dag';route();return}
+  if(a=='conn'){onbEnd();location.hash='profil';setTimeout(()=>{const c=document.querySelector('[data-jconn]');c&&c.scrollIntoView()},50);return}
+  if(a=='scan'){onbI++;ls.set('vyro.onb',1);$('onb').hidden=true;location.hash='fuel';setTimeout(()=>{foodApi?bcOpen():$('scanIn').click()},60)}});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&$('onb')&&!$('onb').hidden)onbEnd()});
+$('onbRe').onclick=()=>{onbI=0;onbShow()};
+function onbMaybe(){const force=/[?&]onb=1\b/.test(location.search);if(!force&&(ls.get('vyro.onb',0)||navigator.webdriver))return;
+  let n=0;const t=setInterval(()=>{if(document.getElementById('vco')&&n++<600)return;clearInterval(t);onbI=0;onbShow()},500)}
+
 /* ---------- BOOT ---------- */
 renderProds();renderAll();route();
 (async()=>{try{mcp=await window.claude?.use?.('mcp')}catch(e){}loadAll(false)})();
+setTimeout(onbMaybe,800);
 (async()=>{try{const s=await window.claude?.use?.('sample');if(s){sampleAny=s;$('coachNote').textContent='';const l=await s.limits().catch(()=>null);if(!l||l.images)sampleFn=s}else $('coachNote').textContent='Coachen virker, når Vyro er åben i Claude.'}catch(e){}})();
 (async()=>{
   try{

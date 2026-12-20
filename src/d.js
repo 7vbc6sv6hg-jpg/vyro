@@ -60,7 +60,19 @@ function renderPlan(){
 // Hver 4. uge er en let uge. Løb styrer dagene omkring sig (åbnere, løbsdag, restitution). I dag vises det rigtige dagens pas.
 const LONGMIN={'Aerob base':150,'Opbygning':180,'Genopbygning':180,'Løbsspecifik':210,'Nedtrapning':90,'Restitution':75};
 const MONTHS=['januar','februar','marts','april','maj','juni','juli','august','september','oktober','november','december'];
-let calM=null,calSel=today;
+let calM=null,calSel=today,calMov=ls.get('vyro.calMov',{}),calMvOpen=false;
+// Flyttede pas: calMov[dag] = den dag, hvis pas vises her (byt to dage). Kun fra i morgen og 4 uger frem.
+Object.keys(calMov).forEach(k=>{if(k<=today)delete calMov[k]});
+const calSrc=k=>calMov[k]||k,calMaxK=()=>dkey(ago(-28));
+function moveSession(a,b){
+  const ok=k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&k>today&&k<=calMaxK()&&!races.some(r=>r.date==k);
+  if(a==b)return'Samme dag – intet flyttet.';
+  if(!ok(a)||!ok(b))return'Kan kun flytte pas mellem dage fra i morgen og 4 uger frem, og ikke løbsdage.';
+  const sa=calSrc(a),sb=calSrc(b);calMov[a]=sb;calMov[b]=sa;
+  [a,b].forEach(k=>{if(calMov[k]==k)delete calMov[k]});
+  ls.set('vyro.calMov',calMov);calMvOpen=false;renderCal();
+  return`Flyttet: ${calPlan(sa).n} ligger nu ${fmtLong(b)}, og ${calPlan(sb).n} ligger ${fmtLong(a)}.`;
+}
 function calPlan(k){
   const dt=parseKey(k),wd=(dt.getDay()+6)%7,s=season();
   const rc=races.find(r=>r.date==k);
@@ -87,7 +99,8 @@ function calInfo(w){
 function calDay(k){
   const done=acts.filter(a=>a.date==k);
   if(k<today)return{k,done,w:null};
-  let w=calPlan(k);
+  let w=calPlan(calSrc(k));
+  if(calMov[k])w={...w,moved:calMov[k]};
   if(k==today){const r=readiness(today,pmc());if(r)w=woFor(r.v)}
   return{k,done,w};
 }
@@ -110,17 +123,24 @@ function renderCal(){
     ${S.done.map(a=>{const kd=kindOf(a.sport);return`<div class="cdn"><div class="ic" style="background:${a.zwift?'var(--fuel)':KCOL[kd]}">${IC[kd]}</div><div><strong>${esc(a.name)}</strong><p>Gennemført · ${hm(a.mins)}${a.km?' · '+dec(a.km)+' km':''}</p></div></div>`}).join('')}
     ${!S.w&&!S.done.length?`<p class="note">${stOk?'Ingen træning registreret.':'Din træning fra Strava vises her.'}</p>`:''}
     ${S.w&&S.w.race?`<button type="button" class="ghost sm" data-calfuel="${esc(S.w.race.id)}">Se fuelplan</button>`:''}
-    ${S.w&&calSel>today&&!S.w.race?'<p class="note cnt">Forslag ud fra din sæsonplan. Passet tilpasses din form på dagen.</p>':''}</div>`;
+    ${S.w&&S.w.moved?`<p class="note cnt">Flyttet fra ${esc(fmtLong(S.w.moved))}.</p>`:''}
+    ${S.w&&calSel>today&&calSel<=calMaxK()&&!S.w.race?(calMvOpen?`<div class="cmv" role="group" aria-label="Flyt passet til"><span class="note">Byt med:</span>${Array.from({length:28},(_,i)=>dkey(ago(-1-i))).filter(k=>k!=calSel&&!races.some(r=>r.date==k)&&Math.abs(parseKey(k)-parseKey(calSel))<=7*864e5).map(k=>{const d=parseKey(k);return`<button type="button" class="ghost sm" data-calmv="${k}">${['sø','ma','ti','on','to','fr','lø'][d.getDay()]} ${d.getDate()}/${d.getMonth()+1}</button>`}).join('')}</div>`
+      :`<button type="button" class="ghost sm" data-calmvo="1">Flyt pas</button>`):''}
+    ${S.w&&calSel>today&&!S.w.race?'<p class="note cnt">Forslag ud fra din sæsonplan. Passet tilpasses din form på dagen.</p>':''}
+    ${Object.keys(calMov).length?'<button type="button" class="ghost sm" data-calrst="1">Nulstil flyttede pas</button>':''}</div>`;
   el.innerHTML=`<div class="ch"><div><h2>Kalender</h2><p class="note" style="margin-top:2px">Kommende pas og løb</p></div>
     <div class="cnav"><button type="button" class="ghost sm" data-calm="-1" aria-label="Forrige måned"${calM<=minM?' disabled':''}>‹</button><b>${MONTHS[m]} ${y}</b><button type="button" class="ghost sm" data-calm="1" aria-label="Næste måned"${calM>=maxM?' disabled':''}>›</button></div></div>
     <div class="cgrid" role="group" aria-label="${MONTHS[m]} ${y}">${['ma','ti','on','to','fr','lø','sø'].map(x=>`<div class="cw">${x}</div>`).join('')}${cells}</div>
     <div class="cleg"><span><i style="background:#22d3ee"></i>Langtur</span><span><i style="background:#4fb3ff"></i>Rolig</span><span><i style="background:#3ddc97"></i>Tempo</span><span><i style="background:#ffc542"></i>Tærskel</span><span><i style="background:#ff8a3d"></i>VO2max</span><span><b class="ck"></b>Kørt</span><span>🏁 Løb</span></div>${det}`;
 }
 document.addEventListener('click',e=>{
-  const c=e.target.closest('#cal [data-cal],#cal [data-calm],#cal [data-calfuel]');if(!c)return;
+  const c=e.target.closest('#cal [data-cal],#cal [data-calm],#cal [data-calfuel],#cal [data-calmv],#cal [data-calmvo],#cal [data-calrst]');if(!c)return;
+  if(c.dataset.calmvo){calMvOpen=true;renderCal();const f=document.querySelector('#cal [data-calmv]');f&&f.focus();return}
+  if(c.dataset.calmv){const to=c.dataset.calmv;moveSession(calSel,to);calSel=to;renderCal();return}
+  if(c.dataset.calrst){calMov={};ls.set('vyro.calMov',calMov);renderCal();return}
   if(c.dataset.calm){calM=new Date(calM.getFullYear(),calM.getMonth()+Number(c.dataset.calm),1);renderCal();return}
   if(c.dataset.calfuel){trip='r:'+c.dataset.calfuel;ls.set('klar.trip',trip);renderFuel();location.hash='fuel';return}
-  calSel=c.dataset.cal;renderCal();const b=document.querySelector(`#cal [data-cal="${calSel}"]`);b&&b.focus({preventScroll:true});
+  calSel=c.dataset.cal;calMvOpen=false;renderCal();const b=document.querySelector(`#cal [data-cal="${calSel}"]`);b&&b.focus({preventScroll:true});
 });
 
 /* ---------- TRÆNINGSSTATUS + FITNESS ---------- */
@@ -223,7 +243,7 @@ let chat=ls.get('vyro.chat',[]),mem=ls.get('vyro.mem',[]),memCol=null,sampleAny=
 const SUGG=['Hvordan skal jeg træne i dag?','Er jeg klar til en lang tur i weekenden?','Hvordan løfter jeg min FTP?','Hvad skal jeg spise før en 3-timers tur?'];
 function fmtMsg(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#+\s*(.+)$/gm,'<b>$1</b>').replace(/^[-*]\s+/gm,'• ').replace(/\n/g,'<br>')}
 function renderChat(){
-  $('chat').innerHTML=chat.length?chat.map(m=>`<div class="msg ${m.r=='u'?'u':'a'}">${m.r=='u'?esc(m.t):fmtMsg(m.t||'…')}${m.mem?`<span class="mem">✓ Husket: ${esc(m.mem)}</span>`:''}</div>`).join('')
+  $('chat').innerHTML=chat.length?chat.map(m=>`<div class="msg ${m.r=='u'?'u':'a'}">${m.r=='u'?esc(m.t):fmtMsg(m.t||'…')}${m.mem?`<span class="mem">✓ Husket: ${esc(m.mem)}</span>`:''}${m.cal?'<span class="mem">✓ Kalenderen er opdateret</span>':''}</div>`).join('')
     :`<div class="msg a">Hej${prof.name?' '+esc(prof.name):''}! Jeg er din coach. Jeg kender din readiness, form, træning, zoner og sæsonplan – spørg løs. Fortæller du mig om mål, løb eller skader, så husker jeg det.</div>`;
   $('chat').scrollTop=$('chat').scrollHeight;
   $('sugg').innerHTML=SUGG.map(s=>`<button type="button" data-q="${esc(s)}">${esc(s)}</button>`).join('');
@@ -242,6 +262,7 @@ function ctxText(){
   if(r){const w=woFor(r.v);L.push(`Dagens foreslåede pas i Vyro: ${w.n} – ${w.why}`)}
   if(acts.length)L.push('Seneste aktiviteter: '+acts.slice(0,12).map(a=>`${a.date} ${a.name} (${a.sport}, ${Math.round(a.mins)} min${a.km?', '+dec(a.km)+' km':''}, effort ${a.re})`).join('; ')+'.');
   if(planned.length)L.push('Planlagt i Garmin: '+planned.map(x=>`${x.date} ${x.title}`).join('; ')+'.');
+  L.push('Vyros kalender de næste 14 dage: '+Array.from({length:14},(_,i)=>dkey(ago(-1-i))).map(k=>{const D=calDay(k);return`${k} (${['søn','man','tir','ons','tor','fre','lør'][parseKey(k).getDay()]}): ${D.w?D.w.n:'-'}${D.w&&D.w.moved?' [flyttet]':''}`}).join('; ')+'.');
   const up=races.filter(r=>!r.date||r.date>=today).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
   if(up.length)L.push('Kommende løb: '+up.map(r=>`${r.name} (${r.route&&r.route.label||''}${r.route&&r.route.elev?', '+r.route.elev+' hm':''}) ${r.date||'dato ukendt'}, prioritet ${prio(r)}`).join('; ')+'.');
   L.push(mem.length?'Hukommelse om atleten: '+mem.map(m=>`[${m.id}] ${m.t}`).join(' | '):'Hukommelse: (tom)');
@@ -249,6 +270,7 @@ function ctxText(){
 }
 const SYS=`Du er Vyro Coach, en erfaren træner i cykling og udholdenhedssport. Svar på dansk, venligt, kort og konkret (typisk 60-150 ord, punktopstilling når det hjælper). Byg dine råd på atletens data nedenfor og nævn tallene, når de er relevante. Hold dig til anerkendt træningsvidenskab og sig tydeligt, når noget er et skøn. Giv ingen medicinske diagnoser – ved smerter eller sygdom: anbefal læge/fysioterapeut.
 Hukommelse: Når atleten fortæller noget varigt om sig selv (mål, løb og datoer, skader, præferencer, tidsbudget, udstyr), så gem det med værktøjet remember som én kort sætning i tredje person. Gem ikke småsnak eller ting, der allerede står i hukommelsen. Beder atleten dig glemme noget, brug forget med id'et.
+Kalender: Kan atleten ikke træne en bestemt dag, eller vil de bytte pas, så brug move_session (bytter passene på to dage, fra i morgen og 4 uger frem). Vælg en passende dag selv, hvis atleten ikke siger hvilken – undgå to hårde pas i træk – og fortæl kort, hvad du har flyttet.
 ATLETENS DATA:
 `;
 async function memSave(t){
@@ -273,7 +295,9 @@ async function ask(q){
   const tools=[{name:'remember',description:'Gem en varig kendsgerning om atleten (mål, løb, skade, præference, tidsbudget, udstyr) som én kort sætning.',inputSchema:{type:'object',properties:{fact:{type:'string'}},required:['fact']},
       execute:async({fact})=>{const m=await memSave(fact);a.mem=(a.mem?a.mem+' · ':'')+m.t;renderChat();return'gemt'}},
     {name:'forget',description:'Slet en kendsgerning fra hukommelsen ud fra dens id.',inputSchema:{type:'object',properties:{id:{type:'string'}},required:['id']},
-      execute:async({id})=>{await memDel(id);return'slettet'}}];
+      execute:async({id})=>{await memDel(id);return'slettet'}},
+    {name:'move_session',description:'Byt de planlagte pas på to dage i Vyros kalender. Datoer som YYYY-MM-DD, fra i morgen og højst 4 uger frem. Løbsdage kan ikke flyttes.',inputSchema:{type:'object',properties:{from:{type:'string'},to:{type:'string'}},required:['from','to']},
+      execute:async({from,to})=>{const r=moveSession(String(from),String(to));if(/^Flyttet/.test(r)){a.cal=1;renderChat()}return r}}];
   try{
     const r=await sampleAny(hist,{cache:false,tools,onText:({text})=>{a.t=text;renderChat()}});
     a.t=r.text||a.t||'(intet svar)';
@@ -448,14 +472,15 @@ const PRD={A:'Hovedmål – fuld nedtrapning (9 dage) og løbsspecifik træning 
 function renderRaces(){
   const el=$('races');if(!el)return;
   const up=races.filter(r=>!r.date||r.date>=dkey(ago(1))).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
+  const inD=n=>n==0?'i dag':n<0?'i går':n>=14?`om ${Math.floor(n/7)} uger (${n} dage)`:'om '+n+' dage';
   const T=parseKey(today),cnt=r=>{const dt=r.date?parseKey(r.date):null;return dt?Math.round((dt-T)/864e5):null};
   const nx=up.find(r=>r.date),nn=nx?cnt(nx):null;
-  const sub=up.length?(nx?`Næste: ${esc(nx.name)} · ${nn==0?'i dag':nn<0?'i går':'om '+nn+' dage'}`:`${up.length} løb uden dato`):'Tilføj dine løb, så planlægger Vyro træningen frem mod dem.';
+  const sub=up.length?(nx?`Næste: ${esc(nx.name)} · ${inD(nn)}`:`${up.length} løb uden dato`):'Tilføj dine løb, så planlægger Vyro træningen frem mod dem.';
   el.innerHTML=`<button type="button" class="rtab" id="raceTab" aria-expanded="${racesOpen}" aria-controls="raceBody"><span class="rtt"><span class="rth">Mine løb${up.length?`<i class="rcn">${up.length}</i>`:''}</span><span class="rts">${sub}</span></span></button>
   <div class="rbody" id="raceBody"${racesOpen?'':' hidden'}>`+
     (up.length?`<div class="rl">${up.map(r=>{const dt=r.date?parseKey(r.date):null,n=cnt(r),P=prio(r),rt=r.route||{},o=raceOpen==r.id;
       return`<div class="rli${P=='A'?' a':''}${o?' open':''}"><button type="button" class="rhd" data-ropen="${esc(r.id)}" aria-expanded="${o}"><span class="rdt">${dt?`<b>${dt.getDate()}</b><span>${MON[dt.getMonth()]}</span>`:'<b>?</b>'}</span>
-        <span class="rmid"><strong>${esc(r.name)}</strong><span class="rmt">${[esc(rt.label||''),n==null?'dato mangler':n==0?'<em>i dag</em>':n<0?'i går':`om ${n} dage`].filter(Boolean).join(' · ')}</span></span>
+        <span class="rmid"><strong>${esc(r.name)}</strong><span class="rmt">${[esc(rt.label||''),n==null?'dato mangler':n==0?'<em>i dag</em>':inD(n)].filter(Boolean).join(' · ')}</span></span>
         <span class="pri${P=='A'?' pA':''}">${P}</span></button>`+
         (o?`<div class="rdet">
           <p class="rwhen">${dt?`${WD[dt.getDay()]} ${dt.getDate()}. ${MON[dt.getMonth()]} ${dt.getFullYear()}${r.start?' · start kl. '+esc(r.start):''}`:'Dato ikke kendt endnu'}</p>
