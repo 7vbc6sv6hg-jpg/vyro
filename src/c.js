@@ -144,7 +144,8 @@ function stkCanvas(){
     x.fillStyle='#4fb3ff';x.font=I('500',rh*.26);x.fillText(fit(r.ml,W-420),300,ry+rh*.82)});
   if(n<D.rows.length){x.fillStyle='#93a1ad';x.font=I('500',30);x.fillText(`+ ${D.rows.length-n} mere i appen`,300,top+n*rh+44)}
   x.fillStyle='#eef2f5';x.font=I('700',38);x.fillText(fit(D.tot,W-180),90,H-250);
-  x.fillStyle='#3ddc97';x.font=F('800',44);x.fillText('VELOFEED',90,H-170);
+  {const m=new Path2D('M39.47 25.76Q40.41 24.29 40.48 23.46Q40.55 22.64 39.94 22.28Q39.33 21.92 38.09 21.86L38.24 21.26Q38.7 21.29 39.37 21.3Q40.05 21.32 40.77 21.34Q41.48 21.35 41.99 21.35Q42.72 21.35 43.26 21.32Q43.8 21.29 44.27 21.26L44.12 21.86Q43.58 22.01 43.06 22.31Q42.53 22.61 41.95 23.21Q41.36 23.81 40.7 24.86L29.16 42.65Q28.86 42.62 28.57 42.62Q28.29 42.62 27.98 42.65L25.61 23.78Q25.49 22.7 24.98 22.3Q24.47 21.89 24.05 21.86L24.2 21.26Q24.89 21.29 25.99 21.32Q27.09 21.35 28.16 21.35Q29.52 21.35 30.58 21.32Q31.64 21.29 32.39 21.26L32.24 21.86Q31.31 21.89 30.73 22.07Q30.14 22.25 29.95 22.77Q29.75 23.3 29.84 24.38L31.46 38.51L30.84 38.99Z');x.save();x.translate(90,H-215);x.scale(1.6,1.6);x.translate(-10,-10);x.fillStyle='#c27a48';x.beginPath();x.arc(32,32,22,0,7);x.fill();x.fillStyle='#0e1012';x.fill(m);x.beginPath();x.arc(42.2,41.3,2.1,0,7);x.fill();x.restore();
+   x.fillStyle='#eee8dd';x.font='italic 600 46px "Playfair Display", Georgia, serif';x.fillText('VeloFeed',176,H-162);const ww=x.measureText('VeloFeed').width;x.fillStyle='#c27a48';x.fillText('.',176+ww,H-162)}
   return c;
 }
 let dlApi=null;(async()=>{try{dlApi=await window.claude?.use?.('downloads')}catch(e){}})();
