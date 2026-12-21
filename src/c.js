@@ -45,22 +45,25 @@ function renderFuel(){
   $('steps').innerHTML=p.ev.length?p.ev.map(e=>`<div class="step" style="--c:${e.items.some(q=>q.type!='salt')?'var(--fuel)':'var(--water)'}"><span class="t">${hm(e.t)}</span><div><strong>${e.items.length?qty(e.items):'Drik'}</strong><p>${e.ml} ml ${dn}${e.caf?` · ${Math.round(e.caf)} mg koffein`:''}</p></div><div class="w">${Math.round(e.c)}<small>g kulhydrat</small></div></div>`).join('')
     :`<div class="empty"><p>Under 45 min: ingen energi nødvendig – drik efter tørst, og spis et godt måltid før og efter.</p></div>`;
   const kg=f.kg,long=p.mins>=90,preCaf=f.caf?r10(kg*3):0;
-  const pre=[`<b>3–4 t før:</b> ${r5(kg*(long?2:1))}–${r5(kg*(long?3:1.5))} g kulhydrat (havregryn, ris, brød, banan)`,`<b>2–4 t før:</b> ${r50(kg*5)}–${r50(kg*7)} ml væske`,`<b>15–30 min før:</b> ${long?'1 gel eller en banan':'evt. en lille snack'}`];
-  if(f.caf)pre.push(`<b>45–60 min før:</b> ca. ${preCaf} mg koffein (3 mg/kg) – spring over, hvis du ikke tåler koffein`);
-  if(long&&f.intens==3)pre.unshift(`<b>36–48 t før:</b> kulhydratladning ${r10(kg*10)}–${r10(kg*12)} g om dagen`);
-  const during=p.mins<45?['<b>Vand efter tørst</b> – ingen energi nødvendig']:[
-    `<b>${p.carb} g kulhydrat/t</b>${p.carb>60?' – over 60 g/t kræver produkter med både glukose og fruktose':''}`,
-    `<b>${p.fl} ml væske/t</b> i små slurke hvert 20. min`,
-    `<b>${p.na} mg natrium/t</b>${!p.generic&&p.gotNa<p.na*.7?` – dine produkter giver kun ${p.gotNa} mg/t; scan en salttablet`:' via elektrolytter'}`];
-  if(p.mins>=75&&f.cmax)during.push(`<b>Dit loft: ${f.cmax} g/t</b> på lange løb${f.cmax>90?'. Over 90 g/t er gevinsten ikke entydigt vist – træn maven op med ca. 10 g/t hver 1.–2. uge':''}`);
-  else if(p.mins>=75){
-    during.push(f.level==2?(p.carb>90?'<b>Elite-niveau:</b> professionelle bruger 90–120 g/t. Over 90 g/t er gevinsten ikke entydigt dokumenteret – brug det kun, hvis maven er trænet til det':'<b>Elite-niveau:</b> professionelle tager op til 90–120 g/t på lange, hårde dage')
-      :`<b>${LVN[f.level]}-niveau</b> (ud fra din træningsmængde): profferne tager 90–120 g/t, fordi de kører hårdere og har trænet maven. Vil du højere, så øg med ca. 10 g/t hver 1.–2. uge på lange ture`)}
-  if(!p.generic&&p.carb&&p.gotC<p.carb*.85)during.push('<b>For lidt kulhydrat</b> med de valgte produkter – vælg flere i depotet');
-  if(preCaf+p.caf>kg*6)during.push(`<b>Koffein:</b> ${preCaf+p.caf} mg i alt er over 6 mg/kg`);
-  if(f.sport=='trail')during.push('<b>Trail:</b> planlæg påfyldning ved depoterne');
-  const post=[`<b>Inden for 1 t:</b> ${r5(kg)}–${r5(kg*1.2)} g kulhydrat`,`<b>Protein:</b> ${r5(kg*.3)} g (fx skyr, mælk, æg)`,`<b>Væske:</b> 1,5 l pr. kg tabt vægt`];
-  $('phases').innerHTML=[['Før',pre],['Under',during],['Efter',post]].map(([h,l])=>`<div class="card phase"><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
+  // Kort: 1–2 linjer pr. fase. Resten ligger under "Flere råd".
+  const pre=[`<b>${r5(kg*(long?2:1))}–${r5(kg*(long?3:1.5))} g kulhydrat</b> 3–4 t før (havregryn, brød, banan)`,`<b>${long?'1 gel eller banan':'Evt. en lille snack'}</b> 15–30 min før`];
+  const during=p.mins<45?['<b>Vand efter tørst</b> – ingen energi nødvendig']:[p.carb?`<b>${p.carb} g kulhydrat</b> og <b>${p.fl} ml væske</b> i timen`:`<b>${p.fl} ml væske</b> i timen – energi er ikke nødvendig`,'Følg tidslinjen ovenfor'];
+  const post=[`<b>${r5(kg)}–${r5(kg*1.2)} g kulhydrat</b> + <b>${r5(kg*.3)} g protein</b> inden for 1 time`];
+  const more=[`Drik ${r50(kg*5)}–${r50(kg*7)} ml 2–4 t før start.`];
+  if(long&&f.intens==3)more.push(`Kulhydratladning 36–48 t før: ${r10(kg*10)}–${r10(kg*12)} g om dagen.`);
+  if(f.caf)more.push(`Koffein: ca. ${preCaf} mg 45–60 min før (3 mg/kg) – spring over, hvis du ikke tåler det.`);
+  if(p.mins>=45){
+    if(p.carb>60)more.push('Over 60 g/t: brug produkter med både glukose og fruktose.');
+    more.push(`Natrium: ${p.na} mg i timen${!p.generic&&p.gotNa<p.na*.7?` – dine produkter giver kun ${p.gotNa} mg/t; scan en salttablet`:' via elektrolytter'}.`)}
+  if(p.mins>=75&&f.cmax)more.push(`Dit loft er ${f.cmax} g/t på lange løb.${f.cmax>90?' Over 90 g/t er gevinsten ikke entydigt vist – træn maven op med ca. 10 g/t hver 1.–2. uge.':''}`);
+  else if(p.mins>=75)more.push(f.level==2?'Professionelle tager op til 90–120 g/t på lange, hårde dage – kun med en trænet mave.':`Profferne tager 90–120 g/t. Vil du højere, så øg med ca. 10 g/t hver 1.–2. uge på lange ture.`);
+  if(preCaf+p.caf>kg*6)more.push(`Koffein: ${preCaf+p.caf} mg i alt er over 6 mg/kg.`);
+  if(f.sport=='trail')more.push('Trail: planlæg påfyldning ved depoterne.');
+  more.push('Efter: drik 1,5 l pr. kg, du har tabt.');
+  const warn=[];if(!p.generic&&p.carb&&p.gotC<p.carb*.85)warn.push('For lidt kulhydrat med de valgte produkter – vælg flere i depotet.');
+  $('phases').hidden=!!t.race&&!warn.length;
+  $('phases').innerHTML=t.race?warn.map(w=>`<p class="phw">${w}</p>`).join(''):`<div class="card phc">${warn.map(w=>`<p class="phw">${w}</p>`).join('')}<div class="phg">${[['Før',pre],['Under',during],['Efter',post]].map(([h,l])=>`<div class="phase"><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>
+    <details class="phm"><summary>Flere råd</summary><ul>${more.map(x=>`<li>${x}</li>`).join('')}</ul></details></div>`;
   renderRacePrep(t,f,p);
   fuelNow={t,f,p};$('stkB').hidden=!p.ev.length;$('stkMsg').textContent='';
 }

@@ -283,7 +283,7 @@ function drawHrv(){
 const chartRO=new ResizeObserver(()=>{if($('v-udvikling').classList.contains('on'))renderTrend()});chartRO.observe($('pmcsvg'));
 
 /* ---------- PROFIL ---------- */
-const PZC=['#6b7d8c','#4fb3ff','#3ddc97','#ffc542','#ff8a3d','#ff5d6c','#b18cff'],HZC=['#6b7d8c','#4fb3ff','#3ddc97','#ffc542','#ff5d6c'];
+const PZC=['#6f7880','#939ca1','#b9ae98','#d4a373','#c27a48','#a9553a','#8e3b34'],HZC=['#6f7880','#939ca1','#d4a373','#c27a48','#a9553a'];
 const PZN=['Restitution','Udholdenhed','Tempo','Tærskel','VO2max','Anaerob','Sprint'],HZN=['Restitution','Udholdenhed','Tempo','Tærskel','Maks'];
 const HZD=['Helt let','Kan føre en samtale','Kontrolleret hårdt','Omkring tærskel','Fuld gas'];
 function zoneBar(zs,cols,unit,names,sub){

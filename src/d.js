@@ -519,16 +519,18 @@ function renderRacePrep(t,f,p){
   el.hidden=false;const CL=t.mins>=90?{lo:10,hi:12,plan:10}:{lo:7,hi:10,plan:7};const rc=t.race,E=t.est,kg=f.kg,st=rc.start?rc.start.split(':').map(Number):null;
   const before=(h)=>{if(!st)return'';let m=st[0]*60+st[1]-h*60;m=(m+1440)%1440;return` (ca. kl. ${pad(Math.floor(m/60))}:${pad(m%60)})`};
   const feeds=rc.route.feeds&&rc.route.feeds.length?rc.route.feeds:[];
+  const pk=p.pack.length?p.pack.map(({p:q,n})=>`${n}× ${esc(q.name)}`).join(', '):'gels og sportsdrik';
   const items=[
-    ['Nu','#4fb3ff',`Træn maven: kør 2–3 lange ture med præcis denne plan – ${p.carb} g kulhydrat i timen med de samme produkter, du vil bruge på dagen.`],
-    ['1 uge før','#b18cff',`Køb og pak: ${p.pack.length?p.pack.map(({p:q,n})=>`${n}× ${esc(q.name)}`).join(', '):'gels og sportsdrik'} plus ekstra til en uforudset forsinkelse.`],
-    [t.mins>=90?'36–48 t før':'Dagen før','#ffc542',`Carb loading: ${r10(kg*CL.lo)}–${r10(kg*CL.hi)} g kulhydrat om dagen – se måltidsplanen nedenfor.`],
-    ['3–4 t før','#ff8a3d',`Morgenmad${before(3.5)}: ${r5(kg*2)}–${r5(kg*3)} g kulhydrat og ${r50(kg*5)}–${r50(kg*7)} ml væske.`],
-    ['Undervejs','#ff5d8f',`${p.carb} g kulhydrat, ${p.fl} ml væske og ${p.na} mg natrium i timen – følg tidslinjen ovenfor.${feeds.length?` Depoter ved km ${feeds.join(', ')}: fyld flasker op her.`:''}`],
-    ['Efter','#3ddc97',`${r5(kg)}–${r5(kg*1.2)} g kulhydrat og ${r5(kg*.3)} g protein inden for en time.`]];
+    ['Nu',`Test planen på 2–3 lange ture: ${p.carb} g kulhydrat i timen med de samme produkter.`],
+    ['1 uge før',`Køb og pak: ${pk} + lidt ekstra.`],
+    [t.mins>=90?'36–48 t før':'Dagen før',`Carb loading: ${r10(kg*CL.lo)}–${r10(kg*CL.hi)} g kulhydrat om dagen.`],
+    ['Morgen',`Morgenmad${before(3.5)}: ${r5(kg*2)}–${r5(kg*3)} g kulhydrat og ${r50(kg*5)}–${r50(kg*7)} ml væske.`]];
+  if(feeds.length)items.push(['Undervejs',`Fyld flasker op ved depoterne (km ${feeds.join(', ')}).`]);
+  items.push(['Efter',`${r5(kg)}–${r5(kg*1.2)} g kulhydrat + ${r5(kg*.3)} g protein inden for 1 time.`]);
+  const why=`Estimeret ud fra din snitfart på ${dec(E.v)} km/t${E.n?` (${E.n} udendørs ture)`:' (antaget)'}${E.el?` og ${n0(E.el)} højdemeter`:''}. Temperatur: ${E.tempSrc}.${rc.web?'':rc.manual?' Løbsdata er indtastet af dig.':' Løbsdata er ikke verificeret med websøgning.'}`;
   el.innerHTML=`<div class="ch"><div><h2>Forberedelse: ${esc(rc.name)}</h2><p class="note" style="margin-top:2px">${rc.date?esc(fmtLong(rc.date)):'Dato ukendt'}${rc.place?' · '+esc(rc.place):''}${rc.start?' · start '+esc(rc.start):''}</p></div>${E.days!=null&&E.days>=0?`<span class="cd">${E.days}<small style="font-size:16px">dage</small></span>`:''}</div>
-    <p class="note">Estimeret tid ${hm(t.mins)} ud fra din snitfart på ${dec(E.v)} km/t${E.n?` (${E.n} udendørs ture)`:' (antaget)'}${E.el?` og ${n0(E.el)} højdemeter`:''}. Temperatur: ${Math.round(t.temp)} °C, ${E.tempSrc}.${rc.web?'':rc.manual?' Løbsdata er indtastet af dig.':' Løbsdata er ikke verificeret med websøgning.'}</p>
-    <div class="tl">${items.map(([w,c,x])=>`<div class="ti" style="--c:${c}"><b>${w}</b><p>${x}</p></div>`).join('')}</div>
+    <p class="note" title="${esc(why)}">Forventet tid <b style="color:var(--ink)">${hm(t.mins)}</b> · ${Math.round(t.temp)} °C</p>
+    <ol class="tl">${items.map(([w,x])=>`<li class="ti"><b>${w}</b><p>${x}</p></li>`).join('')}</ol>
     ${rc.sources&&rc.sources.length?`<p class="note" style="margin-top:10px">Kilder: ${rc.sources.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`).join(' · ')}</p>`:''}
     ${carbLoad(kg,CL,rc,t)}
     <button type="button" class="ghost sm" id="raceDel" style="margin-top:12px">Fjern løbet</button>`;
@@ -552,13 +554,13 @@ function clPlan(kg,CL){
 function carbLoad(kg,CL,rc,t){
   const dayB=rc.date?(()=>{const d=parseKey(rc.date);d.setDate(d.getDate()-1);return d.toLocaleDateString('da-DK',{weekday:'long',day:'numeric',month:'long'})})():null;
   const {meals,sum}=clPlan(kg,CL);
-  return`<div class="cl"><div class="ch" style="margin:18px 0 6px"><div><h3>Carb loading ${dayB?'– '+esc(dayB):'– dagen før'}</h3><p class="note" style="margin-top:2px">Mål: ${r10(kg*CL.lo)}–${r10(kg*CL.hi)} g kulhydrat (${CL.lo}–${CL.hi} g/kg${t.mins>=90?', gerne fra 36–48 t før start':''}). Planen her giver ca. ${r10(sum)} g.</p></div><span class="clbig">${r10(sum)}<small>g</small></span></div>
+  return`<details class="cl"><summary><span>Måltidsplan til carb loading</span><em>${r10(sum)} g</em></summary><div class="ch" style="margin:12px 0 6px"><div><h3>Carb loading ${dayB?'– '+esc(dayB):'– dagen før'}</h3><p class="note" style="margin-top:2px">Mål: ${r10(kg*CL.lo)}–${r10(kg*CL.hi)} g kulhydrat (${CL.lo}–${CL.hi} g/kg${t.mins>=90?', gerne fra 36–48 t før start':''}). Planen her giver ca. ${r10(sum)} g.</p></div><span class="clbig">${r10(sum)}<small>g</small></span></div>
     <div class="clm">${meals.map(m=>`<div class="clr"><div><b>${m.n}</b><span>kl. ${m.tm}</span></div><p>${m.out.join(' + ')}</p><em>${m.tot} g</em></div>`).join('')}</div>
     <ul class="cltips"><li><b>Lidt fibre og fedt:</b> hvidt brød, pasta og ris frem for fuldkorn, grønt og fedt kød – så der er plads til kulhydraterne, og maven er rolig.</li>
     <li><b>Protein som normalt</b>, og drik jævnt hele dagen (urinen lys gul). Lidt ekstra salt er fint.</li>
     <li><b>Vægten stiger 1–2 kg</b> – det er glykogen og bundet vand, helt som det skal være.</li>
     <li><b>Spis kendt mad.</b> Prøv dagen af før et vigtigt løb, fx før en lang træningstur.</li></ul>
-    <p class="note">Kilde: ACSM, Academy of Nutrition and Dietetics &amp; Dietitians of Canada 2016 (10–12 g/kg/dag i 36–48 t før indsatser over 90 min; 7–12 g/kg dagen før kortere). Mængderne er cirkatal.</p></div>`;
+    <p class="note">Kilde: ACSM, Academy of Nutrition and Dietetics &amp; Dietitians of Canada 2016 (10–12 g/kg/dag i 36–48 t før indsatser over 90 min; 7–12 g/kg dagen før kortere). Mængderne er cirkatal.</p></details>`;
 }
 document.querySelector('.rext').addEventListener('click',()=>{const d=document.querySelector('details.rman');if(d)d.open=true;$('raceMsg').textContent='Fandt du løbet hos DCU? Skriv navn, dato og distance herunder.'});
 window.addEventListener('vyro:powermore',()=>loadPower(false));
