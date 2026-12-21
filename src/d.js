@@ -203,7 +203,7 @@ function rwSlides(){
   const s=rw.st,y=rw.year,dayN=Math.round((Math.min(new Date(),new Date(y,11,31))-new Date(y,0,1))/864e5)+1;
   const top=s.mon.indexOf(Math.max(...s.mon)),fav=s.wd.indexOf(Math.max(...s.wd)),mx=Math.max(1,...s.mon),P=pmc(),now=stOk?P[today]:null;
   const out=[
-    {bg:'linear-gradient(160deg,#2a0f1e,#0b0f13 60%)',h:`<p class="rwk" style="color:#ff7aa8">Vyro Rewind</p><div class="rwbig">${y}</div><p class="rwh">Dit år i sadlen</p><p class="rwp">${s.n} aktiviteter. Lad os spole tilbage.</p>`},
+    {bg:'linear-gradient(160deg,#2a0f1e,#0b0f13 60%)',h:`<p class="rwk" style="color:#ff7aa8">VeloFeed Rewind</p><div class="rwbig">${y}</div><p class="rwh">Dit år i sadlen</p><p class="rwp">${s.n} aktiviteter. Lad os spole tilbage.</p>`},
     {bg:'linear-gradient(160deg,#0d2a1f,#0b0f13 65%)',h:`<p class="rwk" style="color:var(--go)">Tid</p><div class="rwbig">${n0(s.h)}<small>timer</small></div><p class="rwp">Fordelt på <b>${s.days}</b> aktive dage ud af ${dayN}. Det er ${dec(s.h/Math.max(1,dayN/7))} timer om ugen i snit.</p>`},
     {bg:'linear-gradient(160deg,#0c2033,#0b0f13 65%)',h:`<p class="rwk" style="color:var(--water)">Distance</p><div class="rwbig">${n0(s.km)}<small>km</small></div><p class="rwp">${dec(s.km/40075*100)} % af vejen rundt om Jorden.</p>${s.elev?`<div class="rwfacts"><div><b>${n0(s.elev)}</b><span>højdemeter</span></div><div><b>${dec(s.elev/1600)}×</b><span>Mont Ventoux fra Bédoin (ca. 1.600 hm)</span></div></div>`:''}`},
     {bg:'linear-gradient(160deg,#2b1d06,#0b0f13 65%)',h:`<p class="rwk" style="color:var(--easy)">Måned for måned</p><p class="rwh">${MON[top].replace(/^./,c=>c.toUpperCase())} var din største måned</p><p class="rwp">${dec(s.mon[top])} timer på ${MON[top]}.</p><div class="rwmon">${s.mon.map((h,i)=>`<div class="${i==top?'top':''}"><i style="height:${h/mx*100}%;animation-delay:${i*.05}s"></i>${MON[i][0].toUpperCase()}</div>`).join('')}</div>`}];
@@ -211,7 +211,7 @@ function rwSlides(){
   if(s.long)out.push({bg:'linear-gradient(160deg,#1f1238,#0b0f13 65%)',h:`<p class="rwk" style="color:var(--violet)">Årets største dag</p><p class="rwh">${esc(s.long.name)}</p><div class="rwfacts"><div><b>${dec(s.long.km)}</b><span>km</span></div><div><b>${hm(s.long.mins)}</b><span>timer</span></div></div><p class="rwp">${esc(fmtLong(s.long.date))}.${s.hard&&s.hard.name!=s.long.name?` Hårdeste pas: <b>${esc(s.hard.name)}</b> med ${s.hard.re} i relative effort.`:''}</p>`});
   out.push({bg:'linear-gradient(160deg,#2a0f14,#0b0f13 65%)',h:`<p class="rwk" style="color:var(--rest)">Din rytme</p><p class="rwh">Du er en ${WD[fav]}srytter</p><div class="rwfacts"><div><b>${s.streak}</b><span>dage i træk – længste stime</span></div><div><b>${n0(s.kcal)}</b><span>kalorier forbrændt</span></div>${s.pr?`<div><b>${n0(s.pr)}</b><span>personlige rekorder</span></div>`:''}${s.kudos?`<div><b>${n0(s.kudos)}</b><span>kudos</span></div>`:''}</div>`});
   const ss=season();
-  out.push({bg:'linear-gradient(160deg,#0d2a1f,#2a0f1e)',h:`<p class="rwk" style="color:var(--go)">Næste kapitel</p><p class="rwh">${esc(ss.title)}</p>${now?`<div class="rwfacts"><div><b>${Math.round(now.ctl)}</b><span>fitness i dag</span></div><div><b>${esc(trainStatus(P)[0])}</b><span>træningsstatus</span></div></div>`:''}<p class="rwp">Du er i fasen <b>${esc(ss.cur.n)}</b>. Vyro sørger for resten.</p>`});
+  out.push({bg:'linear-gradient(160deg,#0d2a1f,#2a0f1e)',h:`<p class="rwk" style="color:var(--go)">Næste kapitel</p><p class="rwh">${esc(ss.title)}</p>${now?`<div class="rwfacts"><div><b>${Math.round(now.ctl)}</b><span>fitness i dag</span></div><div><b>${esc(trainStatus(P)[0])}</b><span>træningsstatus</span></div></div>`:''}<p class="rwp">Du er i fasen <b>${esc(ss.cur.n)}</b>. VeloFeed sørger for resten.</p>`});
   return out;
 }
 function rwShow(i){
@@ -223,7 +223,7 @@ function rwShow(i){
 async function openRewind(){
   if(!rw||rw.year!=rwYear()){
     $('rwGo').textContent='Henter dit år …';$('rwGo').disabled=true;
-    try{await loadRewind(false)}catch(e){$('rwGo').disabled=false;$('rwGo').textContent='Se dit Rewind';$('rwUpd').textContent=e&&e.code=='nomcp'?'Kræver Strava – åbn Vyro i Claude':errText('Strava',e);location.hash='#profil';return}
+    try{await loadRewind(false)}catch(e){$('rwGo').disabled=false;$('rwGo').textContent='Se dit Rewind';$('rwUpd').textContent=e&&e.code=='nomcp'?'Kræver Strava – åbn VeloFeed i Claude':errText('Strava',e);location.hash='#profil';return}
     $('rwGo').disabled=false;$('rwGo').textContent='Se dit Rewind';
   }
   if(!rw.st.n){$('rwUpd').textContent=`Ingen aktiviteter på Strava i ${rw.year}.`;return}
@@ -231,7 +231,7 @@ async function openRewind(){
 }
 function closeRewind(){clearTimeout(rwT);$('rw').hidden=true;document.body.style.overflow=''}
 $('rwGo').addEventListener('click',openRewind);$('rwTop').addEventListener('click',openRewind);
-$('rwRef').addEventListener('click',async()=>{$('rwRef').disabled=true;$('rwUpd').textContent='Henter …';try{await loadRewind(true)}catch(e){$('rwUpd').textContent=e&&e.code=='nomcp'?'Kræver Strava – åbn Vyro i Claude':errText('Strava',e)}$('rwRef').disabled=false});
+$('rwRef').addEventListener('click',async()=>{$('rwRef').disabled=true;$('rwUpd').textContent='Henter …';try{await loadRewind(true)}catch(e){$('rwUpd').textContent=e&&e.code=='nomcp'?'Kræver Strava – åbn VeloFeed i Claude':errText('Strava',e)}$('rwRef').disabled=false});
 $('rwX').addEventListener('click',closeRewind);
 $('rwNext').addEventListener('click',()=>rwI<rwS.length-1?rwShow(rwI+1):closeRewind());
 $('rwPrev').addEventListener('click',()=>rwShow(Math.max(0,rwI-1)));
@@ -259,16 +259,16 @@ function ctxText(){
   if(r)L.push(`Readiness i dag: ${r.total}/100 → ${TXT[r.v][0]}. Faktorer: ${r.parts.map(x=>x.k+' '+Math.round(x.s)).join(', ')}.`);
   const g=Object.keys(garmin).sort().slice(-7);if(g.length)L.push('Garmin seneste dage: '+g.map(k=>`${k}: søvn ${garmin[k].sleep??'-'} t, HRV ${garmin[k].hrv??'-'}, hvilepuls ${garmin[k].rhr??'-'}`).join('; ')+'.');else L.push('Garmin-data (søvn/HRV) er ikke tilgængelige.');
   const s=season();L.push(`Sæsonplan: ${s.title}. Nuværende fase: ${s.cur.n} (${fmtD(s.cur.from)}–${fmtD(s.cur.to)}): ${s.cur.txt}`);
-  if(r){const w=woFor(r.v);L.push(`Dagens foreslåede pas i Vyro: ${w.n} – ${w.why}`)}
+  if(r){const w=woFor(r.v);L.push(`Dagens foreslåede pas i VeloFeed: ${w.n} – ${w.why}`)}
   if(acts.length)L.push('Seneste aktiviteter: '+acts.slice(0,12).map(a=>`${a.date} ${a.name} (${a.sport}, ${Math.round(a.mins)} min${a.km?', '+dec(a.km)+' km':''}, effort ${a.re})`).join('; ')+'.');
   if(planned.length)L.push('Planlagt i Garmin: '+planned.map(x=>`${x.date} ${x.title}`).join('; ')+'.');
-  L.push('Vyros kalender de næste 14 dage: '+Array.from({length:14},(_,i)=>dkey(ago(-1-i))).map(k=>{const D=calDay(k);return`${k} (${['søn','man','tir','ons','tor','fre','lør'][parseKey(k).getDay()]}): ${D.w?D.w.n:'-'}${D.w&&D.w.moved?' [flyttet]':''}`}).join('; ')+'.');
+  L.push('VeloFeeds kalender de næste 14 dage: '+Array.from({length:14},(_,i)=>dkey(ago(-1-i))).map(k=>{const D=calDay(k);return`${k} (${['søn','man','tir','ons','tor','fre','lør'][parseKey(k).getDay()]}): ${D.w?D.w.n:'-'}${D.w&&D.w.moved?' [flyttet]':''}`}).join('; ')+'.');
   const up=races.filter(r=>!r.date||r.date>=today).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
   if(up.length)L.push('Kommende løb: '+up.map(r=>`${r.name} (${r.route&&r.route.label||''}${r.route&&r.route.elev?', '+r.route.elev+' hm':''}) ${r.date||'dato ukendt'}, prioritet ${prio(r)}`).join('; ')+'.');
   L.push(mem.length?'Hukommelse om atleten: '+mem.map(m=>`[${m.id}] ${m.t}`).join(' | '):'Hukommelse: (tom)');
   return L.join('\n');
 }
-const SYS=`Du er Vyro Coach, en erfaren træner i cykling og udholdenhedssport. Svar på dansk, venligt, kort og konkret (typisk 60-150 ord, punktopstilling når det hjælper). Byg dine råd på atletens data nedenfor og nævn tallene, når de er relevante. Hold dig til anerkendt træningsvidenskab og sig tydeligt, når noget er et skøn. Giv ingen medicinske diagnoser – ved smerter eller sygdom: anbefal læge/fysioterapeut.
+const SYS=`Du er VeloFeed Coach, en erfaren træner i cykling og udholdenhedssport. Svar på dansk, venligt, kort og konkret (typisk 60-150 ord, punktopstilling når det hjælper). Byg dine råd på atletens data nedenfor og nævn tallene, når de er relevante. Hold dig til anerkendt træningsvidenskab og sig tydeligt, når noget er et skøn. Giv ingen medicinske diagnoser – ved smerter eller sygdom: anbefal læge/fysioterapeut.
 Hukommelse: Når atleten fortæller noget varigt om sig selv (mål, løb og datoer, skader, præferencer, tidsbudget, udstyr), så gem det med værktøjet remember som én kort sætning i tredje person. Gem ikke småsnak eller ting, der allerede står i hukommelsen. Beder atleten dig glemme noget, brug forget med id'et.
 Kalender: Kan atleten ikke træne en bestemt dag, eller vil de bytte pas, så brug move_session (bytter passene på to dage, fra i morgen og 4 uger frem). Vælg en passende dag selv, hvis atleten ikke siger hvilken – undgå to hårde pas i træk – og fortæl kort, hvad du har flyttet.
 ATLETENS DATA:
@@ -286,7 +286,7 @@ function renderMem(){
 $('memList').addEventListener('click',e=>{const id=e.target.closest('[data-forget]')?.dataset.forget;if(id)memDel(id)});
 async function ask(q){
   q=q.trim();if(!q||busy)return;
-  if(!sampleAny){$('coachNote').textContent='Coachen virker, når Vyro er åben i Claude.';return}
+  if(!sampleAny){$('coachNote').textContent='Coachen virker, når VeloFeed er åben i Claude.';return}
   busy=true;$('askB').disabled=true;$('q').value='';
   chat.push({r:'u',t:q});const a={r:'a',t:''};chat.push(a);renderChat();
   const hist=chat.slice(0,-1).slice(-12).map(m=>({role:m.r=='u'?'user':'assistant',content:m.t||'…'}));
@@ -296,7 +296,7 @@ async function ask(q){
       execute:async({fact})=>{const m=await memSave(fact);a.mem=(a.mem?a.mem+' · ':'')+m.t;renderChat();return'gemt'}},
     {name:'forget',description:'Slet en kendsgerning fra hukommelsen ud fra dens id.',inputSchema:{type:'object',properties:{id:{type:'string'}},required:['id']},
       execute:async({id})=>{await memDel(id);return'slettet'}},
-    {name:'move_session',description:'Byt de planlagte pas på to dage i Vyros kalender. Datoer som YYYY-MM-DD, fra i morgen og højst 4 uger frem. Løbsdage kan ikke flyttes.',inputSchema:{type:'object',properties:{from:{type:'string'},to:{type:'string'}},required:['from','to']},
+    {name:'move_session',description:'Byt de planlagte pas på to dage i VeloFeeds kalender. Datoer som YYYY-MM-DD, fra i morgen og højst 4 uger frem. Løbsdage kan ikke flyttes.',inputSchema:{type:'object',properties:{from:{type:'string'},to:{type:'string'}},required:['from','to']},
       execute:async({from,to})=>{const r=moveSession(String(from),String(to));if(/^Flyttet/.test(r)){a.cal=1;renderChat()}return r}}];
   try{
     const r=await sampleAny(hist,{cache:false,tools,onText:({text})=>{a.t=text;renderChat()}});
@@ -425,7 +425,7 @@ function raceTrip(rc){
 }
 async function findRace(q){
   q=q.trim();if(!q)return;
-  if(!sampleAny){$('raceMsg').textContent='Søgning virker, når Vyro er åben i Claude.';return}
+  if(!sampleAny){$('raceMsg').textContent='Søgning virker, når VeloFeed er åben i Claude.';return}
   let web=false;try{const l=await sampleAny.limits();web=!!(l&&l.webSearch)}catch(e){}
   $('raceB').disabled=true;$('raceMsg').textContent='Søger efter løbet …';$('raceRes').innerHTML='';
   const prompt=`Find det kommende motionsløb/løb "${q}" (cykling eller løb, typisk i Danmark). Returnér KUN JSON:
@@ -475,7 +475,7 @@ function renderRaces(){
   const inD=n=>n==0?'i dag':n<0?'i går':n>=14?`om ${Math.floor(n/7)} uger (${n} dage)`:'om '+n+' dage';
   const T=parseKey(today),cnt=r=>{const dt=r.date?parseKey(r.date):null;return dt?Math.round((dt-T)/864e5):null};
   const nx=up.find(r=>r.date),nn=nx?cnt(nx):null;
-  const sub=up.length?(nx?`Næste: ${esc(nx.name)} · ${inD(nn)}`:`${up.length} løb uden dato`):'Tilføj dine løb, så planlægger Vyro træningen frem mod dem.';
+  const sub=up.length?(nx?`Næste: ${esc(nx.name)} · ${inD(nn)}`:`${up.length} løb uden dato`):'Tilføj dine løb, så planlægger VeloFeed træningen frem mod dem.';
   el.innerHTML=`<button type="button" class="rtab" id="raceTab" aria-expanded="${racesOpen}" aria-controls="raceBody"><span class="rtt"><span class="rth">Mine løb${up.length?`<i class="rcn">${up.length}</i>`:''}</span><span class="rts">${sub}</span></span></button>
   <div class="rbody" id="raceBody"${racesOpen?'':' hidden'}>`+
     (up.length?`<div class="rl">${up.map(r=>{const dt=r.date?parseKey(r.date):null,n=cnt(r),P=prio(r),rt=r.route||{},o=raceOpen==r.id;

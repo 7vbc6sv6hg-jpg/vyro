@@ -23,4 +23,4 @@ http.createServer(async (req, res) => {
     res.setHeader('Content-Type', types[path.extname(f)] || 'application/octet-stream');
     fs.createReadStream(f).pipe(res);
   } catch (e) { console.error(e); res.statusCode = 500; res.end('Serverfejl'); }
-}).listen(port, () => console.log('Vyro kører på http://localhost:' + port));
+}).listen(port, () => console.log('VeloFeed kører på http://localhost:' + port));

@@ -1,4 +1,4 @@
-// Sender brugeren til Strava for at give Vyro adgang.
+// Sender brugeren til Strava for at give VeloFeed adgang.
 import crypto from 'node:crypto';
 import { STRAVA, origin, setCookie, redirect } from '../_lib.js';
 export default function handler(req, res) {

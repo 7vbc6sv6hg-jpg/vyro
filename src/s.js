@@ -1,6 +1,6 @@
 
 /* ---------- VENNER ---------- */
-// Deler kun Vyros egne ting (løb, sæsonfase, dagens pas) – aldrig Strava-data.
+// Deler kun VeloFeeds egne ting (løb, sæsonfase, dagens pas) – aldrig Strava-data.
 const CODE_ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 let social=null,soc={ready:false,me:null,friends:[],err:'',busy:false},socSent='',socT=0;
 const socShare=()=>ls.get('vyro.share',{races:true,plan:true,today:true});

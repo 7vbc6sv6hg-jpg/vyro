@@ -39,7 +39,7 @@ export default async function handler(req, res) {
   json(res, 400, { code: 'bad_request' });
 }
 
-// Sletter alt, Vyro har gemt om brugeren: synkroniserede data, samtykke, venneprofil og venneliste.
+// Sletter alt, VeloFeed har gemt om brugeren: synkroniserede data, samtykke, venneprofil og venneliste.
 export async function deleteAll(aid) {
   const p = JSON.parse(await redis('GET', 'p:' + aid) || 'null');
   await pipeline([...accountKeys(aid).map(k => ['DEL', k]), ['DEL', 'p:' + aid], ['DEL', 'f:' + aid], ...(p && p.code ? [['DEL', 'c:' + p.code]] : [])]);

@@ -93,7 +93,7 @@ const claudeFake = http.createServer((req, res) => {
     res.end(msg([{ type: 'text', text: '?' }], 'end_turn'));
   });
 });
-// Falsk Upstash Redis (REST): de kommandoer Vyro bruger
+// Falsk Upstash Redis (REST): de kommandoer VeloFeed bruger
 const kv = new Map(), sets = new Map(), hashes = new Map();
 const rcmd = ([c, ...a]) => {
   c = c.toUpperCase();
@@ -230,7 +230,7 @@ try {
   const bad = await ctx.request.get('http://localhost:3100/api/strava/callback?code=x&state=forkert&scope=read,activity:read_all', { maxRedirects: 0 });
   ok(bad.headers().location == '/?strava=fejl-state#profil' && log.token.length == n0, 'Forkert state afvises (CSRF)', bad.headers().location);
   const bp = await ctx.newPage(); await bp.goto('http://localhost:3100/?strava=fejl-noegle#profil'); await bp.waitForTimeout(500);
-  ok(/afviste Vyros nøgle/.test(await bp.textContent('#stConnect')), 'Præcis fejlbesked vises til brugeren');
+  ok(/afviste VeloFeeds nøgle/.test(await bp.textContent('#stConnect')), 'Præcis fejlbesked vises til brugeren');
   await ctx.addCookies([{ name: 'vyro_s', value: 'snyd', url: 'http://localhost:3100' }]);
   const r2 = await p.evaluate(() => fetch('/api/strava/data?kind=athlete&r=2').then(r => r.status));
   ok(r2 == 401, 'Falsk cookie afvises', r2);
@@ -265,7 +265,7 @@ try {
   ok(/Kør roligt i dag i zone 2/.test(await p.textContent('#chat')), 'Coach svarer (streamet)', (await p.textContent('#chat')).slice(-80));
   const c1 = ai.calls.find(c => c.body.stream);
   ok(c1 && c1.body.model == 'claude-opus-5-5' && /^(Bearer )?test-key$/.test(c1.key), 'Rigtig model og nøgle fra serveren', c1 && (c1.body.model + ' ' + c1.key));
-  ok(c1 && /Vyro Coach/.test(JSON.stringify(c1.body.system)) && /^ATLETENS DATA:/.test(c1.body.messages[0].content) && /295/.test(c1.body.messages[0].content), 'Serveren ejer prompten; atletens data er med');
+  ok(c1 && /VeloFeed Coach/.test(JSON.stringify(c1.body.system)) && /^ATLETENS DATA:/.test(c1.body.messages[0].content) && /295/.test(c1.body.messages[0].content), 'Serveren ejer prompten; atletens data er med');
   ok(c1 && c1.body.fallbacks == 'default' && /server-side-fallback-2026-07-01/.test(c1.beta || ''), 'Reservemodel ved afslag er slået til');
   ok(c1 && c1.body.tools.every(t => t.eager_input_streaming), 'Værktøjer streames');
   await p.fill('#q', 'Husk at jeg kører Grejsdalsløbet i juni 2027'); await p.click('#askB'); await p.waitForTimeout(1800);
@@ -341,7 +341,7 @@ try {
   ok(fa.found && fa.name == 'Maurten Gel 100' && fa.type == 'gel' && fa.carbs == 25 && fa.sodium == 17 && fa.serving == '1 gel (40 g)', 'Gel omregnes til pr. portion', JSON.stringify(fa));
   const fb = await (await ctx.request.get('http://localhost:3100/api/food?code=5722222222222')).json();
   ok(fb.type == 'drink' && fb.carbs == 80 && fb.sodium == 200 && fb.ml == 500, 'Drik: salt omregnes til natrium', JSON.stringify(fb));
-  ok(/^Vyro\/1\.0/.test(offLog[0] && offLog[0].ua || ''), 'Sender Vyros egen User-Agent', offLog[0] && offLog[0].ua);
+  ok(/^VeloFeed\/1\.0/.test(offLog[0] && offLog[0].ua || ''), 'Sender VeloFeeds egen User-Agent', offLog[0] && offLog[0].ua);
   const offN = offLog.length; await ctx.request.get('http://localhost:3100/api/food?code=5711111111111');
   ok(offLog.length == offN && kv.has('food:5711111111111'), 'Opslag gemmes i cache');
   const bad = await ctx.request.get('http://localhost:3100/api/food?code=12;DROP');

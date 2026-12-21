@@ -1,4 +1,4 @@
-// Testdata til Vyro: erstatter window.claude (Strava, athletedata, sample) med faste svar.
+// Testdata til VeloFeed: erstatter window.claude (Strava, athletedata, sample) med faste svar.
 // Kører i browseren via page.addInitScript(mock, scenario).
 module.exports = function mock(sc) {
   if (!sessionStorage.getItem('vyroTest')) { localStorage.clear(); sessionStorage.setItem('vyroTest', '1'); }

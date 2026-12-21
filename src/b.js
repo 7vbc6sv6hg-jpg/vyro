@@ -178,7 +178,7 @@ function renderToday(){
     $('score').textContent='–';$('verdict').style.color='';$('factors').innerHTML='';arc.style.strokeDashoffset=540.35;
     const waiting=gaState=='loading'&&!stOk;
     $('verdict').textContent=waiting?'Henter data …':'Ingen data endnu';
-    $('rec').textContent=waiting?'Vyro henter din træning fra Strava og Zwift og din søvn og HRV fra Garmin.':'Forbind Strava (se Profil), så beregnes din readiness automatisk hver dag.';
+    $('rec').textContent=waiting?'VeloFeed henter din træning fra Strava og Zwift og din søvn og HRV fra Garmin.':'Forbind Strava (se Profil), så beregnes din readiness automatisk hver dag.';
   }else{
     const c=HEX[r.v];
     $('score').textContent=r.total;$('verdict').textContent=TXT[r.v][0];$('verdict').style.color=c;

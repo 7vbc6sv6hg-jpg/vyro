@@ -1,5 +1,5 @@
 // Venner: hver bruger (Strava-login) kan have en venneprofil med en kode, som andre kan følge.
-// Der gemmes kun det, brugeren selv vælger at dele fra Vyro (løb, sæsonfase, dagens pas) – aldrig Strava-data.
+// Der gemmes kun det, brugeren selv vælger at dele fra VeloFeed (løb, sæsonfase, dagens pas) – aldrig Strava-data.
 // Nøgler: p:<atlet-id> = profil (JSON), c:<kode> = atlet-id, f:<atlet-id> = sæt af koder, man følger.
 import crypto from 'node:crypto';
 import { session, json, notJson } from './_lib.js';

@@ -1,4 +1,4 @@
-// Webversion: oversætter appens dataopkald til Vyros egen server (/api/strava/..., /api/icu) og importerede filer.
+// Webversion: oversætter appens dataopkald til VeloFeeds egen server (/api/strava/..., /api/icu) og importerede filer.
 // Appen er skrevet til Claude-forbindelser; denne bro giver samme svarformat.
 // Kilder: Strava, Intervals.icu (Garmin, Wahoo, COROS, Polar, Suunto …) og .fit/Strava-arkiv importeret på telefonen.
 (function () {
@@ -21,7 +21,7 @@
     connected = true; hideConnect();
     return body;
   }
-  // Intervals.icu via Vyros server (nøglen ligger krypteret i login-cookien)
+  // Intervals.icu via VeloFeeds server (nøglen ligger krypteret i login-cookien)
   async function icu(params, refresh) {
     await gate;
     if (!prov.icu) throw { code: 'held_export', message: 'Intervals.icu er ikke forbundet' };
@@ -91,7 +91,7 @@
   };
 
   /* ---------- Kraftkurve ud fra wattdata ----------
-     Vyro analyserer turene én ad gangen (Strava tillader ca. 100 kald pr. 15 min) og husker resultatet,
+     VeloFeed analyserer turene én ad gangen (Strava tillader ca. 100 kald pr. 15 min) og husker resultatet,
      så historikken fyldes op over de første besøg. Ture med højest vægtet watt analyseres først. */
   const DUR = { GreatestPower5s: 5, GreatestPower30s: 30, GreatestPower1min: 60, GreatestPower5min: 300, GreatestPower10min: 600, GreatestPower20min: 1200, GreatestPower30min: 1800, GreatestPower1hr: 3600 };
   const LS = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -165,10 +165,10 @@
     if (!p) { p = document.createElement('p'); p.id = 'pwProg'; p.className = 'note'; p.style.marginTop = '10px'; anchor.after(p); }
     p.hidden = done >= tot;
     const min = Math.ceil((tot - done) / BUDGET) * 5;
-    p.textContent = `Vyro har analyseret ${done} af ${tot} ture med watt fra de sidste 3 år. ` + (paused ? 'Strava beder os vente lidt – resten hentes, næste gang du åbner appen.' : `Resten hentes automatisk, mens appen er åben (ca. ${min} min).`);
+    p.textContent = `VeloFeed har analyseret ${done} af ${tot} ture med watt fra de sidste 3 år. ` + (paused ? 'Strava beder os vente lidt – resten hentes, næste gang du åbner appen.' : `Resten hentes automatisk, mens appen er åben (ca. ${min} min).`);
   }
 
-  /* ---------- AI: coach, løbssøgning og scanning via Vyros server ---------- */
+  /* ---------- AI: coach, løbssøgning og scanning via VeloFeeds server ---------- */
   async function post(url, body) {
     await gate;
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
@@ -224,7 +224,7 @@
   };
   sample.limits = async () => ({ images: true, webSearch: true });
 
-  /* ---------- Venner (Vyros egen server) ---------- */
+  /* ---------- Venner (VeloFeeds egen server) ---------- */
   async function soc(method, body) {
     await gate;
     const r = await fetch('/api/social', { method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -240,7 +240,7 @@
     unfollow: id => soc('POST', { action: 'unfollow', id })
   };
 
-  /* ---------- Stregkoder (Open Food Facts via Vyros server) ---------- */
+  /* ---------- Stregkoder (Open Food Facts via VeloFeeds server) ---------- */
   const food = {
     lookup: async code => {
       await gate;
@@ -250,7 +250,7 @@
       if (!r.ok) throw { code: 'upstream_error' };
       return r.json();
     },
-    // Telefonens egen stregkodelæser, hvis den findes (Android/Chrome) – ellers Vyros egen (iPhone/Safari).
+    // Telefonens egen stregkodelæser, hvis den findes (Android/Chrome) – ellers VeloFeeds egen (iPhone/Safari).
     detector: async () => {
       const F = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
       try { if ('BarcodeDetector' in window && (await window.BarcodeDetector.getSupportedFormats()).includes('ean_13')) return new window.BarcodeDetector({ formats: F }); } catch {}
@@ -268,7 +268,7 @@
     b.id = 'stConnect';
     b.setAttribute('role', 'region');
     b.setAttribute('aria-label', 'Forbind din træning');
-    b.innerHTML = '<div><b>Forbind din træning</b><span>Vyro henter dine ture, FTP, vægt og zoner – intet at udfylde.</span></div><div class="stc"><a href="/api/strava/login">Forbind med Strava</a><a href="#profil" class="alt" id="stAlt">Garmin, Wahoo m.fl.</a></div>';
+    b.innerHTML = '<div><b>Forbind din træning</b><span>VeloFeed henter dine ture, FTP, vægt og zoner – intet at udfylde.</span></div><div class="stc"><a href="/api/strava/login">Forbind med Strava</a><a href="#profil" class="alt" id="stAlt">Garmin, Wahoo m.fl.</a></div>';
     if (icuOauth) b.querySelector('#stAlt').href = '/api/icu/login';
     b.querySelector('#stAlt').addEventListener('click', () => icuOauth || setTimeout(() => { const c = document.querySelector('[data-jconn]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80));
     const st = document.createElement('style');
@@ -283,7 +283,7 @@
   // Besked efter login-forsøg
   const q = new URLSearchParams(location.search).get('strava');
   if (q) {
-    const msg = { afvist: 'Du afviste adgang til Strava.', fejl: 'Forbindelsen til Strava mislykkedes – prøv igen.', 'fejl-state': 'Forbindelsen til Strava mislykkedes (login udløb eller startede på en anden adresse) – prøv igen fra samme side.', 'fejl-noegle': 'Forbindelsen til Strava mislykkedes: Strava afviste Vyros nøgle. Tjek STRAVA_CLIENT_ID og STRAVA_CLIENT_SECRET i Vercel.', 'fejl-session': 'Forbindelsen til Strava mislykkedes: SESSION_SECRET i Vercel mangler eller er for kort (mindst 32 tegn).', 'mangler-adgang': 'Vyro skal have adgang til dine aktiviteter – sæt flueben ved aktiviteter, når Strava spørger.' }[q];
+    const msg = { afvist: 'Du afviste adgang til Strava.', fejl: 'Forbindelsen til Strava mislykkedes – prøv igen.', 'fejl-state': 'Forbindelsen til Strava mislykkedes (login udløb eller startede på en anden adresse) – prøv igen fra samme side.', 'fejl-noegle': 'Forbindelsen til Strava mislykkedes: Strava afviste VeloFeeds nøgle. Tjek STRAVA_CLIENT_ID og STRAVA_CLIENT_SECRET i Vercel.', 'fejl-session': 'Forbindelsen til Strava mislykkedes: SESSION_SECRET i Vercel mangler eller er for kort (mindst 32 tegn).', 'mangler-adgang': 'VeloFeed skal have adgang til dine aktiviteter – sæt flueben ved aktiviteter, når Strava spørger.' }[q];
     addEventListener('DOMContentLoaded', () => { if (msg) { const b = bar(); b.querySelector('span').textContent = msg; } history.replaceState(null, '', location.pathname + location.hash); });
   }
   const qi = new URLSearchParams(location.search).get('icu');
@@ -340,10 +340,10 @@
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const w = document.createElement('div'); w.className = 'vco'; w.id = 'vco'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-labelledby', 'vcH');
     w.innerHTML = '<div class="vcb"><h2 id="vcH">' + (manage ? 'Konto og samtykke' : 'Før vi går i gang') + '</h2>'
-      + '<p>Vyro bruger din træning til at lave dagens pas og din fuelplan. Dine løb, produkter og indstillinger gemmes under din konto (Upstash, Frankfurt), så de følger med til en ny telefon. Data fra Strava og Intervals.icu gemmes ikke på serveren, og importerede filer bliver på din telefon.</p>'
+      + '<p>VeloFeed bruger din træning til at lave dagens pas og din fuelplan. Dine løb, produkter og indstillinger gemmes under din konto (Upstash, Frankfurt), så de følger med til en ny telefon. Data fra Strava og Intervals.icu gemmes ikke på serveren, og importerede filer bliver på din telefon.</p>'
       + (manage ? '' : '<label><input type="checkbox" id="vcT"><span>Jeg er mindst 15 år og accepterer <a href="/vilkaar" target="_blank" rel="noopener">vilkårene</a> og <a href="/privatliv" target="_blank" rel="noopener">privatlivspolitikken</a>. <span class="req">Påkrævet</span></span></label>'
-      + '<label><input type="checkbox" id="vcH2"><span>Jeg giver udtrykkeligt samtykke til, at Vyro behandler mine helbredsoplysninger – vægt, puls og pulszoner, watt og (når dit ur er forbundet via Intervals.icu) søvn, HRV og hvilepuls – for at lave træning og fuelplan. <span class="req">Påkrævet</span><small>GDPR art. 9, stk. 2, litra a. Du kan til enhver tid trække det tilbage ved at slette kontoen.</small></span></label>')
-      + '<label><input type="checkbox" id="vcA"' + (consent && consent.ai ? ' checked' : '') + '><span>AI-coach, løbssøgning og billedscanning <small>Dine beskeder, billeder og et kort resumé af din træning sendes til Anthropic (Claude, USA) – uden navn og e-mail – og bruges ikke til at træne AI. Valgfrit: uden dette virker resten af Vyro stadig.</small></span></label>'
+      + '<label><input type="checkbox" id="vcH2"><span>Jeg giver udtrykkeligt samtykke til, at VeloFeed behandler mine helbredsoplysninger – vægt, puls og pulszoner, watt og (når dit ur er forbundet via Intervals.icu) søvn, HRV og hvilepuls – for at lave træning og fuelplan. <span class="req">Påkrævet</span><small>GDPR art. 9, stk. 2, litra a. Du kan til enhver tid trække det tilbage ved at slette kontoen.</small></span></label>')
+      + '<label><input type="checkbox" id="vcA"' + (consent && consent.ai ? ' checked' : '') + '><span>AI-coach, løbssøgning og billedscanning <small>Dine beskeder, billeder og et kort resumé af din træning sendes til Anthropic (Claude, USA) – uden navn og e-mail – og bruges ikke til at træne AI. Valgfrit: uden dette virker resten af VeloFeed stadig.</small></span></label>'
       + '<button type="button" id="vcOk"' + (manage ? '' : ' disabled') + '>' + (manage ? 'Gem' : 'Fortsæt') + '</button><p class="msg" id="vcMsg" aria-live="polite"></p>'
       + (manage ? '<button type="button" class="sec" id="vcOut">Log ud</button><button type="button" class="dng" id="vcDel">Slet konto og alle data</button><button type="button" class="sec" id="vcX">Luk</button>'
         : '<button type="button" class="sec" id="vcNo">Nej tak – afbryd forbindelsen</button>') + '</div>';
@@ -363,7 +363,7 @@
       $('vcX').addEventListener('click', close);
       $('vcOut').addEventListener('click', async () => { await push(); await fetch('/api/account', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'signout' }) }).catch(() => {}); wipe(); location.href = '/#profil'; location.reload(); });
       $('vcDel').addEventListener('click', async () => {
-        if (!confirm('Slet din Vyro-konto? Dine løb, produkter, venner og samtykke slettes på serveren, forbindelserne afbrydes, og importerede filer fjernes fra telefonen. Det kan ikke fortrydes.')) return;
+        if (!confirm('Slet din VeloFeed-konto? Dine løb, produkter, venner og samtykke slettes på serveren, forbindelserne afbrydes, og importerede filer fjernes fra telefonen. Det kan ikke fortrydes.')) return;
         await fetch('/api/account', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete' }) }).catch(() => {});
         wipe();
         location.href = '/#profil'; location.reload();
@@ -399,7 +399,7 @@
       + '<div class="cn"><div class="ic" style="background:#e8eef3">' + ICON.icu + '</div><div><strong>Intervals.icu</strong><p>Garmin, Wahoo, COROS, Polar, Suunto: ture, watt, søvn og HRV</p></div><span class="badge' + (prov.icu ? ' ok' : '') + '" id="cnIc">' + (prov.icu ? 'Forbundet' : 'Ikke forbundet') + '</span></div>'
       + '<div class="cn"><div class="ic" style="background:#c9d4dd">' + ICON.file + '</div><div><strong>Importér filer</strong><p>.fit-filer eller hele dit Strava-arkiv (.zip)</p></div><span class="badge' + (n ? ' ok' : '') + '" id="cnImp">' + (n ? n + ' ture' : 'Ingen') + '</span></div></div>'
       + (prov.icu
-        ? '<div class="vcx"><p>Vyro henter dine ture, watt, FTP, zoner, søvn, HRV og hvilepuls fra Intervals.icu. Nøglen ligger krypteret i din login-cookie og gemmes ikke i databasen.</p><div class="row"><button type="button" class="ghost" id="icuOff">Afbryd Intervals.icu</button></div><p class="msg" id="icuMsg" aria-live="polite"></p></div>'
+        ? '<div class="vcx"><p>VeloFeed henter dine ture, watt, FTP, zoner, søvn, HRV og hvilepuls fra Intervals.icu. Nøglen ligger krypteret i din login-cookie og gemmes ikke i databasen.</p><div class="row"><button type="button" class="ghost" id="icuOff">Afbryd Intervals.icu</button></div><p class="msg" id="icuMsg" aria-live="polite"></p></div>'
         : '<div class="vcx" id="icuBox">' + (icuOauth
             ? '<a class="vcgo" id="icuGoO" href="/api/icu/login">Forbind Garmin, Wahoo, COROS m.fl.</a><p>Ét tryk: du logger ind hos Intervals.icu (gratis) og trykker "Tillad". Har du ikke en konto, opretter du den undervejs og forbinder dit ur dér.</p>'
             : '<p><b>Garmin, Wahoo, COROS, Polar og Suunto</b> kommer med ét tryk snart. Indtil da kan du forbinde via Intervals.icu nedenfor.</p>')
@@ -409,7 +409,7 @@
           + '<label>Atlet-id (valgfrit, fx i123456)<input type="text" id="icuId" autocomplete="off" spellcheck="false" maxlength="13" inputmode="text"></label>'
           + '<div class="row"><button type="submit" id="icuGo">Forbind</button></div><p class="msg" id="icuMsg" aria-live="polite"></p></form></details></div>')
       + '<details class="vcx" id="impBox"><summary>Importér træningsfiler</summary>'
-      + '<p>Vælg .fit-filer fra dit ur eller cykelcomputer – eller hele dit Strava-arkiv: strava.com → Indstillinger → Min konto → <b>Download eller slet din konto</b> → Anmod om arkiv. Filerne læses på din telefon og sendes ikke til Vyro.</p>'
+      + '<p>Vælg .fit-filer fra dit ur eller cykelcomputer – eller hele dit Strava-arkiv: strava.com → Indstillinger → Min konto → <b>Download eller slet din konto</b> → Anmod om arkiv. Filerne læses på din telefon og sendes ikke til VeloFeed.</p>'
       + '<div class="row"><label class="vcfile">Vælg filer<input type="file" id="impIn" multiple accept=".fit,.gz,.zip,.csv,application/zip,application/gzip"></label>'
       + (n ? '<button type="button" class="ghost" id="impDel">Fjern importerede</button>' : '') + '</div>'
       + '<p class="msg' + (n ? ' ok' : '') + '" id="impMsg" aria-live="polite">' + (n ? esc(n + ' ture importeret · nyeste ' + last) : '') + '</p></details>';
@@ -428,7 +428,7 @@
       }
     });
     if ($('icuOff')) $('icuOff').addEventListener('click', async () => {
-      if (!confirm('Afbryd Intervals.icu? Vyro henter så ikke længere data derfra.' + (prov.strava ? '' : ' Du bliver logget ud – dine løb og indstillinger bliver gemt på kontoen, til du forbinder igen.'))) return;
+      if (!confirm('Afbryd Intervals.icu? VeloFeed henter så ikke længere data derfra.' + (prov.strava ? '' : ' Du bliver logget ud – dine løb og indstillinger bliver gemt på kontoen, til du forbinder igen.'))) return;
       const r = await jpost('/api/icu', { action: 'disconnect' }).catch(() => null), b = r && (await r.json().catch(() => ({})));
       if (b && b.signedOut) { await push(); wipe(); }
       location.reload();

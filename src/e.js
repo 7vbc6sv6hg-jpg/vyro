@@ -53,16 +53,16 @@ $('fbF').addEventListener('submit',e=>{e.preventDefault();const t=$('fbT').value
 if(/[?&]test\b/.test(location.search))window.__vyro={plan,clPlan,fuelLevel,raceTrip,readiness,pmc};
 $('bill').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;const y=b.dataset.b=='y';
   $('bill').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==b));$('prP').textContent=y?'49 kr':'79 kr';$('prN').textContent=y?'599 kr årligt':'faktureres månedligt'});
-$('subGo').addEventListener('click',()=>{$('subMsg').textContent='Betaling er ikke sat op endnu – alt i Pro er åbent, mens Vyro er i test.'});
+$('subGo').addEventListener('click',()=>{$('subMsg').textContent='Betaling er ikke sat op endnu – alt i Pro er åbent, mens VeloFeed er i test.'});
 
 /* ---------- START-GUIDE (første gang) ---------- */
 let onbI=0;
 const ONB=[
-  ()=>({h:'Forbind din træning',t:'Vyro henter dine ture, FTP og zoner automatisk – du skal ikke taste noget.',ok:stOk?'✓ Din træning er forbundet':'',
+  ()=>({h:'Forbind din træning',t:'VeloFeed henter dine ture, FTP og zoner automatisk – du skal ikke taste noget.',ok:stOk?'✓ Din træning er forbundet':'',
     b:stOk?[['Næste','next','primary']]:window.VYRO_WEB?[['Forbind Strava','/api/strava/login','btn'],['Garmin, Wahoo m.fl.','conn','ghost'],['Spring over','next','ghost']]:[['Næste','next','primary']]}),
   ()=>({h:'Scan din første gel',t:'Scan stregkoden eller tag et billede af næringsdeklarationen. Så bygger fuelplanen på dine egne produkter.',ok:prods.length?'✓ Du har '+prods.length+' produkt'+(prods.length>1?'er':'')+' i depotet':'',
     b:[['Scan nu','scan','btn'],['Spring over','next','ghost']]}),
-  ()=>{const r=readiness(today,pmc()),w=r&&woFor(r.v);return{h:'Dit første pas',t:w?'I dag foreslår Vyro: '+w.n+'. Du finder det øverst på I dag – med zoner, watt og fuel.':'Når din træning er forbundet, får du et pas hver dag – tilpasset din form.',b:[['Se dagens pas','done','primary']]}}];
+  ()=>{const r=readiness(today,pmc()),w=r&&woFor(r.v);return{h:'Dit første pas',t:w?'I dag foreslår VeloFeed: '+w.n+'. Du finder det øverst på I dag – med zoner, watt og fuel.':'Når din træning er forbundet, får du et pas hver dag – tilpasset din form.',b:[['Se dagens pas','done','primary']]}}];
 function onbShow(){let w=$('onb');if(!w){w=document.createElement('div');w.id='onb';w.className='onb';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-labelledby','onbH');document.body.append(w)}
   const S=ONB[onbI]();
   w.innerHTML=`<div class="onbc"><div class="onbp">${ONB.map((_,i)=>`<i class="${i<=onbI?'on':''}"></i>`).join('')}</div><small>Trin ${onbI+1} af ${ONB.length}</small><h2 id="onbH">${S.h}</h2><p>${S.t}</p>${S.ok?`<p class="onbok">${S.ok}</p>`:''}<div class="onbb">`+
@@ -84,7 +84,7 @@ function onbMaybe(){const force=/[?&]onb=1\b/.test(location.search);if(!force&&(
 renderProds();renderAll();route();
 (async()=>{try{mcp=await window.claude?.use?.('mcp')}catch(e){}loadAll(false)})();
 setTimeout(onbMaybe,800);
-(async()=>{try{const s=await window.claude?.use?.('sample');if(s){sampleAny=s;$('coachNote').textContent='';const l=await s.limits().catch(()=>null);if(!l||l.images)sampleFn=s}else $('coachNote').textContent='Coachen virker, når Vyro er åben i Claude.'}catch(e){}})();
+(async()=>{try{const s=await window.claude?.use?.('sample');if(s){sampleAny=s;$('coachNote').textContent='';const l=await s.limits().catch(()=>null);if(!l||l.images)sampleFn=s}else $('coachNote').textContent='Coachen virker, når VeloFeed er åben i Claude.'}catch(e){}})();
 (async()=>{
   try{
     const db=await window.claude?.use?.('db');const user=await window.claude?.use?.('user');

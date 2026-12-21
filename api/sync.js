@@ -1,4 +1,4 @@
-// Gemmer brugerens egne Vyro-data under kontoen, så intet går tabt ved ny telefon eller hjemmeskærm.
+// Gemmer brugerens egne VeloFeed-data under kontoen, så intet går tabt ved ny telefon eller hjemmeskærm.
 // GET → { items: { nøgle: { v, t } } }   POST { items: { nøgle: { v, t } } } → gemmer de nøgler, der er nyere end serverens.
 import { session, json, notJson } from './_lib.js';
 import { redis, storeReady } from './_store.js';

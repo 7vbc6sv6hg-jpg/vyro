@@ -1,6 +1,6 @@
 // Intervals.icu: "Log ind med Intervals.icu" (OAuth, ét klik) – eller som reserve brugerens egen API-nøgle.
 // Adgangen ligger krypteret i login-cookien – aldrig i databasen. Data hentes direkte og gemmes ikke på serveren.
-// Miljøvariabler til OAuth: ICU_CLIENT_ID, ICU_CLIENT_SECRET (fra Intervals.icu, når Vyro er godkendt som app).
+// Miljøvariabler til OAuth: ICU_CLIENT_ID, ICU_CLIENT_SECRET (fra Intervals.icu, når VeloFeed er godkendt som app).
 // GET /api/icu/login → Intervals.icu → /api/icu/callback   GET ?kind=config → { oauth }
 // POST { action: 'connect', key, id? } | { action: 'disconnect' }
 // GET ?kind=profile | activities&oldest&newest | curves&year | wellness&days

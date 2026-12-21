@@ -9,7 +9,7 @@ const num = v => { const x = Number(v); return Number.isFinite(x) && x >= 0 ? x 
 const r1 = v => v == null ? null : Math.round(v * 10) / 10;
 const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, n);
 
-// Omregner Open Food Facts' felter til Vyros produkt (værdier pr. portion).
+// Omregner Open Food Facts' felter til VeloFeeds produkt (værdier pr. portion).
 export function mapProduct(p) {
   const n = p.nutriments || {};
   const brand = str(String(p.brands || '').split(',')[0], 40);
@@ -54,7 +54,7 @@ export default async function handler(req, res) {
   if (storeReady()) { try { const c = await redis('GET', key); if (c) return json(res, 200, JSON.parse(c)); } catch {} }
   let out;
   try {
-    const r = await fetch(`${OFF}/api/v2/product/${code}.json?fields=${FIELDS}`, { headers: { 'User-Agent': 'Vyro/1.0 (https://vyro-six-jet.vercel.app)' }, signal: AbortSignal.timeout(8000) });
+    const r = await fetch(`${OFF}/api/v2/product/${code}.json?fields=${FIELDS}`, { headers: { 'User-Agent': 'VeloFeed/1.0 (https://vyro-six-jet.vercel.app)' }, signal: AbortSignal.timeout(8000) });
     if (r.status == 404) out = { found: false };
     else if (!r.ok) return json(res, 502, { code: 'upstream_error' });
     else { const b = await r.json(); out = b && b.status == 1 && b.product ? mapProduct(b.product) : { found: false }; }

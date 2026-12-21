@@ -1,4 +1,4 @@
-// Vyro testpakke. Kør: node test/run.js   (kræver Playwright + Chromium)
+// VeloFeed testpakke. Kør: node test/run.js   (kræver Playwright + Chromium)
 // 1) Beregninger mod facit  2) Scenarier (fuld data, kun løb, ingen FTP/vægt, ingen Garmin, ingen Claude)
 // 3) Layout: ingen vandret scroll på 360/390/768 px  4) Ingen JavaScript-fejl
 const { chromium } = require('playwright');

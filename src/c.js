@@ -144,7 +144,7 @@ function stkCanvas(){
     x.fillStyle='#4fb3ff';x.font=I('500',rh*.26);x.fillText(fit(r.ml,W-420),300,ry+rh*.82)});
   if(n<D.rows.length){x.fillStyle='#93a1ad';x.font=I('500',30);x.fillText(`+ ${D.rows.length-n} mere i appen`,300,top+n*rh+44)}
   x.fillStyle='#eef2f5';x.font=I('700',38);x.fillText(fit(D.tot,W-180),90,H-250);
-  x.fillStyle='#3ddc97';x.font=F('800',44);x.fillText('VYRO',90,H-170);
+  x.fillStyle='#3ddc97';x.font=F('800',44);x.fillText('VELOFEED',90,H-170);
   return c;
 }
 let dlApi=null;(async()=>{try{dlApi=await window.claude?.use?.('downloads')}catch(e){}})();
@@ -185,7 +185,7 @@ Regler: værdier pr. portion, ikke pr. 100 g – omregn hvis portionsstørrelsen
 let sampleFn=null;
 $('scanIn').addEventListener('change',async ev=>{
   const f=ev.target.files[0];ev.target.value='';if(!f)return;
-  if(!sampleFn){$('scanMsg').textContent='Scanning virker, når Vyro er åben i Claude.';return}
+  if(!sampleFn){$('scanMsg').textContent='Scanning virker, når VeloFeed er åben i Claude.';return}
   $('scanMsg').textContent='Læser etiketten …';$('scanBtn').classList.add('busy');
   try{
     const r=await sampleFn.json(SCAN_PROMPT,{images:[await shrink(f)],modelTier:'default'});
@@ -218,7 +218,7 @@ async function bcOpen(){
     bcLoop();
   }catch(e){
     bcStop();$('bcV').hidden=true;
-    $('bcMsg').textContent=e&&e.name=='NotAllowedError'?'Vyro fik ikke lov til at bruge kameraet. Skriv nummeret under stregkoden i stedet, eller giv adgang i telefonens indstillinger.':'Kameraet kunne ikke åbnes. Skriv nummeret under stregkoden i stedet.';
+    $('bcMsg').textContent=e&&e.name=='NotAllowedError'?'VeloFeed fik ikke lov til at bruge kameraet. Skriv nummeret under stregkoden i stedet, eller giv adgang i telefonens indstillinger.':'Kameraet kunne ikke åbnes. Skriv nummeret under stregkoden i stedet.';
     $('bcIn').focus();
   }
 }

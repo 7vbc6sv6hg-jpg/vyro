@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vyro</title>
+<title>VeloFeed</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22vg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ff5d6c%22/%3E%3Cstop%20offset%3D%22.5%22%20stop-color%3D%22%23ffc542%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%233ddc97%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22%23121a21%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2221%22%20fill%3D%22none%22%20stroke%3D%22url%28%23vg%29%22%20stroke-width%3D%225%22/%3E%3Cpath%20d%3D%22M19.9%2014.8L32%2040l12.1-25.2%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%225.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2240%22%20r%3D%224%22%20fill%3D%22%23121a21%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222.4%22/%3E%3C/svg%3E">
-<meta name="claude:search" content="Vyro er en mørk cykel- og løbeapp uden indtastning: henter træning, vægt, FTP og zoner fra Strava og Zwift samt søvn og HRV fra Garmin. Daglig readiness, træningsstatus og fitnesskurve, automatisk sæsonplan med faser, dagens pas med watt- og pulsmål der kan sendes til Zwift eller Garmin, fuel plan med scannede gels og drikke, AI-coach med hukommelse og et årligt Rewind af træningsåret som historie.">
+<meta name="claude:search" content="VeloFeed er en mørk cykel- og løbeapp uden indtastning: henter træning, vægt, FTP og zoner fra Strava og Zwift samt søvn og HRV fra Garmin. Daglig readiness, træningsstatus og fitnesskurve, automatisk sæsonplan med faser, dagens pas med watt- og pulsmål der kan sendes til Zwift eller Garmin, fuel plan med scannede gels og drikke, AI-coach med hukommelse og et årligt Rewind af træningsåret som historie.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -22,7 +22,7 @@ p{margin:0}a{color:var(--water)}
 .wrap{max-width:1200px;margin:0 auto;padding:0 max(16px,4vw)}
 header{position:sticky;top:0;z-index:5;background:rgba(11,15,19,.9);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 header .wrap{display:flex;align-items:center;gap:12px;justify-content:space-between;min-height:64px;flex-wrap:wrap;padding-block:6px}
-.brand{display:flex;align-items:center;gap:10px;font-family:"Barlow Condensed",sans-serif;font-size:30px;font-weight:800;font-style:italic;text-transform:uppercase;letter-spacing:1.5px}
+.brand b{color:var(--fuel);font-weight:inherit}.brand{display:flex;align-items:center;gap:10px;font-family:"Barlow Condensed",sans-serif;font-size:30px;font-weight:800;font-style:italic;text-transform:uppercase;letter-spacing:1.5px}
 nav{display:flex;gap:4px;background:var(--p1);border:1px solid var(--line);border-radius:14px;padding:4px}
 nav a{color:var(--mute);text-decoration:none;font-weight:600;font-size:15px;padding:10px 14px;border-radius:10px;min-height:44px;display:flex;align-items:center}
 nav a[aria-current=page]{background:var(--p2);color:var(--ink)}
@@ -481,7 +481,7 @@ body{padding-bottom:110px}
 </head>
 <body>
 <header><div class="wrap">
-  <div class="brand"><svg width="36" height="36" aria-hidden="true" viewBox="0 0 64 64"><defs><linearGradient id="vg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5d6c"/><stop offset=".5" stop-color="#ffc542"/><stop offset="1" stop-color="#3ddc97"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="#121a21"/><circle cx="32" cy="32" r="21" fill="none" stroke="url(#vg)" stroke-width="5"/><path d="M19.9 14.8L32 40l12.1-25.2" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="40" r="4" fill="#121a21" stroke="#fff" stroke-width="2.4"/></svg>Vyro</div>
+  <div class="brand"><svg width="36" height="36" aria-hidden="true" viewBox="0 0 64 64"><defs><linearGradient id="vg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5d6c"/><stop offset=".5" stop-color="#ffc542"/><stop offset="1" stop-color="#3ddc97"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="#121a21"/><circle cx="32" cy="32" r="21" fill="none" stroke="url(#vg)" stroke-width="5"/><path d="M19.9 14.8L32 40l12.1-25.2" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="40" r="4" fill="#121a21" stroke="#fff" stroke-width="2.4"/></svg><span>Velo<b>Feed</b></span></div>
   <button type="button" class="iconbtn" id="rwTop" aria-label="Se dit Rewind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></button>
 </div></header>
 
@@ -495,7 +495,7 @@ body{padding-bottom:110px}
         <svg viewBox="0 0 200 200"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" id="rg0" stop-color="#3ddc97"/><stop offset="1" id="rg1" stop-color="#4fb3ff"/></linearGradient></defs><circle cx="100" cy="100" r="86" fill="none" stroke="#1a232b" stroke-width="15"/><circle cx="100" cy="100" r="70" fill="none" stroke="#151d24" stroke-width="1"/><circle id="arc" cx="100" cy="100" r="86" fill="none" stroke="url(#rg)" stroke-width="15" stroke-linecap="round" stroke-dasharray="540.35" stroke-dashoffset="540.35"/></svg>
         <div class="c"><span class="num" id="score">–</span><small>readiness</small></div>
       </div>
-      <div><p class="eyebrow" style="color:var(--mute);font-size:17px">Dagens træningspas</p><div class="verdict" id="verdict">Henter data …</div><p class="rec" id="rec">Vyro henter din træning fra Strava og Zwift.</p></div>
+      <div><p class="eyebrow" style="color:var(--mute);font-size:17px">Dagens træningspas</p><div class="verdict" id="verdict">Henter data …</div><p class="rec" id="rec">VeloFeed henter din træning fra Strava og Zwift.</p></div>
     </div>
     <details class="why"><summary><span>Hvorfor?</span><span class="badge" id="stStat">Strava …</span><span class="badge" id="gaStat">Garmin …</span></summary>
       <div class="factors" id="factors"></div><div id="gaBody" style="margin-top:12px"></div>
@@ -569,7 +569,7 @@ body{padding-bottom:110px}
 <section class="view" id="v-fuel">
   <div class="head"><div><h1>Fuel plan</h1><p>Vælg en tur – resten regnes ud for dig.</p></div></div>
   <div class="card racec">
-    <h3>🏁 Kommende løb</h3><p class="note" style="margin-top:4px">Skriv løbets navn – Vyro finder dato, distancer, højdemeter og depoter og laver din fuelplan.</p>
+    <h3>🏁 Kommende løb</h3><p class="note" style="margin-top:4px">Skriv løbets navn – VeloFeed finder dato, distancer, højdemeter og depoter og laver din fuelplan.</p>
     <form class="ask" id="raceF" style="margin-top:12px"><input id="raceQ" type="search" placeholder="Fx Grejsdalsløbet" aria-label="Løbets navn" autocomplete="off" maxlength="80"><button class="primary" id="raceB" type="submit">Find</button></form>
     <p class="note hit" id="raceMsg" aria-live="polite" style="margin-top:8px"></p>
     <div id="raceRes"></div>
@@ -602,13 +602,13 @@ body{padding-bottom:110px}
   <div class="phases" id="phases"></div>
   <div class="card mt rprep" id="racePrep" hidden></div>
   <div class="card mt" data-jdepot>
-    <div class="ch"><div><h2>Mit depot</h2><p class="note" style="margin-top:4px" id="depotNote">Tag et billede af næringsdeklarationen – Vyro aflæser tallene, og planen bruger dine egne produkter.</p></div>
+    <div class="ch"><div><h2>Mit depot</h2><p class="note" style="margin-top:4px" id="depotNote">Tag et billede af næringsdeklarationen – VeloFeed aflæser tallene, og planen bruger dine egne produkter.</p></div>
       <div class="dbtns"><button type="button" class="btn" id="bcBtn" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M3 5h2v14H3zm3 0h1v14H6zm2 0h2v14H8zm3 0h1v14h-1zm3 0h2v14h-2zm3 0h1v14h-1zm2 0h2v14h-2z"/></svg>Stregkode</button>
       <label class="btn" id="scanBtn"><input class="vh" type="file" id="scanIn" accept="image/*" capture="environment">Scan produkt</label></div></div>
     <p class="note hit" id="scanMsg" aria-live="polite"></p>
     <div class="prods" id="prods"></div>
   </div>
-  <details class="card mt src"><summary><h3>Sådan regner Vyro – og kilderne</h3></summary><ul>
+  <details class="card mt src"><summary><h3>Sådan regner VeloFeed – og kilderne</h3></summary><ul>
 <li><b>Kulhydrat under 45 min:</b> ikke nødvendigt. <b>45–75 min:</b> små mængder ved hård indsats. <b>1–2½ t:</b> 30–60 g/t. <b>Over 2½ t:</b> op til 90 g/t med glukose + fruktose. <i>ACSM, Academy of Nutrition and Dietetics &amp; Dietitians of Canada, fælles holdning 2016 (Thomas m.fl.); Jeukendrup, Sports Medicine 2014.</i></li>
 <li><b>Elite (90–120 g/t):</b> professionelle forbrænder mere pr. time og har trænet maven. Mellem 90 og 120 g/t er gevinsten ikke entydigt vist. <i>Hearris m.fl. 2022; Podlogar m.fl. 2022; Viribay m.fl. 2020.</i></li>
 <li><b>Niveau</b> sættes ud fra din træning de sidste 8 uger på Strava: Elite fra 12 t/uge (eller 8 t/uge og mindst 4,5 W/kg), Øvet fra 6 t/uge eller 3,5 W/kg, ellers Motionist.</li>
@@ -656,7 +656,7 @@ body{padding-bottom:110px}
       <p class="note" style="margin-top:12px" id="cnNote"></p>
     </div>
   </div>
-  <a class="card mt subc" href="#abonnement"><div><span class="pro">PRO</span><h3>Vyro Pro</h3><p class="note">Prøveperiode · alt er åbent</p></div><span class="go">Se abonnement ›</span></a>
+  <a class="card mt subc" href="#abonnement"><div><span class="pro">PRO</span><h3>VeloFeed Pro</h3><p class="note">Prøveperiode · alt er åbent</p></div><span class="go">Se abonnement ›</span></a>
   <div class="card mt friends" id="friends"></div>
   <div class="card mt"><div class="ch"><h3>Hukommelse <span class="badge" id="memN">0</span></h3><span class="note">Det coachen husker fra jeres samtaler</span></div><div class="list" id="memList"></div></div>
   <div class="card mt"><div class="ch"><h3>Wattzoner</h3><span class="note" id="pzSrc"></span></div><div id="pz"></div></div>
@@ -684,11 +684,11 @@ body{padding-bottom:110px}
   <form class="ask" id="bcF"><input id="bcIn" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Eller skriv nummeret" aria-label="Stregkodens nummer"><button class="primary" type="submit">Søg</button></form>
   <div id="bcRes"></div>
 </div></div>
-<footer><div class="wrap">Vyro · vejledende værktøj, ikke medicinsk rådgivning. · <button type="button" class="fblink" id="fbOpen">Giv feedback</button> · <a href="https://vyro-six-jet.vercel.app/privatliv" target="_blank" rel="noopener">Privatlivspolitik</a> · <a href="https://vyro-six-jet.vercel.app/vilkaar" target="_blank" rel="noopener">Vilkår</a></div></footer>
+<footer><div class="wrap">VeloFeed · vejledende værktøj, ikke medicinsk rådgivning. · <button type="button" class="fblink" id="fbOpen">Giv feedback</button> · <a href="https://vyro-six-jet.vercel.app/privatliv" target="_blank" rel="noopener">Privatlivspolitik</a> · <a href="https://vyro-six-jet.vercel.app/vilkaar" target="_blank" rel="noopener">Vilkår</a></div></footer>
 <button type="button" class="fbfab" id="fbFab" aria-label="Giv feedback">💬</button>
 <div class="fbw" id="fbW" role="dialog" aria-modal="true" aria-labelledby="fbH" hidden><form class="card fbd" id="fbF">
   <div class="ch"><h2 id="fbH">Feedback</h2><button type="button" class="ghost sm" id="fbX" aria-label="Luk">✕</button></div>
-  <p class="note">Hvad virker ikke, eller hvad mangler? Vyro gemmer automatisk hvilken side du er på.</p>
+  <p class="note">Hvad virker ikke, eller hvad mangler? VeloFeed gemmer automatisk hvilken side du er på.</p>
   <div class="seg seg3 mt" id="fbK" role="group" aria-label="Type"><button type="button" data-k="Fejl" aria-pressed="true">🐞 Fejl</button><button type="button" data-k="Forkerte tal" aria-pressed="false">🔢 Tal</button><button type="button" data-k="Idé" aria-pressed="false">💡 Idé</button></div>
   <textarea id="fbT" class="mt" rows="5" maxlength="1500" placeholder="Fx: Fuel-planen til 160 km giver for lidt væske" aria-label="Din feedback"></textarea>
   <button class="primary mt" type="submit" id="fbS">Send</button>

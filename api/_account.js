@@ -3,7 +3,7 @@ import { redis, storeReady } from './_store.js';
 import { json } from './_lib.js';
 
 export const CONSENT_V = 1;
-// Nøgler fra browseren, der gemmes under kontoen. Kun det, brugeren selv har lavet i Vyro – aldrig data hentet fra Strava eller Intervals.icu.
+// Nøgler fra browseren, der gemmes under kontoen. Kun det, brugeren selv har lavet i VeloFeed – aldrig data hentet fra Strava eller Intervals.icu.
 export const SYNC_KEYS = ['vyro.races', 'klar.prods', 'vyro.mem', 'vyro.cmax', 'vyro.share', 'vyro.racesOpen', 'vyro.ftpPer', 'klar.trip', 'vyro.calMov', 'vyro.onb'];
 
 export async function consentOf(s) {
