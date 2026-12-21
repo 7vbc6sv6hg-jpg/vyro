@@ -198,7 +198,7 @@ function renderToday(){
   $('hl').hidden=!!r;$('hl').classList.toggle('mt',false);
   renderWorkout(r);renderWeek();renderStatus(P);renderPlan();renderRaces();renderCal();
   const rec=acts.slice(0,6);
-  $('stList').innerHTML=rec.length?rec.map(x=>{const kd=kindOf(x.sport);return`<div class="it"><div class="ic" style="background:${x.zwift?'var(--fuel)':KCOL[kd]}">${IC[kd]}</div><div><strong>${esc(x.name)}</strong><p>${esc(fmtShort(x.date))} · ${hm(x.mins)}${x.km?' · '+dec(x.km)+' km':''}${x.zwift?' · Zwift':''}</p></div><div class="re">${x.re}<small>effort</small></div></div>`}).join('')
+  $('stList').innerHTML=rec.length?rec.map(x=>{const kd=kindOf(x.sport);return`<div class="it"><div class="ic" style="background:${x.zwift?'var(--fuel)':KCOL[kd]}">${IC[kd]}</div><div><strong>${esc(x.name)}</strong><p>${esc(fmtShort(x.date))} · ${hm(x.mins)}${x.km?' · '+dec(x.km)+' km':''}${x.zwift?' · Zwift':''}</p></div><div class="re">${x.re}<small>point</small></div></div>`}).join('')
     :`<div class="empty"><p>${stOk?'Ingen aktiviteter de sidste 8 uger.':'Din træning fra Strava vises her.'}</p></div>`;
 }
 function weekStart(d){const x=new Date(d);const wd=(x.getDay()+6)%7;x.setDate(x.getDate()-wd);return x}
@@ -207,11 +207,14 @@ function renderWeek(){
   const inW=a=>a.date>=ws,inP=a=>a.date>=pws&&a.date<ws;
   const sum=(f,fn)=>acts.filter(f).reduce((a,x)=>a+fn(x),0);
   const cur={m:sum(inW,x=>x.mins),km:sum(inW,x=>x.km||0),n:acts.filter(inW).length,re:sum(inW,x=>x.re)};
-  const prv={m:sum(inP,x=>x.mins),re:sum(inP,x=>x.re)};
+  // Sammenlign med sidste uge til og med samme ugedag (ikke en halv uge mod en hel), og med dit snit for de sidste 4 hele uger.
+  const nd=dkey(ago(7)),inPs=a=>inP(a)&&a.date<=nd,w4=weekStart(new Date());w4.setDate(w4.getDate()-28);const a4=dkey(w4);
+  const prv={m:sum(inPs,x=>x.mins),re:sum(inPs,x=>x.re)},avg=Math.round(sum(a=>a.date>=a4&&a.date<ws,x=>x.re)/4);
   $('wkRange').textContent=`fra ${fmtShort(ws)}`;
   const delta=(a,b)=>b?`<small style="color:${a>=b?'var(--go)':'var(--mute)'}">${a>=b?'▲':'▼'}</small>`:'';
   const k=(n,l)=>`<div class="k"><div class="num">${n}</div><p>${l}</p></div>`;
-  $('wkK').innerHTML=stOk?[k(hm(cur.m)+delta(cur.m,prv.m),'Tid'),k(Math.round(cur.km)+'<small>km</small>','Distance'),k(cur.n,'Ture'),k(cur.re+delta(cur.re,prv.re),'Effort')].join(''):k('–','Venter på Strava');
+  $('wkK').innerHTML=stOk?[k(hm(cur.m)+delta(cur.m,prv.m),'Tid'),k(Math.round(cur.km)+'<small>km</small>','Distance'),k(cur.n,'Ture'),k(cur.re+delta(cur.re,prv.re),'Belastning')].join(''):k('–','Venter på Strava');
+  $('wkNote').innerHTML=stOk?`<b>Belastning</b> = point for, hvor hårdt du har trænet (ud fra puls eller watt). Rolig time ≈ 30–60, hård time 100+.${avg?` Du har <b>${cur.re}</b> indtil nu – en normal uge for dig er ca. <b>${avg}</b>.`:''} Pilene sammenligner med sidste uge på samme tid.`:'';
   const by={bike:0,run:0,other:0};acts.filter(inW).forEach(a=>by[kindOf(a.sport)]+=a.mins);
   const tot=by.bike+by.run+by.other;
   $('wkSplit').innerHTML=tot?Object.entries(by).filter(e=>e[1]).map(([kd,m])=>`<i style="width:${m/tot*100}%;background:${KCOL[kd]}"></i>`).join(''):'';

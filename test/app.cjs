@@ -110,6 +110,16 @@ async function open(b, sc, width = 390, hash = 'i-dag') {
     await p.close();
   }
 
+  console.log('3d. Denne uge');
+  {
+    const { p, errs } = await open(b, { acts: 'bike' });
+    const t = await p.textContent('#wkK'), n = await p.textContent('#wkNote');
+    ok(/Belastning/.test(t) && !/Effort/.test(t), 'Belastning i stedet for Effort', t);
+    ok(/point for, hvor hårdt/.test(n) && /normal uge for dig er ca\. \d+/.test(n), 'Belastning forklares med dit eget snit', n.slice(0, 160));
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+    await p.close();
+  }
+
   console.log('3c. Egen vægt');
   {
     const { p, errs } = await open(b, { acts: 'bike' }, 390, 'profil');
