@@ -79,6 +79,7 @@ const claudeFake = http.createServer((req, res) => {
     const last = j.messages[j.messages.length - 1];
     if (j.stream) {
       if (Array.isArray(last.content) && last.content[0].type == 'tool_result') return sse(res, [{ type: 'text', parts: ['Noteret – ', 'jeg husker dit mål.'] }], 'end_turn');
+      if (/vejer/i.test(JSON.stringify(last.content))) return sse(res, [{ type: 'tool_use', id: 'toolu_3', name: 'set_weight', input: { kg: 96.5 } }], 'tool_use');
       if (/flyt/i.test(JSON.stringify(last.content))) { const k = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
         return sse(res, [{ type: 'tool_use', id: 'toolu_2', name: 'move_session', input: { from: k(2), to: k(3) } }], 'tool_use'); }
       if (/husk/i.test(JSON.stringify(last.content))) return sse(res, [{ type: 'text', parts: ['Godt mål! '] }, { type: 'tool_use', id: 'toolu_1', name: 'remember', input: { fact: 'Mål: Grejsdalsløbet juni 2027.' } }], 'tool_use');
@@ -276,6 +277,10 @@ try {
   await p.fill('#q', 'Kan du flytte mit pas, jeg kan ikke i overmorgen?'); await p.click('#askB'); await p.waitForTimeout(1800);
   ok(/Kalenderen er opdateret/.test(await p.textContent('#chat')) && Object.keys(JSON.parse(await p.evaluate(() => localStorage.getItem('vyro.calMov') || '{}'))).length == 2, 'Coachen flytter et pas i kalenderen', (await p.textContent('#chat')).slice(-80));
   await p.evaluate(() => localStorage.setItem('vyro.calMov', '{}'));
+  await p.fill('#q', 'Kan du ændre min vægt. Jeg vejer 96,5 nu'); await p.click('#askB'); await p.waitForTimeout(1800);
+  ok(/Vægten er opdateret/.test(await p.textContent('#chat')) && JSON.parse(await p.evaluate(() => localStorage.getItem('vyro.kg'))).kg == 96.5, 'Coachen opdaterer vægten', (await p.textContent('#chat')).slice(-80));
+  ok(ai.calls.filter(c => c.body.stream).pop().body.tools.some(t => t.name == 'set_weight'), 'Serveren kender set_weight');
+  await p.evaluate(() => localStorage.setItem('vyro.kg', 'null'));
   await p.goto('http://localhost:3100/#fuel'); await p.waitForTimeout(800);
   await p.fill('#raceQ', 'Testløbet'); await p.click('#raceB'); await p.waitForTimeout(1500);
   ok(/Testløbet/.test(await p.textContent('#raceRes')), 'Løbssøgning virker', await p.textContent('#raceMsg'));

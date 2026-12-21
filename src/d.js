@@ -243,7 +243,7 @@ let chat=ls.get('vyro.chat',[]),mem=ls.get('vyro.mem',[]),memCol=null,sampleAny=
 const SUGG=['Hvordan skal jeg træne i dag?','Er jeg klar til en lang tur i weekenden?','Hvordan løfter jeg min FTP?','Hvad skal jeg spise før en 3-timers tur?'];
 function fmtMsg(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#+\s*(.+)$/gm,'<b>$1</b>').replace(/^[-*]\s+/gm,'• ').replace(/\n/g,'<br>')}
 function renderChat(){
-  $('chat').innerHTML=chat.length?chat.map(m=>`<div class="msg ${m.r=='u'?'u':'a'}">${m.r=='u'?esc(m.t):fmtMsg(m.t||'…')}${m.mem?`<span class="mem">✓ Husket: ${esc(m.mem)}</span>`:''}${m.cal?'<span class="mem">✓ Kalenderen er opdateret</span>':''}</div>`).join('')
+  $('chat').innerHTML=chat.length?chat.map(m=>`<div class="msg ${m.r=='u'?'u':'a'}">${m.r=='u'?esc(m.t):fmtMsg(m.t||'…')}${m.mem?`<span class="mem">✓ Husket: ${esc(m.mem)}</span>`:''}${m.cal?'<span class="mem">✓ Kalenderen er opdateret</span>':''}${m.kg?'<span class="mem">✓ Vægten er opdateret</span>':''}</div>`).join('')
     :`<div class="msg a">Hej${prof.name?' '+esc(prof.name):''}! Jeg er din coach. Jeg kender din readiness, form, træning, zoner og sæsonplan – spørg løs. Fortæller du mig om mål, løb eller skader, så husker jeg det.</div>`;
   $('chat').scrollTop=$('chat').scrollHeight;
   $('sugg').innerHTML=SUGG.map(s=>`<button type="button" data-q="${esc(s)}">${esc(s)}</button>`).join('');
@@ -271,6 +271,7 @@ function ctxText(){
 const SYS=`Du er VeloFeed Coach, en erfaren træner i cykling og udholdenhedssport. Svar på dansk, venligt, kort og konkret (typisk 60-150 ord, punktopstilling når det hjælper). Byg dine råd på atletens data nedenfor og nævn tallene, når de er relevante. Hold dig til anerkendt træningsvidenskab og sig tydeligt, når noget er et skøn. Giv ingen medicinske diagnoser – ved smerter eller sygdom: anbefal læge/fysioterapeut.
 Hukommelse: Når atleten fortæller noget varigt om sig selv (mål, løb og datoer, skader, præferencer, tidsbudget, udstyr), så gem det med værktøjet remember som én kort sætning i tredje person. Gem ikke småsnak eller ting, der allerede står i hukommelsen. Beder atleten dig glemme noget, brug forget med id'et.
 Kalender: Kan atleten ikke træne en bestemt dag, eller vil de bytte pas, så brug move_session (bytter passene på to dage, fra i morgen og 4 uger frem). Vælg en passende dag selv, hvis atleten ikke siger hvilken – undgå to hårde pas i træk – og fortæl kort, hvad du har flyttet.
+Vægt: Oplyser atleten sin nuværende vægt, så brug set_weight med vægten i kg. Bekræft kort, og nævn hvad det betyder for W/kg og fuelplanen.
 ATLETENS DATA:
 `;
 async function memSave(t){
@@ -297,7 +298,9 @@ async function ask(q){
     {name:'forget',description:'Slet en kendsgerning fra hukommelsen ud fra dens id.',inputSchema:{type:'object',properties:{id:{type:'string'}},required:['id']},
       execute:async({id})=>{await memDel(id);return'slettet'}},
     {name:'move_session',description:'Byt de planlagte pas på to dage i VeloFeeds kalender. Datoer som YYYY-MM-DD, fra i morgen og højst 4 uger frem. Løbsdage kan ikke flyttes.',inputSchema:{type:'object',properties:{from:{type:'string'},to:{type:'string'}},required:['from','to']},
-      execute:async({from,to})=>{const r=moveSession(String(from),String(to));if(/^Flyttet/.test(r)){a.cal=1;renderChat()}return r}}];
+      execute:async({from,to})=>{const r=moveSession(String(from),String(to));if(/^Flyttet/.test(r)){a.cal=1;renderChat()}return r}},
+    {name:'set_weight',description:'Sæt atletens vægt i kg, når atleten selv oplyser sin nuværende vægt. Bruges i fuelplaner og W/kg.',inputSchema:{type:'object',properties:{kg:{type:'number'}},required:['kg']},
+      execute:async({kg})=>{const r=setKg(kg);if(/^Vægten er sat/.test(r)){a.kg=1;renderChat()}return r}}];
   try{
     const r=await sampleAny(hist,{cache:false,tools,onText:({text})=>{a.t=text;renderChat()}});
     a.t=r.text||a.t||'(intet svar)';

@@ -470,6 +470,7 @@ body{padding-bottom:110px}
 .stkc .tot{border-top:.4mm solid #000;margin-top:1mm;padding-top:1mm;font-size:7pt;font-weight:700}@page{margin:8mm}}
 .cmv{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cmv .ghost.sm{min-height:40px;padding:0 10px;font-size:14px}
 .cnt{font-size:12px}
+.kgf{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.kgf label{font-weight:600;margin-right:4px}.kgi{display:inline-flex;align-items:center;gap:6px;background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:0 12px;min-height:44px}.kgi input{width:5.5ch;background:none;border:0;color:var(--ink);font:inherit;font-weight:700}.kgi input:focus{outline:none}.kgi:focus-within{border-color:var(--go)}.kgi span{color:var(--mute)}
 .onb{position:fixed;inset:0;z-index:90;background:rgba(5,8,11,.88);display:flex;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 16px 20px}
 .onbc{width:100%;max-width:420px;background:var(--p1);border:1px solid var(--line);border-radius:22px;padding:22px}
 .onbp{display:flex;gap:6px;margin-bottom:18px}.onbp i{flex:1;height:5px;border-radius:3px;background:var(--line)}.onbp i.on{background:var(--go)}
@@ -644,6 +645,8 @@ body{padding-bottom:110px}
     <div class="card">
       <div class="pf"><div class="av" id="av">–</div><div><h2 id="pName">Din profil</h2><p class="note" id="pSrc">Fra Strava</p></div></div>
       <div class="kp mt" id="pK"></div>
+      <form class="kgf mt" id="kgF"><label for="kgIn">Din vægt</label><span class="kgi"><input id="kgIn" type="text" inputmode="decimal" autocomplete="off" maxlength="5" placeholder="fx 75,5"><span>kg</span></span><button type="submit" class="ghost sm">Gem</button><button type="button" class="ghost sm" id="kgRst" hidden>Brug Strava-vægt</button></form>
+      <p class="note" id="kgMsg" aria-live="polite"></p>
       <button type="button" class="ghost sm mt" id="onbRe">Vis start-guide</button>
     </div>
     <div class="card" data-jconn>

@@ -207,7 +207,7 @@
       const results = [];
       for (const blk of done.content.filter(x => x.type == 'tool_use')) {
         const t = (o.tools || []).find(x => x.name == blk.name), inp = blk.input || {};
-        const valid = t && Object.entries(t.inputSchema.properties).every(([k]) => typeof inp[k] == 'string' && inp[k].length < 500);
+        const valid = t && Object.entries(t.inputSchema.properties).every(([k, d]) => d.type == 'number' ? typeof inp[k] == 'number' && Number.isFinite(inp[k]) : typeof inp[k] == 'string' && inp[k].length < 500);
         let out, err = false;
         try { out = valid ? String(await t.execute(inp)) : 'ugyldigt input'; err = !valid; } catch { out = 'fejl'; err = true; }
         results.push({ type: 'tool_result', tool_use_id: blk.id, content: out, is_error: err });
@@ -292,7 +292,7 @@
     addEventListener('DOMContentLoaded', () => { if (msg) { const b = bar(); b.hidden = false; b.querySelector('span').textContent = msg; } history.replaceState(null, '', location.pathname + location.hash); });
   }
   /* ---------- KONTO: samtykke (GDPR art. 9) og synkronisering ---------- */
-  const SYNC = ['vyro.races', 'klar.prods', 'vyro.mem', 'vyro.cmax', 'vyro.share', 'vyro.racesOpen', 'vyro.ftpPer', 'klar.trip', 'vyro.calMov', 'vyro.onb'];
+  const SYNC = ['vyro.races', 'klar.prods', 'vyro.mem', 'vyro.cmax', 'vyro.share', 'vyro.racesOpen', 'vyro.ftpPer', 'klar.trip', 'vyro.calMov', 'vyro.onb', 'vyro.kg'];
   const rawGet = k => Storage.prototype.getItem.call(localStorage, k);
   const rawSet = Storage.prototype.setItem, rawDel = Storage.prototype.removeItem;
   let meta = LS.get('vyro.syncMeta', {}), synced = false, dirty = new Set(), pushT = 0, consent = null;

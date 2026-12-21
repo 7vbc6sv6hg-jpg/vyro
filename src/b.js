@@ -30,6 +30,13 @@ const KCOL={bike:'#fc5200',run:'#4fb3ff',other:'#b18cff'};
 /* ---------- DATA ---------- */
 let acts=[],loads={},garmin={},planned=[],stOk=false,gaState='loading';
 let prof=ls.get('klar.prof',{weight:null,ftp:null,hr:[],pz:[],name:'',ftpEst:false});
+// Egen vægt (sat i Profil eller via coachen) går forud for vægten fra Strava/Intervals.icu.
+let kgOwn=ls.get('vyro.kg',null);const kgOk=v=>typeof v=='number'&&v>=30&&v<=250;
+const kgApply=()=>{if(kgOwn&&kgOk(kgOwn.kg))prof.weight=kgOwn.kg};kgApply();
+function setKg(v){const n=Math.round(parseFloat(String(v).replace(',','.'))*10)/10;
+  if(!kgOk(n))return'Vægten skal være et tal mellem 30 og 250 kg.';
+  kgOwn={kg:n,t:Date.now()};ls.set('vyro.kg',kgOwn);kgApply();ls.set('klar.prof',prof);renderAll();
+  return`Vægten er sat til ${dec(n,1).replace(',0','')} kg.`}
 const FTP=()=>prof.ftp||250,KG=()=>prof.weight||75;
 
 /* ---------- MODEL ---------- */
@@ -287,6 +294,8 @@ function renderProfile(){
   const gk=Object.keys(garmin).sort().pop(),gl=gk?garmin[gk]:{},sl=gl.sleep!=null?`${Math.floor(gl.sleep)}:${pad(Math.round(gl.sleep%1*60))}`:'–';
   $('pK').innerHTML=[k(prof.ftp||'–','W','FTP'+(prof.ftpEst?' (estimeret)':'')),k(prof.ftp&&prof.weight?dec(prof.ftp/prof.weight,1):'–','W/kg','FTP/kg'),k(prof.weight?dec(prof.weight,1).replace(',0',''):'–','kg','Vægt'),
     k(gl.hrv!=null?Math.round(gl.hrv):'–','ms','HRV'),k(gl.rhr!=null?Math.round(gl.rhr):'–','bpm','Hvilepuls'),k(sl,gl.sleep!=null?'t':'','Søvn')].join('');
+  if(document.activeElement!=$('kgIn'))$('kgIn').value=prof.weight?dec(prof.weight,1).replace(',0',''):'';$('kgRst').hidden=!kgOwn;
+  $('pSrc').textContent=prof.weight||prof.ftp?(kgOwn?'FTP og zoner hentes automatisk fra '+SRC()+' · vægten har du selv sat':'Vægt, FTP og zoner hentes automatisk fra '+SRC()):'Forbind Strava eller Intervals.icu for vægt, FTP og zoner';
   const ftp=prof.ftp,pc=v=>Math.round(v/ftp*100);
   $('pz').innerHTML=zoneBar(prof.pz,PZC,'W',PZN,(z,i)=>!ftp?'':!z.max?`over ${pc(z.min)} % af FTP`:!z.min?`under ${pc(z.max)} % af FTP`:`${pc(z.min)}–${pc(z.max)} % af FTP`);
   $('hz').innerHTML=zoneBar(prof.hr,HZC,'bpm',HZN,(z,i)=>HZD[i]||'');

@@ -55,6 +55,10 @@ $('bill').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!
   $('bill').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==b));$('prP').textContent=y?'49 kr':'79 kr';$('prN').textContent=y?'599 kr årligt':'faktureres månedligt'});
 $('subGo').addEventListener('click',()=>{$('subMsg').textContent='Betaling er ikke sat op endnu – alt i Pro er åbent, mens VeloFeed er i test.'});
 
+/* ---------- EGEN VÆGT ---------- */
+$('kgF').addEventListener('submit',e=>{e.preventDefault();$('kgMsg').textContent=setKg($('kgIn').value);$('kgIn').blur()});
+$('kgRst').addEventListener('click',()=>{kgOwn=null;ls.set('vyro.kg',null);$('kgMsg').textContent='Vægten hentes fra '+SRC()+' igen ved næste opdatering.';loadAll(true)});
+
 /* ---------- START-GUIDE (første gang) ---------- */
 let onbI=0;
 const ONB=[

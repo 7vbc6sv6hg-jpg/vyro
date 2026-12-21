@@ -110,6 +110,26 @@ async function open(b, sc, width = 390, hash = 'i-dag') {
     await p.close();
   }
 
+  console.log('3c. Egen vægt');
+  {
+    const { p, errs } = await open(b, { acts: 'bike' }, 390, 'profil');
+    const kg0 = await p.inputValue('#kgIn');
+    ok(/^\d/.test(kg0) && await p.isHidden('#kgRst'), 'Vægt fra Strava vises i feltet', kg0);
+    await p.fill('#kgIn', '96,5'); await p.click('#kgF button[type=submit]'); await p.waitForTimeout(200);
+    ok(/96,5/.test(await p.textContent('#pK')) && /96,5 kg/.test(await p.textContent('#kgMsg')), 'Egen vægt gemmes og vises');
+    await p.fill('#kgIn', '12'); await p.click('#kgF button[type=submit]'); await p.waitForTimeout(100);
+    ok(/mellem 30 og 250/.test(await p.textContent('#kgMsg')) && /96,5/.test(await p.textContent('#pK')), 'Urimelig vægt afvises');
+    await p.reload(); await p.waitForTimeout(1500);
+    ok(/96,5/.test(await p.textContent('#pK')) && !(await p.isHidden('#kgRst')), 'Egen vægt slår Strava-vægten efter genindlæsning');
+    await p.evaluate(() => { location.hash = 'fuel'; }); await p.waitForTimeout(300);
+    ok(/97 kg<\/b> din vægt|96,5|97 kg/.test(await p.innerHTML('#cond')) && /din vægt/.test(await p.textContent('#cond')), 'Fuelplanen bruger din vægt', await p.textContent('#cond'));
+    await p.evaluate(() => { location.hash = 'profil'; }); await p.waitForTimeout(200);
+    await p.click('#kgRst'); await p.waitForTimeout(1500);
+    ok(await p.inputValue('#kgIn') == kg0 && await p.isHidden('#kgRst'), 'Tilbage til Strava-vægt', await p.inputValue('#kgIn'));
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+    await p.close();
+  }
+
   console.log('3b. Start-guide');
   {
     const { p, errs } = await open(b, { acts: 'bike' });

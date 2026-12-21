@@ -34,7 +34,7 @@ function renderFuel(){
   const gotC=p.carb&&!p.generic?`<p class="hit">dine produkter: ${p.gotC} g/t</p>`:'';
   $('kpis').innerHTML=[[p.carb,'g','kulhydrat i timen',gotC],[p.mins<45?'–':p.fl,'ml','væske i timen',''],[p.mins<45?'–':p.na,'mg','natrium i timen',p.mins>=45&&!p.generic?`<p class="hit">dine produkter: ${p.gotNa} mg/t</p>`:''],[r10(p.totalC||p.carb*p.mins/60),'g','kulhydrat i alt','']]
     .map(([n,u,l,x])=>`<div class="kpi"><div class="num">${n}<small>${n==='–'?'':u}</small></div><p>${l}</p>${x}</div>`).join('');
-  $('cond').innerHTML=[`<span><b>${dec(f.kg,0)} kg</b> ${prof.weight?'fra '+(window.VYRO_SRC||'Strava'):'antaget'}</span>`,`<span><b>${Math.round(f.temp)} °C</b> ${t.indoor?'indendørs':t.race?(t.race.date?'normal for måneden':'antaget'):t.src=='skabelon'?'antaget':'fra turen'}</span>`,`<span>Svedtab <b>${['lavt','normalt','højt'][sweat]}</b>${t.indoor?' – indendørs':''}</span>`,(f.cmax?`<span>Loft <b>${f.cmax} g/t</b> · dit valg</span>`:`<span>Niveau <b>${LVN[L.l]}</b> · ${dec(L.wk)} t/uge${L.wkg?' · '+dec(L.wkg,2)+' W/kg':''}</span>`)].join('');
+  $('cond').innerHTML=[`<span><b>${dec(f.kg,0)} kg</b> ${kgOwn?'din vægt':prof.weight?'fra '+(window.VYRO_SRC||'Strava'):'antaget'}</span>`,`<span><b>${Math.round(f.temp)} °C</b> ${t.indoor?'indendørs':t.race?(t.race.date?'normal for måneden':'antaget'):t.src=='skabelon'?'antaget':'fra turen'}</span>`,`<span>Svedtab <b>${['lavt','normalt','højt'][sweat]}</b>${t.indoor?' – indendørs':''}</span>`,(f.cmax?`<span>Loft <b>${f.cmax} g/t</b> · dit valg</span>`:`<span>Niveau <b>${LVN[L.l]}</b> · ${dec(L.wk)} t/uge${L.wkg?' · '+dec(L.wkg,2)+' W/kg':''}</span>`)].join('');
   const packTxt=[...p.pack.map(({p:q,n})=>`${n}× ${esc(q.name)}`),p.drink&&p.dServTotal?`${dec(p.dServTotal,1).replace(',0','')} portion${p.dServTotal>1?'er':''} ${esc(p.drink.name)} (${dec(p.totalF/1000)} l)`:p.nEv?`${dec(p.totalF/1000)} l væske`:''].filter(Boolean);
   $('pack').innerHTML=packTxt.length?`<b>Pakkeliste</b>${packTxt.map(x=>`<span>${x}</span>`).join('')}`:'';
   const T=Math.max(p.mins,1),many=p.ev.length>8;
@@ -296,7 +296,7 @@ const findVal=(o,key,d=0)=>{if(!o||typeof o!='object'||d>4)return undefined;if(o
 const zonesOf=a=>(a||[]).map(z=>({zone:N(z.zone),min:N(z.min),max:z.max!=null?N(z.max):null})).filter(z=>z.zone);
 async function loadProfile(refresh){
   const [p,z]=await Promise.allSettled([call('Strava','get_athlete_profile',{},refresh),call('Strava','get_athlete_zones',{},refresh)]);
-  if(p.status=='fulfilled'){const pl=p.value.payload||{};const w=Number(findVal(pl,'weight'));if(w>30&&w<250)prof.weight=w;const n=findVal(pl,'first_name');if(n)prof.name=String(n).slice(0,40)}
+  if(p.status=='fulfilled'){const pl=p.value.payload||{};const w=Number(findVal(pl,'weight'));if(w>30&&w<250)prof.weight=w;kgApply();const n=findVal(pl,'first_name');if(n)prof.name=String(n).slice(0,40)}
   if(z.status=='fulfilled'){const pl=z.value.payload||{};const f=Number(findVal(pl,'ftp'));if(f>50&&f<700){prof.ftp=Math.round(f);prof.ftpEst=!!findVal(pl,'ftp_is_estimated')}
     const hr=zonesOf(findArr(pl,'heart_rate_zones'));if(hr.length)prof.hr=hr;const pz=zonesOf(findArr(pl,'power_zones'));if(pz.length)prof.pz=pz}
   ls.set('klar.prof',prof);
@@ -327,7 +327,6 @@ async function loadStrava(refresh){
     setBadge(['stStat'],SRC()+': '+(stOk?'ikke opdateret':'ikke forbundet'),'warn');setBadge(['cnSt'],errText('Strava',e),'warn');setBadge(['cnZw'],'Kommer via Strava','warn');
   }
   await pp;
-  $('pSrc').textContent=prof.weight||prof.ftp?'Vægt, FTP og zoner hentes automatisk fra '+SRC():'Forbind Strava eller Intervals.icu for vægt, FTP og zoner';
   renderAll();
 }
 /* Garmin via athletedata */
