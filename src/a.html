@@ -73,6 +73,8 @@ button:disabled{opacity:.5;cursor:default}
 @media(max-width:520px){.kp{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .k{background:var(--p2);border-radius:16px;padding:12px 14px}
 .k .num{font-size:36px}.k .num small{font-size:16px;color:var(--mute);margin-left:3px}
+.k{min-width:0;container-type:inline-size}.k .num{font-size:clamp(22px,24cqi,36px);white-space:nowrap}.k .num small{font-size:.45em}
+#ytdK{grid-template-columns:repeat(2,minmax(0,1fr))}
 .k p{font-size:13px;color:var(--mute)}
 .today{display:grid;gap:14px;background:radial-gradient(420px 220px at 0% 0%,color-mix(in srgb,var(--glow,#26313b) 20%,transparent),transparent 70%),var(--p1)}
 .tq{display:grid;grid-template-columns:124px minmax(0,1fr);gap:18px;align-items:center}
@@ -478,6 +480,22 @@ body{padding-bottom:110px}
 .onbc h2{font-size:30px;margin:6px 0 8px}.onbc p{color:var(--mute);margin:0 0 18px}
 .onbb{display:grid;gap:10px}.onbb>*{width:100%}.onbb a{text-decoration:none}
 .onbok{color:var(--go);font-weight:600;margin:-8px 0 14px}
+
+/* Udvikling – roligt premium-look: kobber + benhvid */
+#v-udvikling .ftpc,#v-udvikling .pcc{background:var(--p1)}
+#v-udvikling .fbig{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#eee8dd;-webkit-text-fill-color:#eee8dd}
+#v-udvikling .fbig small{-webkit-text-fill-color:var(--mute)}
+#v-udvikling .fcols .cur i{box-shadow:none}
+#v-udvikling .fcols i{border-radius:6px 6px 2px 2px}
+#v-udvikling .fcols i b{font-weight:700;color:#eee8dd}
+#v-udvikling .seg button[aria-pressed=true]{background:#eee8dd;color:#0e1012}
+#v-udvikling .dchip{background:transparent;border:1px solid rgba(143,185,160,.35);color:#8fb9a0;font-weight:600}
+#v-udvikling .dchip.neg{border-color:rgba(201,138,138,.35);color:#c98a8a}
+#v-udvikling .pr{background:var(--p2);border:1px solid var(--line)}
+#v-udvikling .pr p:first-child{color:#c27a48;font-size:11px;letter-spacing:1.2px}
+#v-udvikling .ytdm i{background:#3a4045}
+#v-udvikling .ytdm .now i{background:#c27a48}
+#v-udvikling .badge{border-color:var(--line);color:var(--mute);background:transparent}
 </style>
 </head>
 <body>

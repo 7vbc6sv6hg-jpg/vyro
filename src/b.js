@@ -273,11 +273,11 @@ function drawHrv(){
   const line=pts.map((p,j)=>(j?'L':'M')+x(p.i).toFixed(1)+' '+y(p.v).toFixed(1)).join(' ');
   const avg=vs.reduce((a,b)=>a+b,0)/vs.length,last=pts[pts.length-1];
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  svg.innerHTML=`<defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddc97" stop-opacity=".3"/><stop offset="1" stop-color="#3ddc97" stop-opacity="0"/></linearGradient></defs>
+  svg.innerHTML=`<defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eee8dd" stop-opacity=".08"/><stop offset="1" stop-color="#eee8dd" stop-opacity="0"/></linearGradient></defs>
   <line x1="${P}" x2="${W-P}" y1="${y(avg)}" y2="${y(avg)}" stroke="#26313b" stroke-dasharray="4 5"/>
   <text x="${P}" y="${H-6}" fill="#93a1ad" font-size="13">stiplet linje = snit ${Math.round(avg)} ms</text>
-  <path d="${line} L${x(last.i)} ${H-P} L${x(pts[0].i)} ${H-P}Z" fill="url(#hg)"/><path d="${line}" fill="none" stroke="#3ddc97" stroke-width="2.5"/>
-  ${pts.map(p=>`<circle cx="${x(p.i)}" cy="${y(p.v)}" r="3.5" fill="#0b0f13" stroke="#3ddc97" stroke-width="2"/>`).join('')}
+  <path d="${line} L${x(last.i)} ${H-P} L${x(pts[0].i)} ${H-P}Z" fill="url(#hg)"/><path d="${line}" fill="none" stroke="#eee8dd" stroke-width="2"/>
+  ${pts.map(p=>`<circle cx="${x(p.i)}" cy="${y(p.v)}" r="3" fill="#0b0f13" stroke="#eee8dd" stroke-width="1.5"/>`).join('')}
   <text x="${Math.min(x(last.i),W-P)}" y="${y(last.v)-12}" fill="#eef2f5" font-size="14" font-weight="600" text-anchor="end">${Math.round(last.v)} ms</text>`;
 }
 const chartRO=new ResizeObserver(()=>{if($('v-udvikling').classList.contains('on'))renderTrend()});chartRO.observe($('pmcsvg'));

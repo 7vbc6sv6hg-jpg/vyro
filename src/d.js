@@ -332,8 +332,8 @@ async function loadPower(refresh){
     if(e.unit!='watts'||!(v>0)||!/^\d{4}-\d{2}-\d{2}$/.test(d)||!/GreatestPower(20min|1hr)/.test(e.best_effort_type))return;const k=e.best_effort_type+d+v;if(seen.has(k))return;seen.add(k);ef.push({t:e.best_effort_type,v,d})}));
   pw={at:Date.now(),yrs,res,ef};ls.set('vyro.pw',pw);setBadge(['pwStat'],SRC()+' '+timeOf(pw.at),'ok');renderPower();ensureYtd();
 }
-const YC=['#c084fc','#22d3ee','#ff9f2e'],YG=['linear-gradient(180deg,#d8b4fe,#7e3fc4)','linear-gradient(180deg,#67e8f9,#0e7490)','linear-gradient(180deg,#ffd15c,#ff7a2e)'],YD=['2 6','10 6',''];
-const PRC={GreatestPower5s:['#b18cff','Sprint'],GreatestPower1min:['#ff5d6c','Anaerob'],GreatestPower5min:['#ff8a3d','VO2max'],GreatestPower20min:['#ffc542','Tærskel'],GreatestPower1hr:['#3ddc97','Udholdenhed']};
+const YC=['#5f6870','#a49d92','#c27a48'],YG=['#2c343b','#4a4f52','#c27a48'],YD=['2 6','10 6',''];
+const PRC={GreatestPower5s:['#c27a48','Sprint'],GreatestPower1min:['#c27a48','Anaerob'],GreatestPower5min:['#c27a48','VO2max'],GreatestPower20min:['#c27a48','Tærskel'],GreatestPower1hr:['#c27a48','Udholdenhed']};
 function renderPower(){
   const svg=$('pcSvg');
   if(!pw){$('trSub').textContent='Din kraft og træning over tid';$('ftpBig').innerHTML='–<small>W</small>';$('ftpDelta').hidden=true;$('ftpWkg').textContent='Hentes automatisk fra '+SRC();$('ftpBars').innerHTML='';svg.innerHTML='';$('pcLeg').innerHTML='';$('prK').innerHTML='';renderYtd();return}
@@ -353,27 +353,27 @@ function renderPower(){
   else renderFtpPer();
   // kraftkurve
   const yrs=pw.yrs.filter(y=>PWT.some(t=>g(y,t[0])));
-  $('pcLeg').innerHTML=yrs.slice().reverse().map(y=>{const i=pw.yrs.indexOf(y);return`<span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;color:${y==cy?'#ffd9a8':YC[i]}"><svg width="26" height="8" aria-hidden="true"><line x1="2" y1="4" x2="24" y2="4" stroke="${YC[i]}" stroke-width="${y==cy?4:3}" stroke-linecap="round" ${YD[i]?`stroke-dasharray="${YD[i]}"`:''}/></svg>${y}</span>`}).join('');
+  $('pcLeg').innerHTML=yrs.slice().reverse().map(y=>{const i=pw.yrs.indexOf(y);return`<span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;color:${y==cy?'#eee8dd':YC[i]}"><svg width="26" height="8" aria-hidden="true"><line x1="2" y1="4" x2="24" y2="4" stroke="${YC[i]}" stroke-width="${y==cy?3:2}" stroke-linecap="round" ${YD[i]?`stroke-dasharray="${YD[i]}"`:''}/></svg>${y}</span>`}).join('');
   if(!yrs.length){svg.innerHTML='';$('prK').innerHTML='<div class="empty"><p>Ingen wattdata på Strava endnu – kræver powermeter eller Zwift.</p></div>';renderYtd();return}
   const W=svg.clientWidth||700,H=270,L=40,R=16,T=26,B=28,lx=s=>Math.log(s),x0=lx(5),x1=lx(3600),sm=W<520;
   const X=s=>L+(lx(s)-x0)/(x1-x0)*(W-L-R),mx=Math.max(...yrs.flatMap(y=>PWT.map(t=>g(y,t[0])?.v||0)))*1.1,Y=v=>T+(1-v/mx)*(H-T-B);
   const KEY=['5s','1 min','5 min','20 min','60 min'];
-  let h=`<defs><linearGradient id="pcg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd15c"/><stop offset="1" stop-color="#ff7a2e"/></linearGradient><linearGradient id="pca" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9f2e" stop-opacity=".3"/><stop offset="1" stop-color="#ff8a3d" stop-opacity="0"/></linearGradient><filter id="pcf" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="5"/></filter></defs>`;
+  let h=`<defs><linearGradient id="pcg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c27a48"/><stop offset="1" stop-color="#c27a48"/></linearGradient><linearGradient id="pca" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c27a48" stop-opacity=".16"/><stop offset="1" stop-color="#c27a48" stop-opacity="0"/></linearGradient><filter id="pcf" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="5"/></filter></defs>`;
   const step=mx>800?200:100;
   for(let v=0;v<=mx;v+=step)h+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1f2830"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#93a1ad">${v}</text>`;
   PWT.filter(t=>!sm||KEY.includes(t[1])).forEach(t=>h+=`<text x="${X(t[2])}" y="${H-8}" text-anchor="middle" font-size="11" fill="#93a1ad">${t[1].replace(' min','m')}</text>`);
   yrs.slice().sort((a,b)=>a==cy?1:b==cy?-1:a-b).forEach(y=>{const ci=pw.yrs.indexOf(y),cur=y==cy,col=YC[ci],pts=PWT.filter(t=>g(y,t[0])).map(t=>[X(t[2]),Y(g(y,t[0]).v),g(y,t[0]).v,t[1]]);
     if(!pts.length)return;const d=pts.map((p,i)=>`${i?'L':'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('');
-    if(cur){h+=`<path d="${d}L${pts[pts.length-1][0]} ${H-B}L${pts[0][0]} ${H-B}Z" fill="url(#pca)"/><path d="${d}" fill="none" stroke="url(#pcg)" stroke-width="7" opacity=".45" filter="url(#pcf)"/><path d="${d}" fill="none" stroke="url(#pcg)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`}
-    else h+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="${YD[ci]}"/><text x="${pts[0][0]+10}" y="${pts[0][1]+18}" font-size="12" font-weight="700" fill="${col}">${y}</text>`;
-    pts.forEach(p=>{h+=cur?`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#0b0f13" stroke="url(#pcg)" stroke-width="3"/>`:`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${col}"/>`;
-      if(cur&&(!sm||KEY.includes(p[3])))h+=`<text x="${p[0]}" y="${p[1]-12}" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">${p[2]}</text>`});
+    if(cur){h+=`<path d="${d}L${pts[pts.length-1][0]} ${H-B}L${pts[0][0]} ${H-B}Z" fill="url(#pca)"/><path d="${d}" fill="none" stroke="url(#pcg)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`}
+    else h+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="${YD[ci]}"/><text x="${pts[0][0]+10}" y="${pts[0][1]+18}" font-size="12" font-weight="700" fill="${col}">${y}</text>`;
+    pts.forEach(p=>{h+=cur?`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#0b0f13" stroke="#c27a48" stroke-width="2"/>`:`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${col}"/>`;
+      if(cur&&(!sm||KEY.includes(p[3])))h+=`<text x="${p[0]}" y="${p[1]-12}" text-anchor="middle" font-size="13" font-weight="700" fill="#eee8dd">${p[2]}</text>`});
   });
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=h;
   // rekorder
   $('prYr').textContent=`${cy} mod ${y1}`;
   $('prK').innerHTML=PWT.filter(t=>PRC[t[0]]).map(t=>{const a=g(cy,t[0]),b=g(y1,t[0]),[col,ty]=PRC[t[0]],dl=a&&b?a.v-b.v:null;
-    return`<div class="pr" style="--c:${col}"><p>${t[1]}</p><div class="num">${a?a.v:'–'}<small>W</small></div>${dl!=null?`<p class="dl" style="color:${dl>=0?'var(--go)':'var(--rest)'}">${dl>=0?'▲ +':'▼ '}${dl} W</p>`:''}<p class="ty">${ty}${a&&a.d?' · '+esc(fmtShort(a.d)):''}</p></div>`}).join('');
+    return`<div class="pr" style="--c:${col}"><p>${t[1]}</p><div class="num">${a?a.v:'–'}<small>W</small></div>${dl!=null?`<p class="dl" style="color:${dl>=0?'#8fb9a0':'#c98a8a'}">${dl>=0?'▲ +':'▼ '}${dl} W</p>`:''}<p class="ty">${ty}${a&&a.d?' · '+esc(fmtShort(a.d)):''}</p></div>`}).join('');
   renderYtd();
 }
 function ftpPeriods(kind){const now=new Date(),out=[],n=kind=='m'?12:8;
@@ -389,7 +389,7 @@ function renderFtpPer(){
   const peak=vs.length?vs.reduce((a,b)=>b.v>a.v?b:a):null,lastV=[...P].reverse().find(p=>p.v);
   $('ftpBars').className='fcols many'+(ftpPer=='m'?' m12':'');
   $('ftpBars').innerHTML=P.map((p,i)=>{const show=ftpPer=='q'||p===lastV||p===peak;
-    return`<div class="${i==last?'cur':''}${p.newY&&i?' ny':''}" title="${p.full}: ${p.v?p.v+' W':'ingen data'}">${p.v?`<i style="height:${Math.max(6,(p.v-mn)/(mx-mn||1)*100)}%;background:${i==last?YG[2]:'linear-gradient(180deg,#67e8f9,#0e7490)'};animation-delay:${i*.04}s">${show?`<b>${p.v}</b>`:''}</i>`:'<i class="nd" style="height:2px;background:#26313b"></i>'}<span>${p.lab}</span></div>`}).join('');
+    return`<div class="${i==last?'cur':''}${p.newY&&i?' ny':''}" title="${p.full}: ${p.v?p.v+' W':'ingen data'}">${p.v?`<i style="height:${Math.max(6,(p.v-mn)/(mx-mn||1)*100)}%;background:${p===lastV?YG[2]:'#3a4045'};animation-delay:${i*.04}s">${show?`<b>${p.v}</b>`:''}</i>`:'<i class="nd" style="height:2px;background:#26313b"></i>'}<span>${p.lab}</span></div>`}).join('');
   const dv=vs.length>1?vs[vs.length-1].v-vs[vs.length-2].v:null,prevP=vs.length>1?vs[vs.length-2]:null;
   if(dv!=null){$('ftpDelta').hidden=false;$('ftpDelta').className='dchip'+(dv<0?' neg':'');$('ftpDelta').textContent=`${dv>=0?'▲ +':'▼ '}${dv} W siden ${prevP.full}`}
   $('ftpPerN').textContent=(ftpPer=='m'?'Seneste 12 måneder':'Seneste 8 kvartaler')+` · bedste FTP-estimat i hver ${ftpPer=='m'?'måned':'kvartal'}. – = ingen af årets 10 bedste 20/60-min-indsatser i perioden.`;
