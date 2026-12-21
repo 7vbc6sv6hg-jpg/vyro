@@ -130,7 +130,8 @@ function renderWorkout(r){
   woToday={n:w.n,race:!!w.race};
   const T=st.reduce((a,x)=>a+x.min,0),tss=tssOf(st);
   const avgW=T?Math.round(st.reduce((a,x)=>a+x.min*(x.lo+x.hi)/2,0)/T*ftp/100):0;
-  const kj=Math.round(avgW*T*60/1000);
+  // Forbrænding: mekanisk arbejde (kJ) / 4,184 kJ pr. kcal / ca. 24 % effektivitet i kroppen ≈ samme tal i kcal.
+  const kcal=Math.round(avgW*T*60/1000/4.184/0.24/10)*10;
   $('woTitle').textContent=(bike?'':'Løb · ')+w.n;$('woWhy').textContent=w.why+(bike?` Mål sat ud fra din FTP på ${ftp} W.`:' Mål er dine pulszoner fra Strava.');
   $('woBadge').textContent='Dagens træningspas · '+TXT[r.v][0];$('woBadge').style.cssText=`background:${HEX[r.v]};color:#0b0f13;border-color:${HEX[r.v]}`;
   if(!st.length){if(w.race){$('woBadge').textContent='Løbsdag 🏁';$('woWhy').textContent=w.why}
@@ -142,7 +143,7 @@ function renderWorkout(r){
   const used=[...new Set(st.map(x=>zoneOf((x.lo+x.hi)/2)))].sort((a,b)=>a[0]-b[0]);
   $('woLeg').innerHTML=used.map(z=>{const mins=st.filter(x=>zoneOf((x.lo+x.hi)/2)===z).reduce((a,x)=>a+x.min,0);return`<span><i style="background:${z[2]}"></i>${z[1]} · ${mins} min</span>`}).join('');
   const k=(n,u,l)=>`<div class="k"><div class="num">${n}${u?`<small>${u}</small>`:''}</div><p>${l}</p></div>`;
-  $('woStats').innerHTML=[k(hm(T),'','Varighed'),k(tss,'','Belastning (TSS)'),bike?k(avgW,'W','Gns. watt'):k('Z'+runZ(Math.max(...st.map(x=>x.hi))),'','Højeste pulszone'),bike?k(kj,'kJ','Arbejde'):k(st.filter(x=>x.lo>=76&&x.n!='Pause').reduce((a,x)=>a+x.min,0),'min','Kvalitetstid')].join('');
+  $('woStats').innerHTML=[k(hm(T),'','Varighed'),k(tss,'','Hårdhed (TSS)'),bike?k(avgW,'W','Gns. watt'):k('Z'+runZ(Math.max(...st.map(x=>x.hi))),'','Højeste pulszone'),bike?k('~'+kcal,'kcal','Forbrænding'):k(st.filter(x=>x.lo>=76&&x.n!='Pause').reduce((a,x)=>a+x.min,0),'min','Kvalitetstid')].join('');
   const rows=[];w.s.forEach(x=>{if(Array.isArray(x)){const m=w.fill&&x[3]=='Zone 2'?Math.max(15,T0-18):x[0];rows.push({t:hm(m),n:x[3],lo:x[1],hi:x[2],sub:''})}else rows.push({t:`${x.r} ×`,n:`${x.w[0]} min ${x.w[3].toLowerCase()}`,lo:x.w[1],hi:x.w[2],sub:`${x.p[0]} min pause ved ${Math.round(x.p[1]*ftp/100)}–${Math.round(x.p[2]*ftp/100)} W`})});
   $('woSteps').innerHTML=rows.map(x=>{const z=zoneOf((x.lo+x.hi)/2);
     const tg=bike?`<div class="w">${Math.round(x.lo*ftp/100)}–${Math.round(x.hi*ftp/100)}<small>watt · ${x.lo}–${x.hi} %</small></div>`:`<div class="w">Z${runZ((x.lo+x.hi)/2)}<small>${hrRange(runZ((x.lo+x.hi)/2))}</small></div>`;
