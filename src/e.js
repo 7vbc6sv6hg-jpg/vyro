@@ -50,7 +50,7 @@ $('fbF').addEventListener('submit',e=>{e.preventDefault();const t=$('fbT').value
   const v=location.hash.slice(1)||'i-dag',it={id:'f'+Date.now(),kind:fbKind,text:t,view:v,trip:v=='fuel'?trip:null,cmax:v=='fuel'?cmax:null,w:innerWidth,at:Date.now(),day:today};
   fbList.push(it);ls.set('vyro.fb',fbList);if(fbCol)fbCol.doc(it.id).set(it).catch(()=>{});
   $('fbT').value='';$('fbMsg').textContent='Tak! Feedbacken er gemt.';setTimeout(fbClose,1200)});
-if(/[?&]test\b/.test(location.search))window.__vyro={plan,clPlan,fuelLevel,raceTrip,readiness,pmc};
+if(/[?&]test\b/.test(location.search))window.__vyro={plan,clPlan,fuelLevel,raceTrip,readiness,pmc,rideFeedback,prof:()=>prof,today};
 $('bill').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;const y=b.dataset.b=='y';
   $('bill').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==b));$('prP').textContent=y?'49 kr':'79 kr';$('prN').textContent=y?'599 kr årligt':'faktureres månedligt'});
 $('subGo').addEventListener('click',()=>{$('subMsg').textContent='Betaling er ikke sat op endnu – alt i Pro er åbent, mens VeloFeed er i test.'});

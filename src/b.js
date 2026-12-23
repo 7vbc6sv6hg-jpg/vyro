@@ -178,6 +178,40 @@ $('woGarmin').addEventListener('click',()=>pushWo('garmin'));
 /* ---------- I DAG ---------- */
 {const h=new Date().getHours();$('hi').textContent=h<10?'Godmorgen':h<18?'Goddag':'Godaften'}
 $('todayDate').textContent=fmtLong(today).replace(/^./,c=>c.toUpperCase());
+/* ---------- FEEDBACK PÅ SENESTE TUR ---------- */
+function rideFeedback(a){
+  const bike=/Ride/.test(a.sport),ftp=prof.ftp||null,kg=prof.weight||75,h=a.mins/60;
+  const IF=bike&&a.wa&&ftp?a.wa/ftp:null,tss=IF?Math.round(h*IF*IF*100):null,load=tss??a.re;
+  // Hvilken slags tur var det?
+  let type,why;
+  if(IF!=null){type=IF<.56?'Restitution':IF<.76?'Udholdenhed':IF<.91?'Tempo':IF<1.06?'Tærskel':'Over tærskel';why=`${Math.round(IF*100)} % af din FTP i vægtet snit`}
+  else if(a.hr&&prof.hr&&prof.hr.length){const z=prof.hr.findIndex(z=>!z.max||a.hr<=z.max);const i=z<0?prof.hr.length-1:z;type=['Restitution','Udholdenhed','Tempo','Tærskel','Maks'][i]||'Træning';why=`snitpuls ${a.hr} = pulszone ${i+1}`}
+  else{const r=a.re/Math.max(h,.25);type=r<45?'Rolig tur':r<90?'Moderat tur':'Hård tur';why='ud fra Stravas belastning'}
+  // Sammenlign med normale ture de seneste 4 uger
+  const from=dkey(ago(28)),same=acts.filter(x=>x!==a&&x.date>=from&&bike==/Ride/.test(x.sport)&&x.mins>=20);
+  const avg=same.length>=3?same.reduce((t,x)=>t+x.re,0)/same.length:null,rel=avg?Math.round((a.re-avg)/avg*100):null;
+  const cmp=rel==null?'':Math.abs(rel)<15?'Omtrent som en normal tur for dig.':rel>0?`${rel} % hårdere end din normale tur.`:`${-rel} % lettere end din normale tur.`;
+  const tom=load<60?'Du kan træne normalt i morgen.':load<120?'En let eller normal dag i morgen er fint.':load<200?'Hold en rolig dag i morgen, så kroppen kan bygge op.':'Tag 1–2 rolige dage nu. Sov godt og spis rigeligt.';
+  const kcal=a.kj||(a.aw?Math.round(a.aw*a.mins*60/1000):null);
+  const big=a.mins>=60||load>=80,r5=v=>Math.round(v/5)*5;
+  const eat=big?`Spis ca. ${r5(kg*1)}–${r5(kg*1.2)} g kulhydrat og ${r5(kg*.3)} g protein inden for 1–2 timer.`:'Et normalt måltid er nok – turen var kort.';
+  const gph=IF!=null?(IF<.7?50:IF<.85?70:90):(load/Math.max(h,.25)<50?50:70);
+  const dur=a.mins>=75?`På en tur som denne: ca. ${gph} g kulhydrat i timen undervejs – i alt ca. ${Math.round(gph*h/10)*10} g.`:'';
+  return{type,why,load,tss,IF,cmp,tom,kcal,eat,dur};
+}
+function renderRide(){
+  const el=$('ride');if(!el)return;
+  const y=dkey(ago(1)),a=acts.find(x=>x.date>=y&&x.mins>=10);
+  if(!a){el.hidden=true;return}
+  const f=rideFeedback(a),k=(n,u,l)=>`<div class="k"><div class="num">${n}${u?`<small>${u}</small>`:''}</div><p>${l}</p></div>`;
+  el.hidden=false;
+  el.innerHTML=`<div class="ch"><div><p class="eyebrow rdw">${a.date==today?'Din tur i dag':'Din tur i går'}</p><h2 style="margin-top:4px">${esc(a.name)}</h2>
+    <p class="note" style="margin-top:2px">${hm(a.mins)}${a.km?' · '+dec(a.km)+' km':''}${a.elev?' · '+Math.round(a.elev).toLocaleString('da-DK')+' hm':''}</p></div><span class="rdt">${esc(f.type)}</span></div>
+    <div class="kp" style="margin-top:12px">${[k(f.tss??a.re,'',f.tss!=null?'Hårdhed (TSS)':'Belastning'),a.wa?k(a.wa,'W','Vægtet watt'):a.hr?k(a.hr,'bpm','Snitpuls'):k(hm(a.mins),'','Tid'),f.IF!=null?k(Math.round(f.IF*100),'%','af FTP'):a.aw?k(a.aw,'W','Snitwatt'):a.km?k(dec(a.km),'km','Distance'):'',f.kcal?k('~'+Math.round(f.kcal).toLocaleString('da-DK'),'kcal','Forbrænding'):''].filter(Boolean).join('')}</div>
+    <ul class="rdl"><li><b>Turen:</b> ${esc(f.type)} (${esc(f.why)}). ${f.cmp}</li><li><b>I morgen:</b> ${f.tom}</li><li><b>Spis nu:</b> ${f.eat}${f.dur?' '+f.dur:''}</li></ul>
+    <button type="button" class="ghost sm" id="rideAsk" style="margin-top:12px">Spørg coachen om turen</button>`;
+  $('rideAsk').onclick=()=>{location.hash='coach';setTimeout(()=>ask(`Giv mig feedback på min tur "${a.name}" (${a.date}). Hvad gik godt, hvad kan jeg gøre bedre, og hvad betyder den for de næste dage?`),150)};
+}
 function renderToday(){
   const P=pmc(),r=readiness(today,P),p=P[today];
   if(prof.name)$('hi').textContent=$('hi').textContent.split(',')[0]+', '+prof.name;
@@ -197,7 +231,7 @@ function renderToday(){
   }
   const k=(n,u,l,c)=>`<div class="k"><div class="num"${c?` style="color:${c}"`:''}>${n}${u?`<small>${u}</small>`:''}</div><p>${l}</p></div>`;
   $('hl').hidden=!!r;$('hl').classList.toggle('mt',false);
-  renderWorkout(r);renderWeek();renderStatus(P);renderPlan();renderRaces();renderCal();
+  renderRide();renderWorkout(r);renderWeek();renderStatus(P);renderPlan();renderRaces();renderCal();
   const rec=acts.slice(0,6);
   $('stList').innerHTML=rec.length?rec.map(x=>{const kd=kindOf(x.sport);return`<div class="it"><div class="ic" style="background:${x.zwift?'var(--fuel)':KCOL[kd]}">${IC[kd]}</div><div><strong>${esc(x.name)}</strong><p>${esc(fmtShort(x.date))} · ${hm(x.mins)}${x.km?' · '+dec(x.km)+' km':''}${x.zwift?' · Zwift':''}</p></div><div class="re">${x.re}<small>point</small></div></div>`}).join('')
     :`<div class="empty"><p>${stOk?'Ingen aktiviteter de sidste 8 uger.':'Din træning fra Strava vises her.'}</p></div>`;

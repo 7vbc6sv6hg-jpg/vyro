@@ -260,7 +260,7 @@ function ctxText(){
   const g=Object.keys(garmin).sort().slice(-7);if(g.length)L.push('Garmin seneste dage: '+g.map(k=>`${k}: søvn ${garmin[k].sleep??'-'} t, HRV ${garmin[k].hrv??'-'}, hvilepuls ${garmin[k].rhr??'-'}`).join('; ')+'.');else L.push('Garmin-data (søvn/HRV) er ikke tilgængelige.');
   const s=season();L.push(`Sæsonplan: ${s.title}. Nuværende fase: ${s.cur.n} (${fmtD(s.cur.from)}–${fmtD(s.cur.to)}): ${s.cur.txt}`);
   if(r){const w=woFor(r.v);L.push(`Dagens foreslåede pas i VeloFeed: ${w.n} – ${w.why}`)}
-  if(acts.length)L.push('Seneste aktiviteter: '+acts.slice(0,12).map(a=>`${a.date} ${a.name} (${a.sport}, ${Math.round(a.mins)} min${a.km?', '+dec(a.km)+' km':''}, effort ${a.re})`).join('; ')+'.');
+  if(acts.length)L.push('Seneste aktiviteter: '+acts.slice(0,12).map(a=>`${a.date} ${a.name} (${a.sport}, ${Math.round(a.mins)} min${a.km?', '+dec(a.km)+' km':''}${a.elev?', '+Math.round(a.elev)+' hm':''}, effort ${a.re}${a.wa?', vægtet '+a.wa+' W':''}${a.aw?', snit '+a.aw+' W':''}${a.hr?', puls '+a.hr:''})`).join('; ')+'.');
   if(planned.length)L.push('Planlagt i Garmin: '+planned.map(x=>`${x.date} ${x.title}`).join('; ')+'.');
   L.push('VeloFeeds kalender de næste 14 dage: '+Array.from({length:14},(_,i)=>dkey(ago(-1-i))).map(k=>{const D=calDay(k);return`${k} (${['søn','man','tir','ons','tor','fre','lør'][parseKey(k).getDay()]}): ${D.w?D.w.n:'-'}${D.w&&D.w.moved?' [flyttet]':''}`}).join('; ')+'.');
   const up=races.filter(r=>!r.date||r.date>=today).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
@@ -390,9 +390,8 @@ function renderFtpPer(){
   $('ftpBars').className='fcols many'+(ftpPer=='m'?' m12':'');
   $('ftpBars').innerHTML=P.map((p,i)=>{const show=ftpPer=='q'||p===lastV||p===peak;
     return`<div class="${i==last?'cur':''}${p.newY&&i?' ny':''}" title="${p.full}: ${p.v?p.v+' W':'ingen data'}">${p.v?`<i style="height:${Math.max(6,(p.v-mn)/(mx-mn||1)*100)}%;background:${p===lastV?YG[2]:'#3a4045'};animation-delay:${i*.04}s">${show?`<b>${p.v}</b>`:''}</i>`:'<i class="nd" style="height:2px;background:#26313b"></i>'}<span>${p.lab}</span></div>`}).join('');
-  const dv=vs.length>1?vs[vs.length-1].v-vs[vs.length-2].v:null,prevP=vs.length>1?vs[vs.length-2]:null;
-  if(dv!=null){$('ftpDelta').hidden=false;$('ftpDelta').className='dchip'+(dv<0?' neg':'');$('ftpDelta').textContent=`${dv>=0?'▲ +':'▼ '}${dv} W siden ${prevP.full}`}
-  $('ftpPerN').textContent=(ftpPer=='m'?'Seneste 12 måneder':'Seneste 8 kvartaler')+` · bedste FTP-estimat i hver ${ftpPer=='m'?'måned':'kvartal'}. – = ingen af årets 10 bedste 20/60-min-indsatser i perioden.`;
+  const cur=P[last];
+  $('ftpPerN').textContent=`Søjlerne viser din hårdeste 20/60-min-indsats i ${ftpPer=='m'?'hver måned':'hvert kvartal'} omregnet til FTP – ikke din FTP. En lav søjle betyder som regel bare, at du ikke har kørt 20 min helt til grænsen i perioden${cur&&cur.v?'':' (det gælder også den igangværende periode)'}. Din FTP falder ikke så hurtigt: det tager flere ugers pause at miste 5–10 %. Kun årets 10 bedste indsatser er med.`;
 }
 $('ftpPer').addEventListener('click',e=>{const b=e.target.closest('[data-per]');if(!b)return;ftpPer=b.dataset.per;ls.set('vyro.ftpPer',ftpPer);renderPower()});
 function renderYtd(){

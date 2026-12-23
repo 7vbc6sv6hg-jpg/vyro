@@ -24,6 +24,7 @@ export default async function handler(req, res) {
       const list = await strava(s, '/athlete/activities', { after: q.after, before: q.before, page, per_page: 100 });
       return json(res, 200, { activities: list.map(a => ({ id: a.id, name: a.name, sport_type: a.sport_type || a.type, start_local: a.start_date_local,
         trainer: a.trainer, average_watts: a.average_watts, weighted_average_watts: a.weighted_average_watts, device_watts: a.device_watts,
+        average_heartrate: a.average_heartrate, max_heartrate: a.max_heartrate,
         summary: { moving_time: a.moving_time, relative_effort: a.suffer_score, distance: a.distance, elevation_gain: a.total_elevation_gain,
           kudos_count: a.kudos_count, pr_count: a.pr_count, total_calories: a.kilojoules } })), page, has_next_page: list.length == 100 }, cache);
     }

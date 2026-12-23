@@ -513,6 +513,12 @@ body{padding-bottom:110px}
 #v-udvikling .ytdm i{background:#3a4045}
 #v-udvikling .ytdm .now i{background:#c27a48}
 #v-udvikling .badge{border-color:var(--line);color:var(--mute);background:transparent}
+.ride{margin-top:16px}
+.ride .rdw{color:#c27a48;font-size:12px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700}
+.ride .rdt{flex-shrink:0;border:1px solid var(--line);border-radius:20px;padding:5px 12px;font-size:13px;font-weight:600;color:#eee8dd}
+.rdl{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px;font-size:14px;color:#c6d0d9}
+.rdl li{padding-left:14px;position:relative}.rdl li::before{content:"";position:absolute;left:0;top:.55em;width:5px;height:5px;border-radius:50%;background:#c27a48}
+.rdl b{color:#eee8dd;font-weight:600}
 </style>
 </head>
 <body>
@@ -537,6 +543,7 @@ body{padding-bottom:110px}
       <div class="factors" id="factors"></div><div id="gaBody" style="margin-top:12px"></div>
       <p class="note" style="margin-top:10px">Søvn og hvilepuls tæller som snit over 3 dage og HRV som snit over 7 dage, sammenlignet med din normal over de foregående 4 uger. Én dårlig nat vælter derfor ikke anbefalingen.</p></details>
   </div>
+  <div class="card ride" id="ride" hidden></div>
   <div class="card wo" id="wo" hidden>
     <div class="ch"><div><span class="badge" id="woBadge"></span><h2 id="woTitle" style="margin-top:10px">Dagens pas</h2><p class="note" id="woWhy" style="margin-top:6px;font-size:14px"></p></div><button type="button" class="ghost sm" id="woNext">Andet forslag</button></div>
     <div class="kp" id="woStats" style="margin-top:8px"></div>
