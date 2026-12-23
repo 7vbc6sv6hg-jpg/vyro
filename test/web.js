@@ -287,6 +287,11 @@ try {
   const rc = ai.calls.filter(c => c.body.tools && c.body.tools[0].type == 'web_search_20260318');
   ok(rc.length == 2 && rc[1].body.container == 'cont_1', 'Pause i websøgning genoptages med samme container', rc.length);
   ok(rc[0] && /"Testløbet"/.test(rc[0].body.messages[0].content), 'Serveren bygger søgeprompten');
+  ok(rc[0] && rc[0].body.model == 'claude-haiku-5-5' && rc[0].body.tools[0].max_uses == 3 && !rc[0].body.fallbacks, 'Løbssøgning bruger den billige model og højst 3 søgninger', rc[0] && rc[0].body.model);
+  const nRace = ai.calls.length;
+  const again = await ctx.request.post('http://localhost:3100/api/ai/race', { data: { q: '  testløbet ' } });
+  const aj = await again.json();
+  ok(aj.cached === true && /Testløbet/.test(aj.name || '') && ai.calls.length == nRace, 'Samme løb igen hentes gratis fra delt cache', JSON.stringify(aj).slice(0, 80));
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
   await p.setInputFiles('#scanIn', { name: 'gel.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(1500);
   ok(/Maurten Gel 100/.test(await p.textContent('#scanMsg')), 'Scanning virker', await p.textContent('#scanMsg'));
