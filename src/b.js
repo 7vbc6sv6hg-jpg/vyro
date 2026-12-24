@@ -111,29 +111,52 @@ function raceCtx(day=today){
 }
 // Dagens pas tager udgangspunkt i kalenderens pas for i dag (rolle, langtur, let uge, flyttede pas, løb, timeloft).
 // Formen (readiness) må kun gøre det lettere – aldrig skifte et roligt pas ud med intervaller.
-const HARDN=n=>LIB.go.some(w=>w.n==n&&!w.n.startsWith('Åbnere'));
+const bn=n=>n.replace(/ \d+ × .*/,''),HARDN=n=>LIB.go.some(w=>bn(w.n)==bn(n)&&!w.n.startsWith('Åbnere'));
+let woFull=0,woShow=false;
 function woFor(v){
+  const w=woPlan(v);woFull=w.s&&w.s.length?minOf(w):0;
+  return shortM()&&woFull>shortM()?{...fitW(w,shortM()),why:`Forkortet til ${shortM()} min. ${w.why||''}`}:w;
+}
+function woPlan(v){
   if(skip&&skip.d==today)return{...LIB.rest[1],why:skip.to?`Dagens pas er flyttet til ${fmtLong(skip.to)}. Hvil i dag med god samvittighed.`:'Dagens pas er droppet. Ugen fortsætter som planlagt.'};
   const base=skip&&skip.to==today?{...skip.w,why:`Flyttet hertil fra ${fmtLong(skip.d)}. `+(skip.w.why||'')}:calPlan(calSrc(today));
   if(base.race||!base.s||!base.s.length)return base;
   const hard=HARDN(base.n),long=base.n=='Langtur';
   let w=base;
   if(v=='rest'&&(hard||long))w={...LIB.rest[0],why:'Kroppen beder om ro i dag. Vi har byttet passet ud med restitution – planen fortsætter i morgen.'};
-  else if(v=='easy'&&hard)w={...LIB.easy[0],why:'Din form er lidt nede i dag, så intervallerne er skiftet ud med en rolig tur.'};
-  else if(v=='easy'&&long)w={...fitW(base,Math.max(60,Math.round(flat(base,typical()).reduce((a,x)=>a+x.min,0)*.7/5)*5)),why:'Langtur, men lidt kortere end planlagt – din form er lidt nede i dag. Hold det helt roligt.'};
+  else if(v=='easy'&&hard)w={...easyW(clamp(minOf(base),30,75)),why:'Din form er lidt nede i dag, så intervallerne er skiftet ud med en rolig tur.'};
+  else if(v=='easy'&&long)w={...fitW(base,Math.min(minOf(base),Math.max(45,r5(minOf(base)*.7)))),why:'Langtur, men lidt kortere end planlagt – din form er lidt nede i dag. Hold det helt roligt.'};
   // "Andet forslag": skift til et andet pas af samme slags
   if(woPick){const L=hard&&w===base?LIB.go.filter(x=>!x.n.startsWith('Åbnere')):w.s.length&&!long?LIB.easy:null;
-    if(L){const k=L.findIndex(x=>x.n==w.n),x=L[((k<0?0:k)+woPick)%L.length];w={...x,why:x.why}}}
+    if(L){const k=L.findIndex(x=>x.n==(w.o||w.n)),x=L[((k<0?0:k)+woPick)%L.length];w=fitW({...x},Math.max(30,minOf(base)))}}
   return w===base?w:fitW(w,dayMax(today));
 }
 const runZ=p=>p<56?1:p<76?2:p<91?3:p<106?4:5;
 function hrRange(z){const h=(prof.hr||[]).find(x=>x.zone==z);return h?`${h.min||'<'}${h.max?'–'+h.max:'+'} bpm`:`zone ${z}`}
 const tssOf=st=>Math.round(st.reduce((a,x)=>a+x.min/60*((x.lo+x.hi)/200)**2*100,0));
+// "Klaret ✓": en tur på cykel eller i løbesko i dag på mindst 20 min
+const doneToday=()=>{const l=acts.filter(a=>a.date==today&&a.mins>=20&&trAct(a));return l.length?{l,m:l.reduce((s,a)=>s+a.mins,0),re:l.reduce((s,a)=>s+a.re,0)}:null};
+function renderDone(w,D){
+  const st=w.s?flat(w,typical()):[],T=st.reduce((a,x)=>a+x.min,0),L=tssOf(st),k=(n,u,l)=>`<div class="k"><div class="num">${n}${u?`<small>${u}</small>`:''}</div><p>${l}</p></div>`;
+  const q=T?D.m/T:0,tk=addD(today,1),tw=weekPlanDay(tk),tm=tw&&tw.s&&tw.s.length?minOf(tw):0;
+  $('woBadge').textContent='Dagens træningspas';$('woBadge').style.cssText=`background:${HEX.go};color:#0e1012;border-color:${HEX.go}`;
+  $('woTitle').textContent='Klaret ✓';$('woNext').hidden=true;
+  $('woWhy').textContent=w.race?`${w.race.name} er kørt i hus. Stærkt gået!`:!T?'Der stod hvile på planen – hold det roligt resten af dagen.':(`Planlagt: ${w.n}. `+(q<.8?'Lidt kortere end planlagt – det tæller stadig.':q>1.25?'Længere end planlagt – spis godt, og sov godt.':'Lige som planlagt.'));
+  $('woStats').innerHTML=k(hm(D.m),T?'af '+hm(T):'','Tid')+k(D.re,T?'af '+L:'','Belastning');
+  $('woSteps').innerHTML=tw?`<div class="step" style="--c:${HEX.go};grid-template-columns:auto minmax(0,1fr) auto"><span class="t">I morgen</span><div><strong>${esc(tw.n)}</strong></div>${tm?`<div class="w">${hm(tm)}</div>`:'<span></span>'}</div>`:'';
+  $('woProf').hidden=true;['woLeg','woAxis'].forEach(i=>$(i).innerHTML='');$('woActs').hidden=true;$('woMsg').textContent='';
+  $('woDone').innerHTML=T&&!w.race?'<button type="button" class="ghost sm" data-woshow="1">Vis dagens pas</button>':'';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-woshow]');if(!b)return;woShow=b.dataset.woshow=='1';renderToday()});
 function renderWorkout(r){
   const card=$('wo');if(!r){card.hidden=true;return}card.hidden=false;
   const w=woFor(r.v),T0=typical(),st=flat(w,T0),bike=mainSport()=='bike',ftp=FTP();
   woCur=w;
   woToday={n:w.n,race:!!w.race};
+  $('woProf').hidden=false;$('woDone').innerHTML=woShow&&doneToday()?'<button type="button" class="ghost sm" data-woshow="0">Skjul passet igen</button>':'';
+  const D=doneToday();
+  // På løbsdagen tæller kun selve løbet, ikke opvarmningen
+  if(D&&!woShow&&(!w.race||D.l.some(a=>a.km>=.7*N(w.race.route&&w.race.route.km)))){renderDone(w,D);return}
   const T=st.reduce((a,x)=>a+x.min,0),tss=tssOf(st);
   const avgW=T?Math.round(st.reduce((a,x)=>a+x.min*(x.lo+x.hi)/2,0)/T*ftp/100):0;
   // Forbrænding: mekanisk arbejde (kJ) / 4,184 kJ pr. kcal / ca. 24 % effektivitet i kroppen ≈ samme tal i kcal.
@@ -241,7 +264,7 @@ function renderToday(){
   }
   const k=(n,u,l,c)=>`<div class="k"><div class="num"${c?` style="color:${c}"`:''}>${n}${u?`<small>${u}</small>`:''}</div><p>${l}</p></div>`;
   $('hl').hidden=!!r;$('hl').classList.toggle('mt',false);
-  renderWeekGoal();renderRide();renderWorkout(r);renderSkip();renderWeek();renderStatus(P);renderPlan();renderRaces();renderCal();
+  renderAvail();renderWeekGoal();renderRide();renderWorkout(r);renderSkip();renderWeek();renderStatus(P);renderPlan();renderRaces();renderCal();
   const rec=acts.slice(0,6);
   $('stList').innerHTML=rec.length?rec.map(x=>{const kd=kindOf(x.sport);return`<div class="it"><div class="ic" style="background:${x.zwift?'var(--fuel)':KCOL[kd]}">${IC[kd]}</div><div><strong>${esc(x.name)}</strong><p>${esc(fmtShort(x.date))} · ${hm(x.mins)}${x.km?' · '+dec(x.km)+' km':''}${x.zwift?' · Zwift':''}</p>${stLink(x)}</div><div class="re">${x.re}<small>point</small></div></div>`}).join('')
     :`<div class="empty"><p>${stOk?'Ingen aktiviteter de sidste 8 uger.':'Din træning fra Strava vises her.'}</p></div>`;

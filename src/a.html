@@ -490,8 +490,9 @@ body{padding-bottom:110px}
 .cmv{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cmv .ghost.sm{min-height:40px;padding:0 10px;font-size:14px}
 .cnt{font-size:12px}
 .kgf{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.kgf label{font-weight:600;margin-right:4px}.kgi{display:inline-flex;align-items:center;gap:6px;background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:0 12px;min-height:44px}.kgi input{width:5.5ch;background:none;border:0;color:var(--ink);font:inherit;font-weight:700}.kgi input:focus{outline:none}.kgi:focus-within{border-color:var(--go)}.kgi span{color:var(--mute)}
-.onb{position:fixed;inset:0;z-index:90;background:rgba(5,8,11,.88);display:flex;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 16px 20px}
-.onbc{width:100%;max-width:420px;background:var(--p1);border:1px solid var(--line);border-radius:22px;padding:22px}
+.onb{position:fixed;inset:0;z-index:90;background:rgba(5,8,11,.88);display:flex;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 16px 20px;overflow-y:auto}
+.onbx{margin-bottom:18px}
+.onbc{margin:auto;width:100%;max-width:420px;background:var(--p1);border:1px solid var(--line);border-radius:22px;padding:22px}
 .onbp{display:flex;gap:6px;margin-bottom:18px}.onbp i{flex:1;height:5px;border-radius:3px;background:var(--line)}.onbp i.on{background:var(--go)}
 .onbc small{color:var(--mute);font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:12px}
 .onbc h2{font-size:30px;margin:6px 0 8px}.onbc p{color:var(--mute);margin:0 0 18px}
@@ -524,10 +525,11 @@ body{padding-bottom:110px}
 .pbs{display:block;color:#fc5200;font-weight:700;font-size:12px;letter-spacing:.3px;margin-bottom:6px}
 .avl{font-size:13px;color:var(--mut,#939ca1);margin:0 0 8px;display:block}
 .avd{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:14px}.avd button{padding:9px 0;border-radius:10px;border:1px solid #3a4045;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}.avd button[aria-pressed="true"]{background:#c27a48;border-color:#c27a48;color:#0e1012;font-weight:700}
-#avH{width:100%;padding:10px;border-radius:10px;background:var(--p2,#1a2026);color:inherit;border:1px solid #3a4045;font:inherit}
+#avH,.avs{width:100%;padding:10px;border-radius:10px;background:var(--p2,#1a2026);color:inherit;border:1px solid #3a4045;font:inherit}
 .wkg .wkm{font-size:15px;line-height:1.45;margin:0 0 14px;color:#eee8dd}.wkr{display:flex;justify-content:space-between;align-items:baseline}.wkr b{font:800 26px "Barlow Condensed",sans-serif}.wkr b small{font-size:15px;color:var(--mute,#939ca1);font-weight:600}
 .wkb{height:6px;border-radius:3px;background:#2c343b;margin:8px 0 8px;overflow:hidden}.wkb i{display:block;height:100%;background:#c27a48;border-radius:3px}
-.wsk{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}.wsk .note{margin:0}
+.wsk{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}.wsk .note{margin:0}.wsk:empty{display:none}
+.wsh{display:inline-flex;align-items:center;gap:6px}.wsh button{padding:0 12px}.wsh button[aria-pressed="true"]{background:#c27a48;border-color:#c27a48;color:#0e1012;font-weight:700}
 .fbfab{display:none!important}
 .kpi.k0 .k0t{font:700 17px/1.25 Inter,sans-serif;color:var(--ink);margin-top:6px}
 </style>
@@ -565,6 +567,7 @@ body{padding-bottom:110px}
     <div class="steps mt" id="woSteps"></div>
     <div class="acts mt" id="woActs"><button type="button" class="primary" id="woZwift">Send til Zwift</button><button type="button" class="ghost" id="woGarmin">Send til Garmin</button><button type="button" class="ghost" id="woFuel">Fuel plan til passet</button></div>
     <div class="wsk" id="woSkip"></div>
+    <div class="wsk" id="woDone"></div>
     <p class="note hit" id="woMsg" aria-live="polite" style="margin-top:10px"></p>
   </div>
 
