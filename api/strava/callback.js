@@ -1,6 +1,7 @@
 // Strava sender brugeren tilbage hertil med en kode, som byttes til tokens.
 import { cookies, query, exchangeCode, saveSession, readSession, setCookie, redirect } from '../_lib.js';
 import { consentOf } from '../_account.js';
+import { ensureHook } from '../_hook.js';
 export default async function handler(req, res) {
   const q = query(req), st = cookies(req).vyro_state;
   setCookie(req, res, 'vyro_state', '', 0);
@@ -15,6 +16,7 @@ export default async function handler(req, res) {
     const old = readSession(req);
     if (old && old.icu && !old.rt) { ns.icu = old.icu; ns.aid = old.aid; ns.cs = old.cs; }
     await consentOf(ns); // tidligere samtykke på kontoen følger med til ny telefon
+    await ensureHook(req); // så vi får besked, hvis adgangen fjernes inde på Strava
     saveSession(req, res, ns);
     redirect(res, '/#i-dag');
   } catch (e) {

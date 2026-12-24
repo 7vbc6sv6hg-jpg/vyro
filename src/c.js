@@ -412,10 +412,10 @@ async function loadStrava(refresh){
         rel:s.relative_effort!=null?Math.round(N(s.relative_effort)):null,km:dm>1000?dm/1000:dm,elev:N(s.elevation_gain),
         temp:x.weather&&x.weather.temperature!=null?Number(x.weather.temperature):null,
         virtual:/^Virtual/.test(sp),zwift:/zwift/i.test(String(x.name||''))||/^Virtual/.test(sp),
-        ...actExtra(x,s)}})
+        garmin:String(x.garmin||''),...actExtra(x,s)}})
       .filter(a=>/^\d{4}-\d{2}-\d{2}$/.test(a.date)).sort((a,b)=>b.date.localeCompare(a.date));
     calcLoads();
-    stOk=true;setBadge(['stStat'],(via||'Strava')+' opdateret '+timeOf(stamp),'ok');if(via&&!/Strava/.test(via))setBadge(['cnSt'],'Ikke forbundet');else setBadge(['cnSt'],'Forbundet','ok');
+    stOk=true;setBadge(['stStat'],(via||'Strava')+' opdateret '+timeOf(stamp),'ok');if(via&&!/Strava/.test(via))setBadge(['cnSt'],window.VYRO_STIDLE?'Forbundet · ikke valgt':'Ikke forbundet');else setBadge(['cnSt'],'Forbundet','ok');
     const zw=acts.filter(a=>a.zwift);setBadge(['cnZw'],zw.length?`${zw.length} ture`:'Ingen ture',zw.length?'ok':'');
   }catch(e){
     if(!SOFT.includes(e&&e.code)){acts=[];loads={};stOk=false}

@@ -49,6 +49,10 @@
     {
       "source": "/api/icu/callback",
       "destination": "/api/icu?kind=callback"
+    },
+    {
+      "source": "/api/strava/webhook",
+      "destination": "/api/account?kind=webhook"
     }
   ]
 }

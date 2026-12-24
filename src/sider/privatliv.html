@@ -2,7 +2,7 @@
 <html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Privatlivspolitik · VeloFeed</title><style>/*STYLE*/</style></head><body><main>
 <div class="top"><a href="/">← VeloFeed</a><span class="meta"><a href="#en">English version</a> · <a href="/vilkaar">Vilkår</a></span></div>
-<h1>Privatlivspolitik</h1><p class="meta">Gældende fra 18. december 2026 (opdateret med samtykke og konto)</p>
+<h1>Privatlivspolitik</h1><p class="meta">Gældende fra 24. december 2026</p>
 
 <div class="box"><b>Kort fortalt:</b> VeloFeed henter din træning fra Strava eller Intervals.icu – eller fra filer, du selv importerer – for at foreslå dagens pas og din fuelplan. Dine helbredsoplysninger behandles kun med dit udtrykkelige samtykke. Vi gemmer ikke dine data fra Strava eller Intervals.icu på vores server, og importerede filer forlader aldrig din telefon – kun det, du selv laver i VeloFeed (løb, produkter, indstillinger), så det følger med til en ny telefon. Vi sælger ingen data og viser aldrig dine Strava-data til andre. Du kan til enhver tid slette din konto og alle data.</div>
 
@@ -13,13 +13,13 @@
 <div class="tw"><table>
 <tr><th>Data</th><th>Formål</th><th>Hvor det ligger</th></tr>
 <tr><td>Strava-adgang (adgangs- og fornyelsestoken, atlet-id)</td><td>Logge dig ind og hente din træning</td><td>Krypteret i en cookie i din egen browser (ikke i en database)</td></tr>
-<tr><td>Strava-data: profil (navn, vægt, FTP), zoner, aktiviteter og wattdata</td><td>Beregne dagens træningspas, readiness, FTP-udvikling, kraftkurve og fuelplan</td><td>Hentes fra Strava, når du bruger appen. Mellemresultater (fx dine bedste watt) gemmes kun i din browser</td></tr>
+<tr><td>Strava-data: profil (navn, vægt, FTP), zoner, aktiviteter og wattdata</td><td>Beregne dagens træningspas, readiness, FTP-udvikling, kraftkurve og fuelplan</td><td>Hentes fra Strava, når du bruger appen. Mellemresultater (fx dine bedste watt) gemmes kun i din browser og højst i 7 dage</td></tr>
 <tr><td>Intervals.icu-adgang (din API-nøgle og dit atlet-id), hvis du forbinder Intervals.icu</td><td>Logge dig ind og hente din træning og dine helbredsdata fra uret</td><td>Krypteret i en cookie i din egen browser (ikke i en database)</td></tr>
 <tr><td>Intervals.icu-data: profil (navn, vægt, FTP), zoner, aktiviteter, bedste watt pr. måned, søvn, HRV og hvilepuls</td><td>Samme formål som Strava-data, plus readiness ud fra søvn, HRV og hvilepuls</td><td>Hentes fra Intervals.icu, når du bruger appen. Gemmes ikke på serveren</td></tr>
 <tr><td>Importerede filer (.fit og Strava-arkiv): tidspunkt, sport, varighed, distance, højdemeter og bedste watt pr. tur</td><td>Historik og kraftkurve</td><td>Læses og gemmes kun i din browser på telefonen. Sendes aldrig til VeloFeed</td></tr>
 <tr><td>Dine kommende løb, kulhydratloft, produkter i "Mit depot", coachens noter og visningsvalg</td><td>Planlægning og fuelplan – og at de følger med til en ny telefon</td><td>I din browser og under din konto i en database hos Upstash (Frankfurt, EU), knyttet til dit Strava- eller Intervals.icu-atlet-id</td></tr>
 <tr><td>Dit samtykke: hvilken version, hvad du sagde ja til (helbredsoplysninger, AI) og hvornår</td><td>Dokumentere samtykket</td><td>Upstash (Frankfurt, EU) og din login-cookie</td></tr>
-<tr><td>Venneprofil (hvis du opretter en): visningsnavn, vennekode, de løb, den sæsonfase og det dagens pas, du vælger at dele, og koderne på dem, du følger</td><td>Vise dine venner det, du selv deler</td><td>Database hos Upstash (Frankfurt, EU), knyttet til dit Strava- eller Intervals.icu-atlet-id</td></tr>
+<tr><td>Venneprofil (hvis du opretter en): visningsnavn, vennekode, de løb, den sæsonfase og (kun uden Strava) det dagens pas, du vælger at dele, og koderne på dem, du følger</td><td>Vise dine venner det, du selv deler</td><td>Database hos Upstash (Frankfurt, EU), knyttet til dit Strava- eller Intervals.icu-atlet-id</td></tr>
 <tr><td>Tekst og billeder, du sender til coachen, løbssøgningen eller scanning af etiketter, samt et kort resumé af din træning. Data fra Strava er aldrig med</td><td>Give svar fra AI-coachen, finde løbsinfo, aflæse næringsindhold</td><td>Sendes til Anthropic (Claude API) for at lave svaret. VeloFeed gemmer det ikke på serveren</td></tr>
 <tr><td>Tekniske logs (IP-adresse, tidspunkt, fejl)</td><td>Drift og sikkerhed</td><td>Hos Vercel (hosting), slettes automatisk efter kort tid</td></tr>
 </table></div>
@@ -28,9 +28,14 @@
 <h2>3. Strava</h2>
 <ul>
 <li>VeloFeed bruger kun data fra din egen Strava-konto og viser dem kun til dig.</li>
+<li>Data hentes direkte fra Strava via deres API, når du bruger appen. Det kræver, at du har godkendt adgangen hos Strava.</li>
+<li>Strava-data og tal regnet ud fra dem gemmes højst i 7 dage, og kun i din egen browser. De ryddes, når appen åbnes.</li>
+<li>Strava-data blandes ikke med data fra Intervals.icu eller importerede filer. Har du flere kilder, vælger du én under Profil.</li>
+<li>Strava kan overvåge og indsamle oplysninger om, hvordan VeloFeed bruger deres API, herunder data om din brug, fx for at sikre og forbedre deres tjeneste.</li>
+<li>Fjerner du VeloFeeds adgang på <a href="https://www.strava.com/settings/apps">strava.com/settings/apps</a>, får vi besked fra Strava og sletter det, der ligger under din konto. Er beskeden ikke nået frem, så skriv til os.</li>
 <li>Dine venner ser aldrig dine Strava-data (ture, watt, puls, vægt, ruter) – kun det, du selv deler fra VeloFeed.</li>
 <li>Strava-data sendes ikke til AI og bruges ikke til at træne AI-modeller.</li>
-<li>Vælger du "Slet konto og alle data" under Profil → Konto og samtykke, tilbagekalder VeloFeed adgangen hos Strava, sletter login-cookien og sletter alt, vi har gemt om dig: dine synkroniserede data, dit samtykke, din venneprofil og din venneliste. "Log ud" sletter kun login og data på telefonen – din konto bevares.</li>
+<li>Vælger du "Slet konto og alle data" under Profil → Konto og samtykke, tilbagekalder VeloFeed adgangen hos Strava, sletter login-cookien og sletter alt, vi har gemt om dig: dine synkroniserede data, dit samtykke, din venneprofil og din venneliste. Du får en skriftlig bekræftelse i appen, og på mail, hvis du har bedt om sletning på mail (senest efter 30 dage). "Log ud" sletter kun login og data på telefonen – din konto bevares.</li>
 </ul>
 
 <h2>4. Databehandlere</h2>
@@ -50,7 +55,8 @@
 <li>Login-cookien udløber efter 180 dage, eller når du logger ud.</li>
 <li>Kontoens data og samtykke gemmes, indtil du sletter kontoen.</li>
 <li>Venneprofilen gemmes, indtil du sletter den (Profil → Venner → Slet venneprofil) eller sletter kontoen.</li>
-<li>Data i din browser slettes, når du rydder browserdata for siden.</li>
+<li>Strava-data i din browser: højst 7 dage. Åbner du ikke appen igen, så ryd browserdata for siden for at fjerne dem.</li>
+<li>Andre data i din browser slettes, når du logger ud, sletter kontoen eller rydder browserdata for siden.</li>
 </ul>
 
 <h2>6. Dine rettigheder</h2>
@@ -60,25 +66,25 @@
 <h2>8. Ændringer</h2><p>Ændrer vi politikken væsentligt, skriver vi det i appen.</p>
 
 <hr id="en">
-<h1>Privacy policy (English)</h1><p class="meta">Effective 18 December 2026</p>
+<h1>Privacy policy (English)</h1><p class="meta">Effective 24 December 2026</p>
 <div class="box"><b>In short:</b> VeloFeed reads your training from Strava or Intervals.icu – or from files you import – to suggest today's workout and your fuelling plan. We do not store your Strava or Intervals.icu data on our servers, imported files never leave your phone, we do not sell data, and we never show your Strava data to other users. You can disconnect and delete your data at any time.</div>
 <h2>Controller</h2><p>José Pedersen, Denmark (individual). Contact: <a href="mailto:velofeedapp@gmail.com">velofeedapp@gmail.com</a></p>
 <h2>What we process and why</h2>
 <ul>
 <li><b>Strava access</b> (access/refresh token, athlete id): stored encrypted in a cookie in your own browser – used to sign you in and fetch your training.</li>
-<li><b>Strava data</b> (profile incl. weight and FTP, zones, activities, power streams): fetched on demand to calculate workouts, FTP trend, power curve and fuelling. Derived results are cached only in your browser.</li>
+<li><b>Strava data</b> (profile incl. weight and FTP, zones, activities, power streams): fetched on demand to calculate workouts, FTP trend, power curve and fuelling. Derived results are cached only in your browser, for at most 7 days.</li>
 <li><b>Intervals.icu access</b> (your API key and athlete id), if you connect Intervals.icu: stored encrypted in a cookie in your own browser – used to fetch your activities, power, zones, sleep, HRV and resting heart rate on demand. Not stored on the server.</li>
 <li><b>Imported files</b> (.fit and Strava archive): read and stored only in your browser on your phone; never sent to VeloFeed.</li>
 <li><b>Your races, carb limit, products, coach notes and view settings</b>: stored in your browser and under your account with Upstash (Frankfurt, EU), keyed by your Strava or Intervals.icu athlete id, so they follow you to a new phone. Strava data is not stored on the server.</li>
 <li><b>Your consent record</b>: version, what you agreed to (health data, AI) and when – Upstash and your login cookie.</li>
-<li><b>Friends profile</b> (optional): display name, friend code, the races/season phase/today's workout you choose to share, and the codes you follow – stored with Upstash (Frankfurt, EU), keyed by your Strava or Intervals.icu athlete id. Strava data is never shared with friends.</li>
+<li><b>Friends profile</b> (optional): display name, friend code, the races/season phase and (only without Strava) today's workout you choose to share, and the codes you follow – stored with Upstash (Frankfurt, EU), keyed by your Strava or Intervals.icu athlete id. Strava data is never shared with friends.</li>
 <li><b>Barcodes</b>: when you scan a barcode, VeloFeed's server looks up only the barcode number in Open Food Facts. Nothing about you is sent.</li>
 <li><b>Weather</b>: when you choose "Ude" (outdoors) and a place, or have a race within 7 days in a known town, your browser fetches the forecast directly from Open-Meteo, which receives the coordinates (your own position is rounded to about 10 km) and your IP address. Your position is only used when you tap the button and is stored only on your phone.</li>
 <li><b>AI features</b>: text, images and a short training summary you send to the coach, race search or label scan are processed by Anthropic (Claude API). VeloFeed does not store them on the server.</li>
 <li><b>Technical logs</b> at Vercel (hosting), short retention.</li>
 </ul>
 <p>Legal basis: performance of the service you request (GDPR Art. 6(1)(b)). Weight, heart rate, zones, power, sleep, HRV and resting heart rate may be health data; we process them only with your explicit consent (GDPR Art. 9(2)(a)), given with a checkbox at first sign-in. AI features need a separate, optional consent. Withdraw by deleting your account (Profile → Account and consent); AI consent can be switched off there. No advertising or analytics cookies.</p>
-<h2>Strava</h2><p>VeloFeed only uses data from your own Strava account and only shows it to you. Strava data is never sent to AI and is not used to train AI models. "Delete account and all data" revokes access at Strava, deletes the login cookie and everything we store about you (synced data, consent, friends profile and follow list). "Log out" only removes the login and data on that phone.</p>
+<h2>Strava</h2><p>VeloFeed only uses data from your own Strava account and only shows it to you. Data is collected directly through Strava's API when you use the app, after you authorise access at Strava. Strava data and figures derived from it are kept for at most 7 days, only in your own browser, and cleared when the app opens. They are not combined with data from Intervals.icu or imported files. Strava may monitor and collect data about VeloFeed's use of its API, including usage data relating to you, for example to secure and improve its service. If you revoke access at strava.com/settings/apps, Strava notifies us and we delete what is stored under your account. Strava data is never sent to AI and is not used to train AI models. "Delete account and all data" revokes access at Strava, deletes the login cookie and everything we store about you (synced data, consent, friends profile and follow list). You receive written confirmation in the app, or by email if you ask us by email (within 30 days). "Log out" only removes the login and data on that phone.</p>
 <h2>Processors</h2><p>Vercel (hosting, Frankfurt), Upstash (database for account, synced data, consent and friends, Frankfurt), Anthropic (AI, may process in the USA; per Anthropic's commercial terms API data is not used for model training). Strava and Intervals.icu are the sources of your training data if you connect them; their own privacy policies apply to those accounts. Transfers to the USA rely on Standard Contractual Clauses or the EU-US Data Privacy Framework.</p>
 <h2>Your rights</h2><p>Access, rectification, erasure, restriction, portability and objection. Complaints: the Danish Data Protection Agency (datatilsynet.dk).</p>
 </main></body></html>

@@ -41,7 +41,7 @@ export function actOf(a) {
   if (!a || !a.start_date_local || !a.moving_time) return null; // aktiviteter fra Strava udleveres ikke af Intervals.icu
   const w = num(a.icu_weighted_avg_watts), aw = num(a.icu_average_watts);
   return { id: 'icu' + String(a.id).replace(/\D/g, ''), name: String(a.name || 'Aktivitet').slice(0, 120), sport_type: String(a.type || ''), start_local: String(a.start_date_local),
-    trainer: !!a.trainer, average_watts: aw, weighted_average_watts: w, device_watts: !!a.device_watts || !!w,
+    garmin: /garmin/i.test(a.device_name || '') ? String(a.device_name).slice(0, 40) : undefined, trainer: !!a.trainer, average_watts: aw, weighted_average_watts: w, device_watts: !!a.device_watts || !!w,
     summary: { moving_time: num(a.moving_time), relative_effort: num(a.icu_training_load), distance: num(a.distance), elevation_gain: num(a.total_elevation_gain) } };
 }
 // Bedste watt pr. varighed for hver måned i året – med datoen for præstationen

@@ -2,7 +2,7 @@
 // GET → { items: { nøgle: { v, t } } }   POST { items: { nøgle: { v, t } } } → gemmer de nøgler, der er nyere end serverens.
 import { session, json, notJson } from './_lib.js';
 import { redis, storeReady } from './_store.js';
-import { SYNC_KEYS, needConsent } from './_account.js';
+import { SYNC_KEYS, OLD_KEYS, needConsent } from './_account.js';
 
 const MAX_ITEM = 100_000, MAX_BODY = 400_000;
 async function body(req) {
@@ -23,6 +23,7 @@ export default async function handler(req, res) {
       const flat = await redis('HGETALL', key) || [];
       const items = {};
       for (let i = 0; i + 1 < flat.length; i += 2) if (SYNC_KEYS.includes(flat[i])) { try { items[flat[i]] = JSON.parse(flat[i + 1]); } catch {} }
+      if (flat.some((k, i) => i % 2 == 0 && OLD_KEYS.includes(k))) await redis('HDEL', key, ...OLD_KEYS);
       return json(res, 200, { items });
     }
     if (req.method != 'POST') return json(res, 405, { code: 'method_not_allowed' });

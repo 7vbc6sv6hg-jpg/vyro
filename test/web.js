@@ -41,6 +41,12 @@ const fake = http.createServer((req, res) => {
     }); return;
   }
   if (u.pathname == '/oauth/deauthorize') { log.deauth = req.headers.authorization; res.writeHead(200); return res.end('{}'); }
+  if (u.pathname.startsWith('/api/v3/push_subscriptions')) { // Strava-beskeder: tilmelding tjekker adressen
+    if (req.method == 'GET') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(log.hooks || [])); }
+    if (req.method == 'DELETE') { (log.hookDel ||= []).push(u.pathname); res.writeHead(204); return res.end(); }
+    let b = ''; req.on('data', c => b += c); return req.on('end', async () => { const f = new URLSearchParams(b), cb = new URL(f.get('callback_url')); log.hookCb = cb.href;
+      cb.searchParams.set('hub.mode', 'subscribe'); cb.searchParams.set('hub.challenge', 'abc123'); cb.searchParams.set('hub.verify_token', f.get('verify_token'));
+      const r = await fetch(cb), j = await r.json(); log.hookOk = j['hub.challenge'] == 'abc123'; res.writeHead(log.hookOk ? 201 : 400, { 'Content-Type': 'application/json' }); res.end('{"id":1}'); }); }
   if (u.pathname.startsWith('/api/v3/')) {
     log.api.push(u.pathname + u.search + ' ' + req.headers.authorization);
     if (!/^Bearer at\d+$/.test(req.headers.authorization || '')) { res.writeHead(401); return res.end('{}'); }
@@ -101,6 +107,7 @@ const rcmd = ([c, ...a]) => {
   if (c == 'GET') return kv.has(a[0]) ? kv.get(a[0]) : null;
   if (c == 'SET') { if (a[2] == 'NX' && kv.has(a[0])) return null; kv.set(a[0], a[1]); return 'OK'; }
   if (c == 'DEL') { let n = 0; a.forEach(k => { n += kv.delete(k) | sets.delete(k) | hashes.delete(k); }); return n; }
+  if (c == 'HDEL') { const h = hashes.get(a[0]); a.slice(1).forEach(f => h && h.delete(f)); return 1; }
   if (c == 'HSET') { const h = hashes.get(a[0]) || new Map(); for (let i = 1; i + 1 < a.length; i += 2) h.set(a[i], a[i + 1]); hashes.set(a[0], h); return 1; }
   if (c == 'HGETALL') return [...(hashes.get(a[0]) || new Map())].flat();
   if (c == 'HMGET') { const h = hashes.get(a[0]) || new Map(); return a.slice(1).map(f => h.has(f) ? h.get(f) : null); }
@@ -111,7 +118,9 @@ const rcmd = ([c, ...a]) => {
   if (c == 'SCARD') return (sets.get(a[0]) || new Set()).size;
   return { error: 'ukendt ' + c };
 };
+let kvDown = false;
 const upstash = http.createServer((req, res) => {
+  if (kvDown) { res.writeHead(500); return res.end('{}'); }
   let b = ''; req.on('data', c => b += c); req.on('end', () => {
     res.writeHead(req.headers.authorization == 'Bearer kv-token' ? 200 : 401, { 'Content-Type': 'application/json' });
     if (req.headers.authorization != 'Bearer kv-token') return res.end('{"error":"auth"}');
@@ -201,7 +210,7 @@ try {
   await p.check('#vcT'); ok(await p.isDisabled('#vcOk'), 'Begge påkrævede flueben skal sættes');
   await consent(p);
   const cs = JSON.parse(kv.get('cs:42') || '{}');
-  ok(cs.health === true && cs.ai === true && cs.terms === true && cs.v == 1 && cs.at, 'Samtykke dokumenteres (version, valg og tidspunkt)', JSON.stringify(cs));
+  ok(cs.health === true && cs.ai === true && cs.terms === true && cs.v == 2 && cs.at, 'Samtykke dokumenteres (version, valg og tidspunkt)', JSON.stringify(cs));
   ok(log.authorize && log.authorize.client_id == '308443', 'Client ID sendes til Strava', log.authorize && log.authorize.client_id);
   ok(log.authorize && log.authorize.redirect_uri == 'http://localhost:3100/api/strava/callback', 'Korrekt callback', log.authorize && log.authorize.redirect_uri);
   ok(log.authorize && /activity:read_all/.test(log.authorize.scope), 'Beder om adgang til aktiviteter');
@@ -251,14 +260,17 @@ try {
 
   console.log('6. Kraftkurve fra wattdata');
   await p.goto('http://localhost:3100/api/strava/login'); await p.waitForURL('http://localhost:3100/#i-dag'); await p.waitForTimeout(4000);
+  await p.evaluate(() => localStorage.removeItem('vyro.pb')); // start forfra: tidligere trin kan have hentet alt
   const s0 = log.streams || 0;
   await p.goto('http://localhost:3100/#udvikling'); await p.reload(); await p.waitForTimeout(4000);
   ok(log.streams - s0 > 0 && log.streams - s0 <= 40, 'Wattdata hentes – højst 40 ture pr. besøg', log.streams - s0);
   ok(/\d{3}/.test(await p.textContent('#ftpBig')), 'FTP vises', await p.textContent('#ftpBig'));
-  ok(/analyseret \d+ af \d+ ture/.test(await p.textContent('#pwProg').catch(() => '')), 'Fremdrift vises', await p.textContent('#pwProg').catch(() => 'mangler'));
+  ok(/analyseret \d+ af de \d+ vigtigste ture/.test(await p.textContent('#pwProg').catch(() => '')), 'Fremdrift vises', await p.textContent('#pwProg').catch(() => 'mangler'));
   const pb = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('vyro.pb') || '{}')));
   ok(pb.length > 0 && pb.every(x => x.b[1200] >= 250 && x.b[5] == 900), 'Bedste 20 min og 5 s regnes rigtigt', JSON.stringify(pb[0]));
   const yrsDone = await p.evaluate(() => { const pb = JSON.parse(localStorage.getItem('vyro.pb') || '{}'); return [...new Set(Object.values(pb).map(x => x.d.slice(0, 4)))].length; });
+  const cap = await p.evaluate(() => { const pb = JSON.parse(localStorage.getItem('vyro.pb')), y = {}; Object.values(pb).forEach(x => { y[x.d.slice(0, 4)] = (y[x.d.slice(0, 4)] || 0) + 1; }); return { max: Math.max(...Object.values(y)), at: Object.values(pb).every(x => Date.now() - x.at < 6e5) }; });
+  ok(cap.at && cap.max <= 40, 'Wattdata har dato og højst 40 ture pr. år', JSON.stringify(cap));
   ok(yrsDone == 3, 'Alle tre år analyseres fra første besøg', yrsDone);
   ok(/mens appen er åben/.test(await p.textContent('#pwProg').catch(() => '')), 'Fortsætter mens appen er åben');
   const sm = log.streams; await p.evaluate(() => window.dispatchEvent(new Event('vyro:powermore'))); await p.waitForTimeout(3000);
@@ -266,6 +278,36 @@ try {
   const before = log.streams; await p.reload(); await p.waitForTimeout(4000);
   const pb2 = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('vyro.pb') || '{}')).length);
   ok(pb2 > pb.length && log.streams - before <= 40, 'Næste besøg analyserer nye ture, ikke de samme', `${pb.length} → ${pb2}`);
+
+  await p.evaluate(() => window.dispatchEvent(new Event('vyro:powermore'))); await p.waitForTimeout(2500);
+  ok(await p.isHidden('#pwProg'), 'Fremdrift skjules, når de 120 ture er hentet', await p.textContent('#pwProg'));
+  console.log('6b. Strava-regler: højst 7 dage og beskeder');
+  {
+    const r = await p.evaluate(async () => {
+      const L = localStorage, g = k => JSON.parse(L.getItem(k) || 'null'), D = 864e5, now = Date.now(), pb = g('vyro.pb'), ids = Object.keys(pb);
+      pb[ids[0]].at = now - 7 * D - 1000; pb[ids[1]].at = now - 6 * D; delete pb[ids[2]].at; L.setItem('vyro.pb', JSON.stringify(pb));
+      L.setItem('vyro.rewind', JSON.stringify({ at: now - 2 * D })); L.setItem('klar.prof', '{"weight":98,"hr":[],"pz":[]}'); L.setItem('vyro.stAt', JSON.stringify({ 'klar.prof': now - 8 * D }));
+      return ids.slice(0, 3);
+    });
+    // Kun oprydningen måles: Strava-kald blokeres, så intet hentes igen
+    await ctx.route('**/api/**', x => x.abort());
+    await p.reload(); await p.waitForTimeout(1200);
+    const a = await p.evaluate(ids => { const pb = JSON.parse(localStorage.getItem('vyro.pb')); return { pb: ids.map(i => i in pb), rw: localStorage.getItem('vyro.rewind'), kg: (JSON.parse(localStorage.getItem('klar.prof') || '{}')).weight ?? null }; }, r);
+    ok(!a.pb[0] && a.pb[1] && !a.pb[2], 'Watt over 7 dage (og uden dato) slettes, nyere beholdes', JSON.stringify(a.pb));
+    ok(!a.rw && a.kg == null, 'Rewind og profil slettes, når de er for gamle', JSON.stringify(a));
+    await ctx.unroute('**/api/**'); await p.reload(); await p.waitForTimeout(2500);
+    const pwid = (await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('vyro.pb')))))[0];
+    const hd = await ctx.request.get('http://localhost:3100/api/strava/data?kind=power&id=' + pwid);
+    ok(hd.status() == 200 && hd.headers()['cache-control'] == 'no-store', 'Browseren gemmer ikke svaret med wattdata', hd.headers()['cache-control']);
+    ok(log.hookOk && /\/api\/strava\/webhook\?k=[0-9a-f]{40}$/.test(log.hookCb || ''), 'Tilmelder sig Stravas beskeder', log.hookCb);
+    const W = 'http://localhost:3100/api/strava/webhook', post = (u, o) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) }).then(x => x.status);
+    kv.set('cs:991', '{}'); kv.set('p:991', '{"code":"ZZZZZZ"}'); kv.set('c:ZZZZZZ', '991'); hashes.set('u:991', new Map([['a', '1']]));
+    const off = { object_type: 'athlete', object_id: 991, owner_id: 991, aspect_type: 'update', updates: { authorized: 'false' } };
+    ok(await post(W, off) == 403 && await post(W + '?k=' + 'a'.repeat(40), off) == 403 && kv.has('cs:991'), 'Falsk besked uden kode kan ikke slette nogen');
+    ok(await post(log.hookCb, { object_type: 'activity', object_id: 5, owner_id: 991, aspect_type: 'delete', updates: {} }) == 200 && kv.has('cs:991'), 'Andre beskeder sletter ikke kontoen');
+    ok(await post(log.hookCb, off) == 200 && !kv.has('cs:991') && !kv.has('p:991') && !kv.has('c:ZZZZZZ') && !hashes.has('u:991'), 'Fjernes adgangen på Strava, slettes alt på serveren');
+    ok(kv.has('cs:42'), 'Andre brugere påvirkes ikke');
+  }
 
   console.log('7. AI');
   const nAnon = await (await b.newContext()).request.post('http://localhost:3100/api/ai/coach', { data: { context: '', messages: [{ role: 'user', content: 'hej' }] } });
@@ -330,6 +372,9 @@ try {
   ok(/^[A-Z0-9]{6}$/.test(codeA), 'Venneprofil oprettes med kode', codeA);
   const pA = JSON.parse(kv.get('p:42') || '{}');
   ok(pA.name == 'José P.' && Object.keys(pA).every(k => ['name', 'at', 'code', 'races', 'plan', 'today'].includes(k)), 'Kun delte felter gemmes – ingen Strava-data', Object.keys(pA).join(','));
+  ok(!pA.today && !(await p.$('[data-share="today"]')), 'Dagens pas deles ikke fra en Strava-konto');
+  await ctx.request.post('http://localhost:3100/api/social', { data: { action: 'save', card: { name: 'José P.', today: { day: day(0), n: 'Tærskel' } } } });
+  ok(!JSON.parse(kv.get('p:42')).today, 'Serveren afviser også dagens pas fra Strava');
   athlete = 77;
   const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 } }), q = await ctx2.newPage();
   q.on('pageerror', e => errs.push('B: ' + e.message));
@@ -462,7 +507,7 @@ try {
     await p.waitForTimeout(2500);
     const h = hashes.get('u:42') || new Map();
     ok(/Synkløbet/.test(h.get('vyro.races') || ''), 'Løb gemmes under kontoen', [...h.keys()].join(','));
-    ok(![...h.keys()].some(k => /pb|yl|pw|prof|chat/.test(k)), 'Strava-data gemmes ikke på serveren', [...h.keys()].join(','));
+    ok(![...h.keys()].some(k => /pb|yl|pw|prof|chat|skip|trip/.test(k)), 'Strava-data gemmes ikke på serveren', [...h.keys()].join(','));
     const ctx3 = await b.newContext({ viewport: { width: 390, height: 844 } }), n = await ctx3.newPage();
     n.on('pageerror', e => errs.push('N: ' + e.message));
     await n.goto('http://localhost:3100/api/strava/login'); await n.waitForURL('http://localhost:3100/#i-dag'); await n.waitForTimeout(3000);
@@ -505,7 +550,9 @@ try {
   await ctx.request.get('http://localhost:3100/api/strava/logout', { headers: { 'Sec-Fetch-Site': 'cross-site' }, maxRedirects: 0 });
   ok(kv.has('p:42') && kv.has('cs:42'), 'Link fra et andet website kan ikke slette kontoen');
   const gammel = (await ctx.cookies()).find(c => c.name == 'vyro_s').value; // en anden telefon, der stadig er logget ind
-  await p.goto('http://localhost:3100/api/strava/logout'); await p.waitForTimeout(800);
+  await p.evaluate(() => sessionStorage.setItem('vyro.del', '1')); // sættes af knappen
+  await p.goto('http://localhost:3100/api/strava/logout'); await p.waitForTimeout(1200);
+  ok(/Din konto er slettet/.test(await p.textContent('#vcoDel').catch(() => '')) && !(await p.evaluate(() => localStorage.getItem('vyro.pb'))), 'Skriftlig bekræftelse på sletning, og telefonen ryddes');
   ok(/^Bearer at\d+$/.test(log.deauth || ''), 'Adgang tilbagekaldes hos Strava');
   ok(!(await ctx.cookies()).some(c => c.name == 'vyro_s' && c.value), 'Cookie slettes');
   ok(!kv.has('p:42') && !(sets.get('f:42') || new Set()).size, 'Venneprofil og venneliste slettes ved afbrydelse');
@@ -585,6 +632,37 @@ try {
     ok(await q.evaluate(() => localStorage.getItem('vyro.imp')) == null, 'Telefonens data ryddes ved log ud');
     ok(!e5.length, 'Ingen JS-fejl (Intervals.icu)', e5.join(' | '));
     await c5.close();
+  }
+  console.log('12. Én kilde ad gangen og sletning');
+  {
+    const c6 = await b.newContext({ viewport: { width: 390, height: 844 } }), q = await c6.newPage(), e6 = [];
+    q.on('pageerror', e => e6.push(e.message)); q.on('dialog', d => d.accept()); athlete = 55;
+    await q.goto('http://localhost:3100/api/strava/login'); await q.waitForURL('http://localhost:3100/#i-dag'); await consent(q);
+    ok(await q.$('#srcBox') == null, 'Kun Strava: intet valg af kilde');
+    await q.goto('http://localhost:3100/api/icu/login'); await q.waitForURL('http://localhost:3100/#i-dag'); await q.waitForTimeout(3500);
+    const trips = async () => { await q.goto('http://localhost:3100/#fuel'); await q.waitForTimeout(900); return q.textContent('#trips'); };
+    let t = await trips();
+    ok(/Icu-tur/.test(t) && !/Morgentur|Watopia/.test(t), 'Ur og Strava forbundet: kun ture fra uret', t.slice(0, 120));
+    ok(/ikke valgt/.test(await q.textContent('#cnSt')), 'Strava vises som forbundet, men ikke valgt', await q.textContent('#cnSt'));
+    ok(await q.evaluate(() => !window.VYRO_NOAI && !localStorage.getItem('vyro.pb')), 'Coachen ser uret, og Strava-tal er ryddet');
+    await q.goto('http://localhost:3100/#profil'); await q.waitForTimeout(800);
+    await q.screenshot({ path: 'public/_kilde.png', fullPage: true });
+    await q.click('#srcBox [data-src=strava]'); await q.waitForTimeout(3500);
+    t = await trips();
+    ok(!/Icu-tur/.test(t) && /Morgentur|Watopia/.test(t), 'Skift til Strava: kun ture fra Strava', t.slice(0, 120));
+    ok(await q.evaluate(() => window.VYRO_NOAI === true), 'Coachen ser ikke Strava-ture');
+    ok(!/6[123] ms/.test(await q.textContent('#gaBody')), 'Søvn/HRV blandes ikke med Strava');
+    // Sletning: fejler databasen, siges det, og man er stadig logget ind
+    await q.goto('http://localhost:3100/#profil'); await q.waitForTimeout(800); await q.click('#vcLink');
+    kvDown = true; await q.click('#vcDel'); await q.waitForTimeout(900);
+    ok(/blev ikke slettet/.test(await q.textContent('#vcMsg')) && kv.has('cs:55'), 'Fejl ved sletning vises', await q.textContent('#vcMsg'));
+    kvDown = false; await q.click('#vcDel'); await q.waitForSelector('#vcoDel', { timeout: 5000 }).catch(() => {});
+    const d = await q.textContent('#vcoDel').catch(() => '');
+    ok(/Din konto er slettet/.test(d) && /Bekræftelse, .*20\d\d/.test(d) && !kv.has('cs:55'), 'Sletning bekræftes skriftligt med dato', d);
+    await q.screenshot({ path: 'public/_slettet.png' });
+    await q.evaluate(() => localStorage.setItem('vyro.imp', '{"acts":[]}')); await q.goto('http://localhost:3100/?konto=slettet#profil'); await q.waitForTimeout(800);
+    ok(await q.$('#vcoDel') == null && await q.evaluate(() => !!localStorage.getItem('vyro.imp')), 'Et fremmed link kan ikke rydde telefonen');
+    ok(!e6.length, 'Ingen JS-fejl (kilder)', e6.join(' | ')); athlete = 42; await c6.close();
   }
   console.log('Strava API-adresse');
   {

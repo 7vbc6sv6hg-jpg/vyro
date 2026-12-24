@@ -11,13 +11,14 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, n);
 
 // Holder kun de felter, appen bruger, og begrænser længder.
-export function clean(c, name) {
+export function clean(c, name, own = true) {
   c = c && typeof c == 'object' ? c : {};
   const out = { name: str(name, 40), at: Date.now() };
   if (Array.isArray(c.races)) out.races = c.races.slice(0, 8).filter(r => r && DATE.test(r.date))
     .map(r => ({ name: str(r.name, 60), date: r.date, prio: ['A', 'B', 'C'].includes(r.prio) ? r.prio : 'B', label: str(r.label, 30) }));
   if (c.plan && typeof c.plan == 'object') out.plan = { title: str(c.plan.title, 80), phase: str(c.plan.phase, 40), to: DATE.test(c.plan.to) ? c.plan.to : '' };
-  if (c.today && typeof c.today == 'object' && DATE.test(c.today.day)) out.today = { day: c.today.day, n: str(c.today.n, 80), race: !!c.today.race };
+  // Dagens pas er regnet ud fra ture. Fra en Strava-konto må det ikke vises til andre.
+  if (own && c.today && typeof c.today == 'object' && DATE.test(c.today.day)) out.today = { day: c.today.day, n: str(c.today.n, 80), race: !!c.today.race };
   return out;
 }
 
@@ -68,7 +69,7 @@ export default async function handler(req, res) {
         if (await redis('SET', 'c:' + c, aid, 'NX')) code = c;
       }
       if (!code) return json(res, 503, { code: 'no_code' });
-      const p = { ...clean(b.card, name), code };
+      const p = { ...clean(b.card, name, !s.rt || !!s.icu), code };
       await redis('SET', 'p:' + aid, JSON.stringify(p));
       return json(res, 200, p);
     }

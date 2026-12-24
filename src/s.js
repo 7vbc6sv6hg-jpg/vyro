@@ -9,7 +9,7 @@ function socCard(){
   if(sh.races)c.races=races.filter(r=>r.date&&r.date>=today).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,8)
     .map(r=>({name:String(r.name).slice(0,60),date:r.date,prio:prio(r),label:String(r.route&&r.route.label||'').slice(0,30)}));
   if(sh.plan){try{const s=season();c.plan={title:String(s.title).slice(0,80),phase:String(s.cur.n).slice(0,40),to:dkey(s.cur.to)}}catch(e){}}
-  if(sh.today&&woToday)c.today={day:today,n:String(woToday.n).slice(0,80),race:!!woToday.race};
+  if(sh.today&&woToday&&!window.VYRO_NOAI)c.today={day:today,n:String(woToday.n).slice(0,80),race:!!woToday.race};
   return c;
 }
 // Indbygget i Claude: fælles db + bruger-id. På web leverer src/web.js et 'social'-objekt.
@@ -51,7 +51,7 @@ function renderFriends(){
   if(!social){el.innerHTML=`<div class="ch"><h3>Venner</h3></div><p class="note">Venner virker, når du er logget ind med Strava.</p>`;return}
   if(!soc.ready){el.innerHTML=`<div class="ch"><h3>Venner</h3></div><p class="note">Henter …</p>`;return}
   const chk=(k,l)=>`<label class="fchk"><input type="checkbox" data-share="${k}"${sh[k]?' checked':''}> ${l}</label>`;
-  const shareBox=`<fieldset class="fsh"><legend>Det kan dine venner se</legend>${chk('races','Mine løb')}${chk('plan','Sæsonfase')}${chk('today','Dagens pas')}<p class="note">Strava-data (ture, watt, puls, vægt) deles aldrig.</p></fieldset>`;
+  const shareBox=`<fieldset class="fsh"><legend>Det kan dine venner se</legend>${chk('races','Mine løb')}${chk('plan','Sæsonfase')}${window.VYRO_NOAI?'':chk('today','Dagens pas')}<p class="note">Strava-data (ture, watt, puls, vægt) deles aldrig.${window.VYRO_NOAI?' Dagens pas er regnet ud fra dine Strava-ture og kan derfor heller ikke deles.':''}</p></fieldset>`;
   if(!soc.me){el.innerHTML=`<div class="ch"><h3>Venner</h3></div><p class="note" style="margin-bottom:12px">Følg dine træningsmakkere og se deres kommende løb og træningsfase.</p>
     <form id="socNew" class="fform"><label for="socName">Dit navn hos venner</label><div class="frow"><input id="socName" maxlength="40" autocomplete="nickname" placeholder="Fx José P." required><button class="primary sm">Opret venneprofil</button></div>${shareBox}</form><p class="note err" id="socMsg" role="status">${esc(soc.err)}</p>`;return}
   el.innerHTML=`<div class="ch"><h3>Venner <span class="badge">${soc.friends.length}</span></h3></div>

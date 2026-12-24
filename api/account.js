@@ -1,8 +1,9 @@
 // Konto (Strava- eller Intervals.icu-login): samtykke (GDPR art. 9 for helbredsoplysninger), log ud og slet konto.
 // GET → { consent, store }   POST { action: 'consent', terms, health, ai } | { action: 'signout' } | { action: 'delete' }
-import { session, json, saveSession, clearSession, STRAVA, notJson } from './_lib.js';
-import { redis, pipeline, storeReady } from './_store.js';
-import { CONSENT_V, consentOf, accountKeys } from './_account.js';
+import { session, json, saveSession, clearSession, deauthorize, query, notJson } from './_lib.js';
+import { redis, storeReady } from './_store.js';
+import { CONSENT_V, consentOf, deleteAll } from './_account.js';
+import { webhook } from './_hook.js';
 
 async function body(req) {
   if (req.body && typeof req.body == 'object') return req.body;
@@ -11,6 +12,7 @@ async function body(req) {
 }
 
 export default async function handler(req, res) {
+  if (query(req).kind == 'webhook') return webhook(req, res); // /api/strava/webhook
   let s;
   try { s = await session(req, res); } catch { return json(res, 502, { code: 'upstream_error' }); }
   if (!s) return json(res, 401, { code: 'not_connected' });
@@ -31,16 +33,11 @@ export default async function handler(req, res) {
   }
   if (b.action == 'signout') { clearSession(req, res); return json(res, 200, { ok: true }); }
   if (b.action == 'delete') {
-    if (s.at) try { await fetch(STRAVA + '/oauth/deauthorize', { method: 'POST', headers: { Authorization: 'Bearer ' + s.at } }); } catch {}
-    if (s.aid && storeReady()) await deleteAll(s.aid);
+    // Først databasen: fejler den, er brugeren stadig logget ind og kan prøve igen
+    if (s.aid && storeReady()) try { await deleteAll(s.aid); } catch { return json(res, 502, { code: 'store_error' }); }
+    const revoked = s.at ? await deauthorize(s) : true;
     clearSession(req, res);
-    return json(res, 200, { ok: true });
+    return json(res, 200, { ok: true, revoked, at: new Date().toISOString() });
   }
   json(res, 400, { code: 'bad_request' });
-}
-
-// Sletter alt, VeloFeed har gemt om brugeren: synkroniserede data, samtykke, venneprofil og venneliste.
-export async function deleteAll(aid) {
-  const p = JSON.parse(await redis('GET', 'p:' + aid) || 'null');
-  await pipeline([...accountKeys(aid).map(k => ['DEL', k]), ['DEL', 'p:' + aid], ['DEL', 'f:' + aid], ...(p && p.code ? [['DEL', 'c:' + p.code]] : [])]);
 }

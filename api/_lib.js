@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 
 export const STRAVA = process.env.STRAVA_BASE || 'https://www.strava.com';
 // API-adressen kan skiftes uafhængigt af login (OAuth): sæt STRAVA_API_BASE til hele basis-adressen inkl. evt. sti.
-const STRAVA_API = (process.env.STRAVA_API_BASE || STRAVA + '/api/v3').replace(/\/$/, '');
+export const STRAVA_API = (process.env.STRAVA_API_BASE || STRAVA + '/api/v3').replace(/\/$/, '');
 const COOKIE = 'vyro_s', TIMEOUT = 12_000; // giv op på Strava efter 12 s i stedet for at hænge
 const key = () => {
   const s = process.env.SESSION_SECRET;
@@ -88,4 +88,8 @@ export async function strava(s, path, params = {}) {
   const r = await fetch(u, { headers: { Authorization: 'Bearer ' + s.at }, signal: AbortSignal.timeout(TIMEOUT) });
   if (!r.ok) throw Object.assign(new Error('Strava ' + r.status), { status: r.status, retryAfter: r.headers.get('retry-after') });
   return r.json();
+}
+// Fjerner VeloFeeds adgang hos Strava. Svarer false, hvis Strava ikke bekræftede det.
+export async function deauthorize(s) {
+  try { return (await fetch(STRAVA + '/oauth/deauthorize', { method: 'POST', headers: { Authorization: 'Bearer ' + s.at }, signal: AbortSignal.timeout(TIMEOUT) })).ok; } catch { return false; }
 }
