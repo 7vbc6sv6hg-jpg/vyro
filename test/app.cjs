@@ -9,8 +9,9 @@ const VIEWS = ['i-dag', 'udvikling', 'fuel', 'coach', 'profil', 'abonnement'];
 let pass = 0, fail = 0;
 const ok = (cond, name, info = '') => { if (cond) pass++; else { fail++; console.log('  ✗ ' + name + (info ? '  → ' + info : '')); } };
 
-async function open(b, sc, width = 390, hash = 'i-dag') {
+async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
   const p = await b.newPage({ viewport: { width, height: 844 } });
+  if (at) await p.clock.setFixedTime(new Date(at + 'T09:00:00')); // fast dato
   const errs = [];
   p.on('pageerror', e => errs.push(e.message));
   p.on('console', m => { if (m.type() == 'error' && !/status of 401/.test(m.text())) errs.push(m.text()); });
@@ -184,6 +185,56 @@ async function open(b, sc, width = 390, hash = 'i-dag') {
     await p.click('#onbRe'); await p.waitForTimeout(100);
     ok(await p.isVisible('#onb'), 'Guiden kan åbnes igen fra Profil');
     await p.keyboard.press('Escape');
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+    await p.close();
+  }
+
+  console.log('3e. Dagens pas følger kalenderen');
+  {
+    // 2026-09-07 er en mandag i en almindelig uge (ikke let uge, ingen løb)
+    for (const [day, name, want] of [['2026-09-07', 'mandag', /^Hviledag$/], ['2026-09-08', 'tirsdag', null], ['2026-09-12', 'lørdag', /^Langtur$/], ['2026-09-13', 'søndag', /^Udholdenhed$/]]) {
+      const { p, errs } = await open(b, { acts: 'bike' }, 390, 'i-dag', day);
+      const r = await p.evaluate(() => { const V = window.__vyro, h = w => w.s.some(x => !Array.isArray(x) && x.w[1] >= 80), v = V.readiness(V.today, V.pmc()).v;
+        return { today: V.today, cal: V.calPlan(V.today).n, go: V.woFor('go').n, easy: V.woFor('easy').n, hard: ['go', 'easy', 'rest'].map(x => h(V.woFor(x))).join(), calHard: h(V.calPlan(V.today)), rest: V.woFor('rest').n, shown: V.woFor(v).n, title: document.getElementById('woTitle').textContent }; });
+      ok(r.today == day && r.go == r.cal && (!want || want.test(r.go)), `${name}: dagens pas er kalenderens pas`, JSON.stringify(r));
+      ok(r.title == r.shown && r.hard == `${r.calHard},false,false`, `${name}: formen gør kun passet lettere`, JSON.stringify(r));
+      if (name == 'tirsdag') ok(r.calHard, 'tirsdag: intervaller i standardugen', r.cal);
+      if (name == 'lørdag') ok(r.easy == 'Langtur' && r.rest == 'Restitution', 'lørdag: træt giver kortere langtur, helt nede giver restitution', JSON.stringify(r));
+      ok(!errs.length, `${name}: ingen JS-fejl`, errs.join(' | '));
+      await p.close();
+    }
+  }
+
+  console.log('3f. "Der kom noget i vejen" holder til måldagen');
+  // Standarduge: måldagen er dagen efter. Tirsdag/fredag/lørdag: måldagen er tre dage senere.
+  for (const [avail, target] of [[null, '2026-09-09'], [[1, 4, 5], '2026-09-11']]) {
+    const { p, errs } = await open(b, { acts: 'bike' }, 390, 'i-dag', '2026-09-08'), at = async d => { await p.clock.setFixedTime(new Date(d + 'T09:00:00')); await p.reload(); await p.waitForTimeout(900); };
+    if (avail) await p.evaluate(d => window.__vyro.setAvail(d, 0), avail);
+    const n0 = await p.textContent('#woTitle');
+    await p.click('#woSkip [data-skip="go"]');
+    const sk = await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.skip')));
+    ok(sk && sk.to == target && sk.w.n == n0, `Passet flyttes til ${target}`, JSON.stringify(sk));
+    await at('2026-09-09');
+    ok((await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.skip')) || {})).to == target, 'Flytningen huskes efter genindlæsning dagen efter');
+    if (target != '2026-09-09') { ok(await p.textContent('#woTitle') != n0, 'Passet vises ikke før måldagen'); await at(target); }
+    const r = await p.evaluate(() => ({ n: window.__vyro.woFor('go').n, why: window.__vyro.woFor('go').why, title: document.getElementById('woTitle').textContent, shown: window.__vyro.woFor(window.__vyro.readiness(window.__vyro.today, window.__vyro.pmc()).v).n }));
+    ok(r.n == n0 && /^Flyttet hertil fra tirsdag/.test(r.why) && r.title == r.shown, 'Det flyttede pas vises på måldagen', JSON.stringify([n0, r]));
+    await at('2026-09-12');
+    ok(await p.evaluate(() => window.__vyro.woFor('go').n) == 'Langtur', 'Efter måldagen følger dagens pas kalenderen igen');
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+    await p.close();
+  }
+
+  console.log('3g. Fjern løb spørger først');
+  {
+    const { p, errs } = await open(b, { acts: 'bike' }, 390, 'fuel');
+    await p.fill('#raceQ', 'Testløbet'); await p.click('#raceB'); await p.waitForTimeout(300); await p.click('[data-rt="1"]'); await p.waitForTimeout(400);
+    const n = () => p.evaluate(() => JSON.parse(localStorage.getItem('vyro.races')).length);
+    let q = ''; p.once('dialog', d => { q = d.message(); d.dismiss(); });
+    await p.click('#raceDel'); await p.waitForTimeout(150);
+    ok(/Fjern Testløbet/.test(q) && await n() == 1, '"Fjern løbet" spørger, og nej beholder løbet', q);
+    p.once('dialog', d => d.accept()); await p.click('#raceDel'); await p.waitForTimeout(150);
+    ok(await n() == 0, 'Ja fjerner løbet');
     ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
     await p.close();
   }
