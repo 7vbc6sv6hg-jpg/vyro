@@ -50,14 +50,14 @@ $('fbF').addEventListener('submit',e=>{e.preventDefault();const t=$('fbT').value
   const v=location.hash.slice(1)||'i-dag',it={id:'f'+Date.now(),kind:fbKind,text:t,view:v,trip:v=='fuel'?trip:null,cmax:v=='fuel'?cmax:null,w:innerWidth,at:Date.now(),day:today};
   fbList.push(it);ls.set('vyro.fb',fbList);if(fbCol)fbCol.doc(it.id).set(it).catch(()=>{});
   $('fbT').value='';$('fbMsg').textContent='Tak! Feedbacken er gemt.';setTimeout(fbClose,1200)});
-if(/[?&]test\b/.test(location.search))window.__vyro={acts:()=>acts,loads:()=>loads,setActs:(l,o={})=>{acts=l.slice().sort((a,b)=>b.date.localeCompare(a.date));if('ftp' in o)prof.ftp=o.ftp;stOk=true;calcLoads();renderAll()},plan,clPlan,fuelLevel,raceTrip,readiness,pmc,rideFeedback,prof:()=>prof,today,calPlan,calInfo,weekRoles,setAvail,dkey,parseKey};
+if(/[?&]test\b/.test(location.search))window.__vyro={acts:()=>acts,loads:()=>loads,setActs:(l,o={})=>{acts=l.slice().sort((a,b)=>b.date.localeCompare(a.date));if('ftp' in o)prof.ftp=o.ftp;stOk=true;calcLoads();renderAll()},plan,clPlan,fuelLevel,raceTrip,readiness,pmc,rideFeedback,prof:()=>prof,today,calPlan,calInfo,weekRoles,setAvail,weekVol,baseline,fitW,minOf,LIB:()=>LIB,woFor,setShort,setRaces:l=>{races=l;ls.set('vyro.races',races);renderAll()},addD,weekPlanDay,dkey,parseKey};
 $('bill').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;const y=b.dataset.b=='y';
   $('bill').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x==b));$('prP').textContent=y?'49 kr':'79 kr';$('prN').textContent=y?'599 kr årligt':'faktureres månedligt'});
 $('subGo').addEventListener('click',()=>{$('subMsg').textContent='Betaling er ikke sat op endnu – alt i Pro er åbent, mens VeloFeed er i test.'});
 
 /* ---------- EGEN VÆGT ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-avd]');if(!b)return;const cur=[...document.querySelectorAll('[data-avd][aria-pressed="true"]')].map(x=>+x.dataset.avd),i=+b.dataset.avd;$('avMsg').textContent=setAvail(cur.includes(i)?cur.filter(x=>x!=i):[...cur,i],$('avH').value)});
-$('avH').addEventListener('change',()=>{$('avMsg').textContent=setAvail([...document.querySelectorAll('[data-avd][aria-pressed="true"]')].map(x=>+x.dataset.avd),$('avH').value)});
+document.addEventListener('change',e=>{if(!e.target.matches('#avH,[data-avh]'))return;$('avMsg').textContent=setAvail([...document.querySelectorAll('[data-avd][aria-pressed="true"]')].map(x=>+x.dataset.avd),e.target.value)});
 renderAvail();
 $('kgF').addEventListener('submit',e=>{e.preventDefault();$('kgMsg').textContent=setKg($('kgIn').value);$('kgIn').blur()});
 $('kgRst').addEventListener('click',()=>{kgOwn=null;ls.set('vyro.kg',null);$('kgMsg').textContent='Vægten hentes fra '+SRC()+' igen ved næste opdatering.';loadAll(true)});
@@ -67,25 +67,40 @@ let onbI=0;
 const ONB=[
   ()=>({h:'Forbind din træning',t:'VeloFeed henter dine ture, FTP og zoner automatisk – du skal ikke taste noget.',ok:stOk?'✓ Din træning er forbundet':'',
     b:stOk?[['Næste','next','primary']]:window.VYRO_WEB?[['Forbind Strava','/api/strava/login','btn'],['Garmin, Wahoo m.fl.','conn','ghost'],['Spring over','next','ghost']]:[['Næste','next','primary']]}),
+  ()=>({h:'Hvornår kan du træne?',t:'Vælg dine dage og maks. timer om ugen. Du kan altid ændre det under Profil.',
+    x:`<div class="avd" role="group" aria-label="Træningsdage">${['ma','ti','on','to','fr','lø','sø'].map((d,i)=>`<button type="button" data-avd="${i}" aria-pressed="false">${d}</button>`).join('')}</div>
+      <label class="avl" for="onbH2">Maks. timer om ugen</label><select id="onbH2" class="avs" data-avh>${AVH.map(h=>`<option value="${h}">${h?h+' timer':'Ingen grænse'}</option>`).join('')}</select>`,
+    b:[['Næste','next','primary']]}),
+  ()=>{const nr=races.filter(r=>r.date&&r.date>=today).sort((a,b)=>a.date.localeCompare(b.date))[0];
+    return{h:'Dit næste løb',t:'Så bygger planen dig op til dagen – og du får en fuelplan til løbet.',ok:nr?`✓ ${esc(nr.name)} · ${esc(fmtLong(nr.date))}`:'',
+    x:nr?'':`<form id="onbRace" class="rmf"><label>Navn<input name="n" maxlength="60" required placeholder="Fx Hærvejsløbet"></label><label>Dato<input name="d" type="date" min="${today}" required></label><label>Distance (km)<input name="k" type="number" inputmode="decimal" min="1" max="1000" step="any" required></label>
+      <label>Sport<select name="s"><option value="bike">Cykling</option><option value="run"${mainSport()=='run'?' selected':''}>Løb</option></select></label><button class="primary" type="submit">Gem løb</button></form>`,
+    b:nr?[['Næste','next','primary']]:[['Intet løb lige nu','next','ghost']]}},
   ()=>({h:'Scan din første gel',t:'Scan stregkoden eller tag et billede af næringsdeklarationen. Så bygger fuelplanen på dine egne produkter.',ok:prods.length?'✓ Du har '+prods.length+' produkt'+(prods.length>1?'er':'')+' i depotet':'',
     b:[['Scan nu','scan','btn'],['Spring over','next','ghost']]}),
   ()=>{const r=readiness(today,pmc()),w=r&&woFor(r.v);return{h:'Dit første pas',t:w?'I dag foreslår VeloFeed: '+w.n+'. Du finder det øverst på I dag – med zoner, watt og fuel.':'Når din træning er forbundet, får du et pas hver dag – tilpasset din form.',b:[['Se dagens pas','done','primary']]}}];
 function onbShow(){let w=$('onb');if(!w){w=document.createElement('div');w.id='onb';w.className='onb';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-labelledby','onbH');document.body.append(w)}
   const S=ONB[onbI]();
-  w.innerHTML=`<div class="onbc"><div class="onbp">${ONB.map((_,i)=>`<i class="${i<=onbI?'on':''}"></i>`).join('')}</div><small>Trin ${onbI+1} af ${ONB.length}</small><h2 id="onbH">${S.h}</h2><p>${S.t}</p>${S.ok?`<p class="onbok">${S.ok}</p>`:''}<div class="onbb">`+
+  w.innerHTML=`<div class="onbc"><div class="onbp">${ONB.map((_,i)=>`<i class="${i<=onbI?'on':''}"></i>`).join('')}</div><small>Trin ${onbI+1} af ${ONB.length}</small><h2 id="onbH">${S.h}</h2><p>${S.t}</p>${S.ok?`<p class="onbok">${S.ok}</p>`:''}${S.x?`<div class="onbx">${S.x}</div>`:''}<div class="onbb">`+
     S.b.map(([l,a,c])=>a[0]=='/'?`<a class="${c}" href="${a}" data-onb="go">${l}</a>`:`<button type="button" class="${c}" data-onb="${a}">${l}</button>`).join('')+'</div></div>';
-  w.hidden=false;const f=w.querySelector('[data-onb]');f&&f.focus()}
+  renderAvail();w.scrollTop=0;w.hidden=false;const f=w.querySelector('[data-onb]');f&&f.focus()}
 function onbEnd(){ls.set('vyro.onb',1);const w=$('onb');if(w)w.hidden=true}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-onb]');if(!b)return;const a=b.dataset.onb;
-  if(a=='go'){ls.set('vyro.onb',1);return}
+  // Login sender brugeren væk fra siden: fortsæt ved næste trin, når de kommer tilbage
+  if(a=='go'){try{sessionStorage.setItem('vyro.onbI','1')}catch(e){}return}
   if(a=='next'){onbI++;onbI<ONB.length?onbShow():onbEnd();return}
   if(a=='done'){onbEnd();location.hash='i-dag';route();return}
-  if(a=='conn'){onbEnd();location.hash='profil';setTimeout(()=>{const c=document.querySelector('[data-jconn]');c&&c.scrollIntoView()},50);return}
+  if(a=='conn'){$('onb').hidden=true;try{sessionStorage.setItem('vyro.onbI','1')}catch(e){}location.hash='profil';setTimeout(()=>{const c=document.querySelector('[data-jconn]');c&&c.scrollIntoView()},50);return}
   if(a=='scan'){onbI++;ls.set('vyro.onb',1);$('onb').hidden=true;location.hash='fuel';setTimeout(()=>{foodApi?bcOpen():$('scanIn').click()},60)}});
+document.addEventListener('submit',e=>{if(e.target.id!='onbRace')return;e.preventDefault();const f=new FormData(e.target),n=String(f.get('n')).trim(),k=N(f.get('k'));if(!n||!(k>0))return;
+  addRace(n,String(f.get('d')),k,0,f.get('s'));renderAll();onbI++;onbShow()});
 document.addEventListener('keydown',e=>{if(e.key=='Escape'&&$('onb')&&!$('onb').hidden)onbEnd()});
 $('onbRe').onclick=()=>{onbI=0;onbShow()};
 function onbMaybe(){const force=/[?&]onb=1\b/.test(location.search);if(!force&&(ls.get('vyro.onb',0)||navigator.webdriver))return;
-  let n=0;const t=setInterval(()=>{if(document.getElementById('vco')&&n++<600)return;clearInterval(t);onbI=0;onbShow()},500)}
+  let n=0,w=0;const t=setInterval(()=>{if(document.getElementById('vco')&&n++<600)return;
+    let i=0;try{i=+sessionStorage.getItem('vyro.onbI')||0}catch(e){}
+    if(i&&!stOk&&w++<30)return; // lige logget ind: vent på træningen
+    clearInterval(t);try{sessionStorage.removeItem('vyro.onbI')}catch(e){}onbI=stOk?i:0;onbShow()},500)}
 
 /* ---------- BOOT ---------- */
 renderProds();renderAll();route();
