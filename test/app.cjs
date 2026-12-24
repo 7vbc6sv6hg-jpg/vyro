@@ -228,6 +228,27 @@ async function open(b, sc, width = 390, hash = 'i-dag') {
     await p.close();
   }
 
+  console.log('3e. Roligere skærme');
+  {
+    const { p, errs } = await open(b, { acts: 'bike' });
+    ok(!/Hej,|Godmorgen,|Godaften,/.test(await p.textContent('#wkg')) && /, Testrytter/.test(await p.textContent('#hi')), 'Kun én hilsen på I dag');
+    if (await p.isVisible('#woActs')) {
+      ok((await p.$$('#woStats .k')).length == 2 && !(await p.isVisible('#woSteps')), 'Dagens pas: 2 nøgletal, intervaller foldet sammen');
+      await p.click('#woMore summary');
+      ok(await p.isVisible('#woSteps .step') && await p.isVisible('#woLeg span') && (await p.$$('#woStats2 .k')).length == 2, 'Intervaller, zoner og resten af tallene kan foldes ud');
+    } else ok(await p.isHidden('#woMore'), 'Hviledag: ingen tom intervalfold');
+    ok((await p.$$eval('#ride .rdl li', x => x.filter(e => e.checkVisibility()).length)) == 1, 'Seneste tur viser kun første punkt');
+    ok(await p.$$eval('#cal .cleg .cmk', x => new Set(x.map(e => e.children.length + e.className)).size) == 5, 'Pas-typer i kalenderen har hver sit mærke');
+    await p.evaluate(() => { location.hash = 'udvikling'; }); await p.waitForTimeout(300);
+    for (const per of ['m', 'q', 'y']) {
+      await p.click(`[data-per="${per}"]`);
+      const f = await p.evaluate(() => ({ svg: document.querySelectorAll('#ftpBars svg').length, dots: document.querySelectorAll('#ftpBars circle').length, w: [...document.querySelectorAll('#ftpBars svg text')].filter(e => / W$/.test(e.textContent)).length, n: document.getElementById('ftpPerN').textContent }));
+      ok(f.svg == 1 && f.dots >= 1 && f.w == 1 && f.n.length < 70, `FTP-graf (${per}): linje med punkter og ét tal`, JSON.stringify(f));
+    }
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+    await p.close();
+  }
+
   console.log('3c. Egen vægt');
   {
     const { p, errs } = await open(b, { acts: 'bike' }, 390, 'profil');
