@@ -180,6 +180,7 @@ async function pushWo(provider){
 }
 $('woZwift').addEventListener('click',()=>pushWo('zwift'));
 $('woGarmin').addEventListener('click',()=>pushWo('garmin'));
+if(window.VYRO_WEB)$('woGarmin').hidden=true; // pas kan endnu ikke sendes til Garmin fra webversionen
 
 /* ---------- I DAG ---------- */
 {const h=new Date().getHours();$('hi').textContent=h<10?'Godmorgen':h<18?'Goddag':'Godaften'}

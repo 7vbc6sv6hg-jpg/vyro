@@ -187,9 +187,13 @@ const SCAN_PROMPT=`Du læser næringsdeklarationen på et billede af et sportser
 Returnér KUN et JSON-objekt: {"name": mærke + produktnavn + evt. smag, "type": "gel" | "drink" | "bar" | "chew" | "salt", "serving": kort beskrivelse af én portion, fx "1 gel (40 g)" eller "1 scoop (50 g) i 500 ml", "carbs": gram kulhydrat pr. portion, "sodium": mg natrium pr. portion, "caffeine": mg koffein pr. portion (0 hvis intet), "ml": anbefalet vand i ml pr. portion for drik/pulver, ellers 0}
 Regler: værdier pr. portion, ikke pr. 100 g – omregn hvis portionsstørrelsen står på pakken. Står der kun salt i gram, er natrium i mg = salt i g × 400. Er en værdi ikke synlig, skriv null. Viser billedet ikke et sådant produkt, returnér {"error": "kort forklaring på dansk"}.`;
 let sampleFn=null;
+// AI, der ikke er klar (eller mangler samtykke): forklaring på almindeligt dansk
+const aiOff=what=>window.VYRO_WEB?`${what} er ikke klar endnu – vent et øjeblik, og prøv igen.`:`${what} virker, når VeloFeed er åben i Claude.`;
+const CONSENT_BTN='<button type="button" class="ghost sm" data-consent style="margin-top:8px">Konto og samtykke</button>';
+const consentMsg=(el,e)=>{el.innerHTML=esc(e.text||'AI-funktionerne er slået fra.')+' Slå dem til her:<br>'+CONSENT_BTN};
 $('scanIn').addEventListener('change',async ev=>{
   const f=ev.target.files[0];ev.target.value='';if(!f)return;
-  if(!sampleFn){$('scanMsg').textContent='Scanning virker, når VeloFeed er åben i Claude.';return}
+  if(!sampleFn){$('scanMsg').textContent=aiOff('Scanning');return}
   $('scanMsg').textContent='Læser etiketten …';$('scanBtn').classList.add('busy');
   try{
     const r=await sampleFn.json(SCAN_PROMPT,{images:[await shrink(f)],modelTier:'default'});
@@ -201,7 +205,7 @@ $('scanIn').addEventListener('change',async ev=>{
     await saveProd(p);
     $('scanMsg').textContent=`${p.name} er tilføjet og valgt.`+(miss.length?` ${miss.join(' og ')} kunne ikke læses og er sat til 0 – scan gerne igen tættere på.`:'');
   }catch(e){
-    $('scanMsg').textContent=e&&e.code=='rate_limited'?'For mange scanninger lige nu – vent lidt.':e&&e.code=='ai_off'?'Billedscanning er ikke slået til endnu – brug Stregkode i stedet.':'Scanningen mislykkedes. Prøv igen med et skarpere billede'+(foodApi?' – eller brug Stregkode.':'.');
+    if(e&&e.code=='ai_consent')consentMsg($('scanMsg'),e);else $('scanMsg').textContent=e&&e.code=='rate_limited'?'For mange scanninger lige nu – vent lidt.':e&&e.code=='ai_off'?'Billedscanning er ikke slået til endnu – brug Stregkode i stedet.':'Scanningen mislykkedes. Prøv igen med et skarpere billede'+(foodApi?' – eller brug Stregkode.':'.');
   }finally{$('scanBtn').classList.remove('busy')}
 });
 
@@ -280,6 +284,8 @@ const ATHLETE_URL='https://www.athletedata.health/dashboard/billing';
 let mcp=null;
 function errText(server,e){
   const c=e&&e.code;
+  if(window.VYRO_WEB&&server=='athletedata')server='Data fra dit ur';
+  if(c=='consent_required')return'VeloFeed mangler dit samtykke.';
   if(c=='needs_reauth')return`Forbind ${server} igen under claude.ai → Indstillinger → Connectors.`;
   if(c=='server_not_connected'||c=='selection_required')return`${server} er ikke forbundet. Tilføj den under claude.ai → Indstillinger → Connectors.`;
   if(c=='approval_required')return`${server} kræver din godkendelse – tryk på opdater.`;
@@ -329,7 +335,7 @@ async function loadStrava(refresh){
         ...actExtra(x,s)}})
       .filter(a=>/^\d{4}-\d{2}-\d{2}$/.test(a.date)).sort((a,b)=>b.date.localeCompare(a.date));
     loads={};acts.forEach(x=>{loads[x.date]=(loads[x.date]||0)+x.re});
-    stOk=true;setBadge(['stStat'],(via||'Strava')+' '+timeOf(stamp),'ok');if(via&&!/Strava/.test(via))setBadge(['cnSt'],'Ikke forbundet');else setBadge(['cnSt'],'Forbundet','ok');
+    stOk=true;setBadge(['stStat'],(via||'Strava')+' opdateret '+timeOf(stamp),'ok');if(via&&!/Strava/.test(via))setBadge(['cnSt'],'Ikke forbundet');else setBadge(['cnSt'],'Forbundet','ok');
     const zw=acts.filter(a=>a.zwift);setBadge(['cnZw'],zw.length?`${zw.length} ture`:'Ingen ture',zw.length?'ok':'');
   }catch(e){
     if(!SOFT.includes(e&&e.code)){acts=[];loads={};stOk=false}
@@ -364,7 +370,7 @@ async function loadGarmin(refresh){
       const v={hrv:pick(x,HK),rhr:pick(x,RK),sleep:s!=null?Math.round(s*4)/4:null};if(v.hrv!=null||v.rhr!=null||v.sleep!=null)g[k]=v});
     if(!Object.keys(g).length){gaNotSetUp();renderAll();return}
     garmin=g;gaState='ok';
-    const gv=r.payload&&r.payload.via;setBadge(['gaStat'],(gv||'Garmin')+' '+timeOf(r.cache?r.cache.storedAt:Date.now()),'ok');setBadge(['cnGa'],gv?'Via '+gv:'Forbundet','ok');
+    const gv=r.payload&&r.payload.via;setBadge(['gaStat'],(gv||'Garmin')+' opdateret '+timeOf(r.cache?r.cache.storedAt:Date.now()),'ok');setBadge(['cnGa'],gv?'Via '+gv:'Forbundet','ok');
     const k=g[today]?today:Object.keys(g).sort().pop(),v=g[k],ga=garminAt(k)||{};
     const t=(n,u,l,b)=>`<div class="k"><div class="num">${n==null?'–':esc(String(n).replace('.',','))}<small>${u}</small></div><p>${l}${b!=null&&n!=null?` <span class="mute">· snit ${dec(b,0)}</span>`:''}</p></div>`;
     $('gaBody').innerHTML=`<div class="kp">${t(v.sleep,'t','Søvn',ga.sleepb)}${t(v.hrv,'ms','HRV',ga.hrvb)}${t(v.rhr,'bpm','Hvilepuls',ga.rhrb)}</div>${k!=today?`<p class="note">Seneste data: ${esc(fmtLong(k))}</p>`:''}`;

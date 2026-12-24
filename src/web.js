@@ -173,6 +173,11 @@
     await gate;
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
     if (r.status == 401) { showConnect(); throw { code: 'not_connected', text: 'Forbind Strava først – så kan coachen se din træning.' }; }
+    if (r.status == 403) {
+      // Mangler samtykke: appen viser teksten med en knap til "Konto og samtykke" (data-consent, se KONTO nederst)
+      const b = await r.json().catch(() => ({}));
+      if (b.code == 'ai_consent' || b.code == 'consent_required') throw { code: 'ai_consent', text: b.code == 'ai_consent' ? 'AI-funktionerne er slået fra, fordi du ikke har sagt ja til dem.' : 'VeloFeed mangler dit samtykke.' };
+    }
     if (r.status == 429) throw { code: 'rate_limited' };
     if (r.status == 503) throw { code: 'ai_off', text: 'Coachen er ikke slået til på serveren endnu.' };
     if (!r.ok) throw { code: 'upstream_error' };
@@ -283,7 +288,7 @@
   // Besked efter login-forsøg
   const q = new URLSearchParams(location.search).get('strava');
   if (q) {
-    const msg = { afvist: 'Du afviste adgang til Strava.', fejl: 'Forbindelsen til Strava mislykkedes – prøv igen.', 'fejl-state': 'Forbindelsen til Strava mislykkedes (login udløb eller startede på en anden adresse) – prøv igen fra samme side.', 'fejl-noegle': 'Forbindelsen til Strava mislykkedes: Strava afviste VeloFeeds nøgle. Tjek STRAVA_CLIENT_ID og STRAVA_CLIENT_SECRET i Vercel.', 'fejl-session': 'Forbindelsen til Strava mislykkedes: SESSION_SECRET i Vercel mangler eller er for kort (mindst 32 tegn).', 'mangler-adgang': 'VeloFeed skal have adgang til dine aktiviteter – sæt flueben ved aktiviteter, når Strava spørger.' }[q];
+    const msg = { afvist: 'Du afviste adgang til Strava.', fejl: 'Forbindelsen til Strava mislykkedes – prøv igen.', 'fejl-state': 'Forbindelsen til Strava mislykkedes (login udløb eller startede på en anden adresse) – prøv igen fra samme side.', 'fejl-noegle': 'Forbindelsen til Strava mislykkedes: Strava afviste VeloFeeds nøgle. Fejlen er hos os – prøv igen senere.', 'fejl-session': 'Forbindelsen til Strava mislykkedes på grund af en fejl hos VeloFeed – prøv igen senere.', 'mangler-adgang': 'VeloFeed skal have adgang til dine aktiviteter – sæt flueben ved aktiviteter, når Strava spørger.' }[q];
     addEventListener('DOMContentLoaded', () => { if (msg) { const b = bar(); b.querySelector('span').textContent = msg; } history.replaceState(null, '', location.pathname + location.hash); });
   }
   const qi = new URLSearchParams(location.search).get('icu');
@@ -355,7 +360,8 @@
       $('vcOk').disabled = true; $('vcMsg').textContent = '';
       try {
         const r = await fetch('/api/account', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'consent', terms: true, health: true, ai: $('vcA').checked }) });
-        if (!r.ok) throw 0; consent = (await r.json()).consent; close();
+        if (!r.ok) throw 0; consent = (await r.json()).consent; close(); linkUpd();
+        if (consent && consent.ai) document.querySelectorAll('[data-consent]').forEach(x => x.replaceWith('AI er slået til nu – prøv igen.'));
         if (!manage) { openGate(); startSync(); }
       } catch { $('vcMsg').textContent = 'Kunne ikke gemme – prøv igen.'; $('vcOk').disabled = false; }
     });
@@ -460,15 +466,18 @@
       const r = await fetch('/api/account', { credentials: 'same-origin' });
       if (r.status == 401 || !r.ok) { openGate(); connUi(); return; } // ikke logget ind: appen viser "Forbind din træning"
 
-      const a = await r.json(); consent = a.consent; prov = Object.assign({ strava: false, icu: false }, a.providers || { strava: true });
+      const a = await r.json(); consent = a.consent; linkUpd(); prov = Object.assign({ strava: false, icu: false }, a.providers || { strava: true });
       connUi();
       if (consent) { openGate(); startSync(); }
       else if (document.body) modal(false); else addEventListener('DOMContentLoaded', () => modal(false));
     } catch { openGate(); connUi(); }
   })();
-  // Konto-link i Profil
+  // Knappen "Konto og samtykke" i beskeder om manglende samtykke
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-consent]')) modal(!!consent); });
+  // Konto-link i Profil (kun når man er logget ind og har givet samtykke)
+  function linkUpd() { const a = document.getElementById('vcLink'); if (a) a.hidden = !consent; }
   addEventListener('DOMContentLoaded', () => {
     const cn = document.getElementById('cnNote');
-    if (cn) { const a = document.createElement('a'); a.href = '#profil'; a.id = 'vcLink'; a.textContent = 'Konto og samtykke'; a.style.cssText = 'display:inline-block;margin-top:10px;color:#939ca1'; a.addEventListener('click', e => { e.preventDefault(); if (consent) modal(true); }); cn.after(a); }
+    if (cn) { const a = document.createElement('a'); a.href = '#profil'; a.id = 'vcLink'; a.textContent = 'Konto og samtykke'; a.style.cssText = 'display:inline-block;margin-top:10px;color:#939ca1'; a.addEventListener('click', e => { e.preventDefault(); if (consent) modal(true); }); cn.after(a); linkUpd(); }
   });
 })();
