@@ -277,7 +277,7 @@ try {
   ok(/Kør roligt i dag i zone 2/.test(await p.textContent('#chat')), 'Coach svarer (streamet)', (await p.textContent('#chat')).slice(-80));
   const c1 = ai.calls.find(c => c.body.stream);
   ok(c1 && c1.body.model == 'claude-opus-5-5' && /^(Bearer )?test-key$/.test(c1.key), 'Rigtig model og nøgle fra serveren', c1 && (c1.body.model + ' ' + c1.key));
-  ok(c1 && /VeloFeed Coach/.test(JSON.stringify(c1.body.system)) && /^ATLETENS DATA:/.test(c1.body.messages[0].content) && /VeloFeeds kalender/.test(c1.body.messages[0].content), 'Serveren ejer prompten; kalenderen er med');
+  ok(c1 && /VeloFeed Coach/.test(JSON.stringify(c1.body.system)) && /^ATLETENS DATA:/.test(c1.body.messages[0].content) && /Passene i kalenderen kan du ikke se/.test(c1.body.messages[0].content) && !/Udholdenhed|Langtur|Hviledag/.test(c1.body.messages[0].content), 'Serveren ejer prompten; pas skaleret efter Strava er ikke med');
   const c1t = c1 ? c1.body.messages[0].content : '';
   ok(c1 && !/295|Fitness \(CTL\)|Readiness i dag|Seneste aktiviteter|FTP \d|Wattzoner|Pulszoner/.test(c1t) && /IKKE tilgængelige/.test(c1t), 'Ingen Strava-data sendes til AI-coachen', c1t.slice(0, 300));
   ok(/Stravas regler/.test(await p.textContent('#coachSrc')) && !(await p.$('#rideAsk')), 'Coachen forklarer, hvorfor den ikke ser Strava-ture');
@@ -504,11 +504,17 @@ try {
   await p.goto('http://localhost:3100/api/strava/login'); await p.waitForURL('http://localhost:3100/#i-dag'); await p.waitForTimeout(800);
   await ctx.request.get('http://localhost:3100/api/strava/logout', { headers: { 'Sec-Fetch-Site': 'cross-site' }, maxRedirects: 0 });
   ok(kv.has('p:42') && kv.has('cs:42'), 'Link fra et andet website kan ikke slette kontoen');
+  const gammel = (await ctx.cookies()).find(c => c.name == 'vyro_s').value; // en anden telefon, der stadig er logget ind
   await p.goto('http://localhost:3100/api/strava/logout'); await p.waitForTimeout(800);
   ok(/^Bearer at\d+$/.test(log.deauth || ''), 'Adgang tilbagekaldes hos Strava');
   ok(!(await ctx.cookies()).some(c => c.name == 'vyro_s' && c.value), 'Cookie slettes');
   ok(!kv.has('p:42') && !(sets.get('f:42') || new Set()).size, 'Venneprofil og venneliste slettes ved afbrydelse');
   ok(!hashes.has('u:42') && !kv.has('cs:42'), 'Kontodata og samtykke slettes ved afbrydelse');
+  {
+    const H = { cookie: 'vyro_s=' + gammel, 'Content-Type': 'application/json' };
+    const g = await fetch('http://localhost:3100/api/account', { headers: H }).then(r => r.json()), y = await fetch('http://localhost:3100/api/sync', { headers: H });
+    ok(g.consent === null && y.status == 403 && !hashes.has('u:42'), 'Slettet konto: en anden telefon kan hverken læse eller gemme uden nyt samtykke', JSON.stringify([g, y.status]));
+  }
   ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
   const sw = await p.evaluate(() => document.documentElement.scrollWidth);
   ok(sw <= 390, 'Ingen vandret scroll', sw);

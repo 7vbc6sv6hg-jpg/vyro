@@ -9,6 +9,8 @@ const VIEWS = ['i-dag', 'udvikling', 'fuel', 'coach', 'profil', 'abonnement'];
 let pass = 0, fail = 0;
 const ok = (cond, name, info = '') => { if (cond) pass++; else { fail++; console.log('  ✗ ' + name + (info ? '  → ' + info : '')); } };
 
+// Er dagens tur kørt, viser kortet "Klaret ✓"; her åbnes selve passet igen
+const vis = async p => { if (await p.$('[data-woshow="1"]')) await p.click('[data-woshow="1"]'); };
 async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
   const p = await b.newPage({ viewport: { width, height: 844 } });
   if (at) await p.clock.setFixedTime(new Date(at + 'T09:00:00')); // fast dato
@@ -55,6 +57,11 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     ok(r.cl7 >= 460 && r.cl7 <= 700, 'Carb loading 70 kg kort løb: ca. 490–700 g', r.cl7);
     const wkg = await p.textContent('#wkg');
     ok(!(await p.isHidden('#wkg')) && /Denne uge/.test(wkg) && /af \d+:\d\d/.test(wkg) && /Din fitness (er|stabil)/.test(wkg) && /\d+ af \d+ pas/.test(wkg), 'Ugemål og morgenbesked vises', wkg.slice(0, 220));
+    // Med en tur i dag er passet klaret; uden den vises passet, og det kan flyttes
+    const NOTOD = () => { const V = window.__vyro; V.setActs(V.acts().filter(a => a.date != V.today)); };
+    ok(/Klaret ✓/.test(await p.textContent('#woTitle')) && await p.isHidden('#woActs') && !(await p.$('#woSkip button')), 'Tur i dag: dagens pas er klaret', await p.textContent('#woTitle'));
+    await p.evaluate(NOTOD);
+    ok(!/Klaret/.test(await p.textContent('#woTitle')), 'Ingen tur i dag: passet vises', await p.textContent('#woTitle'));
     if (await p.$('#woSkip [data-skip="go"]')) {
       const t0 = await p.textContent('#woTitle');
       await p.click('#woSkip [data-skip="go"]');
@@ -158,6 +165,7 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     };
     {
       const { p, c, errs, calls } = await start({ web: true, hash: 'i-dag' });
+      await vis(p);
       ok(await p.isVisible('#woZwift') && await p.isHidden('#woGarmin'), 'Web: Zwift-knap vises, Garmin-knap skjules');
       const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), p.click('#woZwift')]);
       const x = dl ? require('fs').readFileSync(await dl.path(), 'utf8') : '';
@@ -170,6 +178,7 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     }
     {
       const { p, c } = await start({ web: true, hash: 'i-dag', run: true });
+      await vis(p);
       ok(await p.isHidden('#woZwift') && await p.isHidden('#woGarmin') && await p.isVisible('#woFuel'), 'Løbepas: ingen Zwift-fil');
       await c.close();
     }
@@ -229,10 +238,12 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     await p.close();
   }
 
-  console.log('3e. Roligere skærme');
+  console.log('3g. Roligere skærme');
   {
     const { p, errs } = await open(b, { acts: 'bike' });
     ok(!/Hej,|Godmorgen,|Godaften,/.test(await p.textContent('#wkg')) && /, Testrytter/.test(await p.textContent('#hi')), 'Kun én hilsen på I dag');
+    ok(await p.isVisible('#woDone .step') && await p.isHidden('#woMore'), 'Klaret: i morgen vises, tom intervalfold skjules');
+    await vis(p);
     if (await p.isVisible('#woActs')) {
       ok((await p.$$('#woStats .k')).length == 2 && !(await p.isVisible('#woSteps')), 'Dagens pas: 2 nøgletal, intervaller foldet sammen');
       await p.click('#woMore summary');
@@ -246,6 +257,70 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
       const f = await p.evaluate(() => ({ svg: document.querySelectorAll('#ftpBars svg').length, dots: document.querySelectorAll('#ftpBars circle').length, w: [...document.querySelectorAll('#ftpBars svg text')].filter(e => / W$/.test(e.textContent)).length, n: document.getElementById('ftpPerN').textContent }));
       ok(f.svg == 1 && f.dots >= 1 && f.w == 1 && f.n.length < 70, `FTP-graf (${per}): linje med punkter og ét tal`, JSON.stringify(f));
     }
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+    await p.close();
+  }
+
+  console.log('3h. Træningslogik');
+  {
+    const { p, errs } = await open(b, { acts: 'bike' });
+    const l = await p.evaluate(() => { const V = window.__vyro, a = (o, i) => ({ id: String(i), name: 'T' + i, sport: 'Ride', date: V.today, mins: 120, km: 60, rel: 90, ...o });
+      const run = (acts, o) => { V.setActs(acts, o); return V.acts().map(x => x.re).join(',') + '=' + V.loads()[V.today]; };
+      return { tss: run([a({ wa: 220 }, 1)], { ftp: 295 }), noFtp: run([a({ wa: 220 }, 1)], { ftp: null }), rel: run([a({}, 1)], { ftp: 295 }), min: run([a({ rel: null }, 1)], { ftp: 295 }), run: run([a({ sport: 'Run', wa: 220 }, 1)], { ftp: 295 }), sum: run([a({ wa: 220 }, 1), a({}, 2)], { ftp: 295 }) }; });
+    ok(l.tss == '111=111' && l.noFtp == '90=90' && l.rel == '90=90' && l.min == '72=72' && l.run == '90=90' && l.sum == '111,90=201', 'Belastning: TSS fra watt, ellers Relative Effort, ellers minutter', JSON.stringify(l));
+    const T = await p.evaluate(() => {
+      const V = window.__vyro, wdOf = k => (V.parseKey(k).getDay() + 6) % 7, R = {};
+      const hist = (days, mins, long, sport) => { const l = []; for (let i = 1; i <= 63; i++) { const d = V.addD(V.today, -i), wd = wdOf(d); if (wd == 5) l.push({ id: 'l' + i, name: 'Lang', sport, date: d, mins: long, km: 50, rel: 80 }); else if (days.includes(wd)) l.push({ id: 'a' + i, name: 'Tur', sport, date: d, mins, km: 20, rel: 50 }); } return l; };
+      const min = w => w.s && w.s.length ? V.minOf(w) : 0, mon = V.addD(V.today, -wdOf(V.today));
+      // Normale (ikke lette) uger fra næste mandag; let uge kendes på, at målet er lavere
+      const weeks = () => Array.from({ length: 7 }, (_, i) => V.addD(mon, 7 * (i + 1))).map(m => ({ m, W: V.weekVol(m).W, L: V.weekVol(m).L, d: Array.from({ length: 7 }, (_, j) => { const w = V.calPlan(V.addD(m, j)); return { n: w.n, m: min(w) }; }) }));
+      const pick = () => { const w = weeks(), mx = Math.max(...w.slice(0, 4).map(x => x.W)); return w.filter(x => x.W >= mx * .8); };
+      const sum = w => w.d.reduce((a, x) => a + x.m, 0);
+      const race = sport => V.setRaces([{ id: 'r', name: 'Målløb', date: V.addD(V.today, 140), prio: 'A', sport, route: { label: '100 km', km: 100 } }]);
+      race('bike');
+      V.setActs(hist([1, 3], 60, 100, 'Ride')); let w = pick(); R.small = { avg: V.baseline().min, tot: sum(w[0]), long: w.map(x => x.L), n: w[0].d.filter(x => x.m > 0).length };
+      V.setActs(hist([1, 2, 3, 6], 110, 240, 'Ride')); w = pick(); R.big = { avg: V.baseline().min, tot: sum(w[0]), long: w[0].L };
+      race('run'); V.setActs(hist([0, 1, 2, 3, 6], 70, 170, 'Run')); w = weeks(); R.run = { long: Math.max(...w.map(x => x.L)), n: V.weekRoles().filter(r => r != 'rest').length, bike: (V.setActs(hist([0, 1, 2, 3, 6], 70, 170, 'Ride')), V.weekRoles().filter(r => r != 'rest').length) };
+      V.setRaces([]); V.setActs([]);
+      const f7 = Array.from({ length: 7 }, (_, i) => V.calPlan(V.addD(V.today, i))); const HARD = /VO2max|Sweet spot|Tærskel|Tempo|Løbsfart/;
+      R.ny = { hard: f7.filter(x => HARD.test(x.n)).length, max: Math.max(...f7.map(min)), txt: document.getElementById('wkg').textContent, isNew: V.baseline().isNew };
+      const L = V.LIB(); R.fit = [...L.go, ...L.easy].flatMap(x => [30, 45, 60].map(m => ({ n: x.n, m, t: min(V.fitW(x, m)) }))).filter(x => x.t > x.m || x.t < Math.min(25, x.m - 25));
+      const f = V.fitW(L.go.find(x => x.n == 'Tærskel 3 × 9 min'), 47); R.name = [f.n, f.o];
+      return R;
+    });
+    ok(T.small.tot >= T.small.avg * .95 && T.small.tot <= T.small.avg * 1.2 && T.small.n == 3, 'Ugens volumen følger dit snit (3 pas)', JSON.stringify(T.small));
+    ok(T.small.long.every((x, i, a) => !i || x >= a[i - 1]) && T.small.long.at(-1) > T.small.long[0], 'Langturen vokser uge for uge mod løbet', T.small.long.join(','));
+    ok(T.big.tot >= T.big.avg * .9 && T.big.tot <= T.big.avg * 1.2 && T.big.long >= 230, 'Stor volumen skalerer op', JSON.stringify(T.big));
+    ok(T.run.long <= 150 && T.run.n < T.run.bike, 'Løbere: langtur højst 2:30 og færre pas', JSON.stringify(T.run));
+    ok(T.ny.isNew && T.ny.hard == 0 && T.ny.max <= 60 && !/bagud/.test(T.ny.txt) && /blidt/.test(T.ny.txt), 'Ny bruger: blid første uge uden intervaller og "bagud"', JSON.stringify(T.ny));
+    ok(!T.fit.length, 'Alle pas kan forkortes til 30, 45 og 60 min', JSON.stringify(T.fit));
+    ok(T.name[0] == 'Tærskel 2 × 9 min' && T.name[1] == 'Tærskel 3 × 9 min', 'Navnet følger det forkortede pas', T.name.join(' | '));
+
+    const C = await p.evaluate(() => { const V = window.__vyro, L = [], was = window.VYRO_NOAI; window.VYRO_NOAI = true;
+      const h = (n, m) => Array.from({ length: n }, (_, i) => ({ id: 'q' + i, name: 'Tur', sport: 'Ride', date: V.addD(V.today, -2 * i - 1), mins: m, km: 30, rel: 60, wa: 200 }));
+      for (const d of [null, [1, 3, 5]]) { V.setAvail(d || [], 0); for (const a of [h(30, 200), h(8, 40), []]) { V.setActs(a, { ftp: 250 + a.length }); L.push(V.ctx()); } }
+      window.VYRO_NOAI = was; V.setAvail([], 0); return L; });
+    ok(C[0] == C[1] && C[1] == C[2] && C[3] == C[4] && C[4] == C[5] && /hårdt pas/.test(C[3]) && !/ugemønster/i.test(C[0]), 'AI-coachen får præcis det samme uanset Strava-ture', C[0]);
+
+    // Dagens pas: "Kun X min i dag" og "Klaret ✓" – i dag gøres til langtursdag
+    await p.evaluate(() => { const V = window.__vyro, l = [], wd = (V.parseKey(V.today).getDay() + 6) % 7; for (let i = 1; i <= 63; i++) if (i % 2) l.push({ id: String(i), name: 'Tur', sport: 'Ride', date: V.addD(V.today, -i), mins: 150, km: 70, rel: 60 }); V.setAvail([wd], 0); V.setActs(l, { ftp: 250 }); });
+    const full = await p.textContent('#woStats');
+    await p.click('#woSkip [data-short="45"]');
+    const s45 = await p.textContent('#woStats'), pr = await p.getAttribute('#woSkip [data-short="45"]', 'aria-pressed'), sv = await p.evaluate(() => [JSON.parse(localStorage.getItem('vyro.short')), window.__vyro.today]);
+    ok(/^0:45/.test(s45) && !/^0:/.test(full) && pr == 'true' && sv[0].m == 45 && sv[0].d == sv[1] && /Forkortet til 45 min/.test(await p.textContent('#woWhy')), 'Kun 45 min i dag forkorter passet og gemmes', [full, s45].join(' | '));
+    await p.click('#woSkip [data-short="45"]');
+    ok(await p.textContent('#woStats') == full && await p.evaluate(() => localStorage.getItem('vyro.short')) == 'null', 'Tryk igen giver hele passet tilbage');
+    await p.click('#woSkip [data-short="30"]'); await p.click('#woSkip [data-skip="go"]');
+    ok(await p.evaluate(() => { const V = window.__vyro, s = JSON.parse(localStorage.getItem('vyro.skip')); return V.minOf(s.w) > 60; }), 'Flyttet pas er det fulde pas, ikke det forkortede');
+    await p.click('#woSkip [data-skip="undo"]');
+    const add = (mins, sport) => p.evaluate(([m, s]) => { const V = window.__vyro; V.setActs([...V.acts().filter(a => a.date != V.today), { id: '999', name: 'I dag', sport: s, date: V.today, mins: m, km: 40, wa: 200 }], { ftp: 250 }); }, [mins, sport]);
+    await add(15, 'Ride'); ok(!/Klaret/.test(await p.textContent('#woTitle')), 'En tur på 15 min tæller ikke som klaret');
+    await add(60, 'Walk'); ok(!/Klaret/.test(await p.textContent('#woTitle')), 'En gåtur tæller ikke som klaret');
+    await add(90, 'Ride');
+    const dn = await p.textContent('#wo'), tm = await p.evaluate(() => { const V = window.__vyro; return V.weekPlanDay(V.addD(V.today, 1)).n; });
+    ok(/Klaret ✓/.test(dn) && /1:30af \d:\d\d/.test(dn) && /96af \d+/.test(dn) && dn.includes('I morgen' + tm) && !(await p.$('#woSkip button')), 'Klaret ✓: planlagt mod kørt og i morgen', dn.replace(/\s+/g, ' ').slice(0, 260));
+    await p.click('[data-woshow="1"]'); ok(!/Klaret/.test(await p.textContent('#woTitle')) && await p.isVisible('#woActs'), 'Dagens pas kan stadig vises');
+    await p.click('[data-woshow="0"]'); ok(/Klaret/.test(await p.textContent('#woTitle')), 'Og skjules igen');
     ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
     await p.close();
   }
@@ -275,17 +350,29 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     const { p, errs } = await open(b, { acts: 'bike' });
     ok(!(await p.$('#onb:not([hidden])')), 'Ingen start-guide i automatiske tests uden ?onb=1');
     await p.goto(URL + '?onb=1#i-dag'); await p.waitForTimeout(1800);
-    ok(await p.isVisible('#onb') && /Trin 1 af 3/.test(await p.textContent('#onb')), 'Start-guide vises første gang');
+    ok(await p.isVisible('#onb') && /Trin 1 af 5/.test(await p.textContent('#onb')), 'Start-guide vises første gang');
     await p.click('#onb [data-onb="next"]'); await p.waitForTimeout(100);
-    ok(/Scan din første gel/.test(await p.textContent('#onb')) && await p.$$eval('#onb .onbp i.on', x => x.length) == 2, 'Trin 2 med fremdrift');
+    ok(/Hvornår kan du træne/.test(await p.textContent('#onb')) && await p.$$eval('#onb .onbp i.on', x => x.length) == 2, 'Trin 2: træningsdage, med fremdrift');
+    const on0 = await p.$$eval('#onb [data-avd][aria-pressed="true"]', x => x.map(e => +e.dataset.avd));
+    await p.click(`#onb [data-avd="${on0[0]}"]`); await p.selectOption('#onbH2', '5');
+    const oa = await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.avail')));
+    ok(oa && oa.h == 5 && oa.d.join() == on0.slice(1).join() && await p.inputValue('#avH') == '5', 'Dage og timer gemmes og vises også i Profil', JSON.stringify([on0, oa]));
     await p.click('#onb [data-onb="next"]'); await p.waitForTimeout(100);
-    ok(/Dit første pas/.test(await p.textContent('#onb')), 'Trin 3: dagens pas');
+    const rd = await p.evaluate(() => window.__vyro.addD(window.__vyro.today, 90));
+    await p.fill('#onbRace [name=n]', 'Guideløbet'); await p.fill('#onbRace [name=d]', rd); await p.fill('#onbRace [name=k]', '120'); await p.click('#onbRace button'); await p.waitForTimeout(150);
+    const or = await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.races')));
+    ok(or.length == 1 && or[0].name == 'Guideløbet' && or[0].date == rd && or[0].route.km == 120 && or[0].prio == 'A' && /Mod Guideløbet/.test(await p.textContent('#plan')), 'Trin 3: næste løb gemmes og styrer planen', JSON.stringify(or));
+    ok(/Scan din første gel/.test(await p.textContent('#onb')), 'Trin 4: scan');
+    await p.click('#onb [data-onb="next"]'); await p.waitForTimeout(100);
+    ok(/Dit første pas/.test(await p.textContent('#onb')), 'Trin 5: dagens pas');
     await p.click('#onb [data-onb="done"]'); await p.waitForTimeout(100);
     ok(await p.isHidden('#onb') && await p.evaluate(() => localStorage.getItem('vyro.onb')) == '1', 'Guiden lukkes og huskes');
     await p.evaluate(() => { location.hash = 'profil'; }); await p.waitForTimeout(200);
     await p.click('#onbRe'); await p.waitForTimeout(100);
     ok(await p.isVisible('#onb'), 'Guiden kan åbnes igen fra Profil');
     await p.keyboard.press('Escape');
+    await p.evaluate(() => sessionStorage.setItem('vyro.onbI', '1')); await p.goto(URL + '?&onb=1#i-dag'); await p.waitForTimeout(1800);
+    ok(/Trin 2 af 5/.test(await p.textContent('#onb')), 'Efter login fortsætter guiden ved trin 2');
     ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
     await p.close();
   }
@@ -295,6 +382,7 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     // 2026-09-07 er en mandag i en almindelig uge (ikke let uge, ingen løb)
     for (const [day, name, want] of [['2026-09-07', 'mandag', /^Hviledag$/], ['2026-09-08', 'tirsdag', null], ['2026-09-12', 'lørdag', /^Langtur$/], ['2026-09-13', 'søndag', /^Udholdenhed$/]]) {
       const { p, errs } = await open(b, { acts: 'bike' }, 390, 'i-dag', day);
+      await p.evaluate(() => { const V = window.__vyro; V.setActs(V.acts().filter(a => a.date != V.today)); }); // ingen tur i dag endnu
       const r = await p.evaluate(() => { const V = window.__vyro, h = w => w.s.some(x => !Array.isArray(x) && x.w[1] >= 80), v = V.readiness(V.today, V.pmc()).v;
         return { today: V.today, cal: V.calPlan(V.today).n, go: V.woFor('go').n, easy: V.woFor('easy').n, hard: ['go', 'easy', 'rest'].map(x => h(V.woFor(x))).join(), calHard: h(V.calPlan(V.today)), rest: V.woFor('rest').n, shown: V.woFor(v).n, title: document.getElementById('woTitle').textContent }; });
       ok(r.today == day && r.go == r.cal && (!want || want.test(r.go)), `${name}: dagens pas er kalenderens pas`, JSON.stringify(r));
@@ -309,8 +397,9 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
   console.log('3f. "Der kom noget i vejen" holder til måldagen');
   // Standarduge: måldagen er dagen efter. Tirsdag/fredag/lørdag: måldagen er tre dage senere.
   for (const [avail, target] of [[null, '2026-09-09'], [[1, 4, 5], '2026-09-11']]) {
-    const { p, errs } = await open(b, { acts: 'bike' }, 390, 'i-dag', '2026-09-08'), at = async d => { await p.clock.setFixedTime(new Date(d + 'T09:00:00')); await p.reload(); await p.waitForTimeout(900); };
+    const { p, errs } = await open(b, { acts: 'bike' }, 390, 'i-dag', '2026-09-08'), at = async d => { await p.clock.setFixedTime(new Date(d + 'T09:00:00')); await p.reload(); await p.waitForTimeout(900); await vis(p); };
     if (avail) await p.evaluate(d => window.__vyro.setAvail(d, 0), avail);
+    await vis(p);
     const n0 = await p.textContent('#woTitle');
     await p.click('#woSkip [data-skip="go"]');
     const sk = await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.skip')));

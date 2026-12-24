@@ -76,9 +76,49 @@ function moveSession(a,b){
 // Træningsuge: brugerens valgte dage (0=man … 6=søn) og evt. maks. timer pr. uge. Uden valg: standarduge med 6 pas.
 const AVH=[0,3,4,5,6,8,10,12,15],DEFROLES=['rest','go','easy','go','rest2','long','easy'];
 let avail=ls.get('vyro.avail',null);
+// Dit udgangspunkt: snit af de sidste 8 hele uger (uden de lette uger, så planen ikke skrumper af sig selv).
+// Kun cykling og løb tæller – ikke gåture og styrke.
+const trAct=a=>kindOf(a.sport)!='other'&&!/Walk|Hike/.test(a.sport);
+const monOf=k=>dkey(weekStart(parseKey(k))),addD=(k,n)=>{const d=parseKey(k);d.setDate(d.getDate()+n);return dkey(d)};
+let baseC=null;
+function baseline(){
+  if(baseC&&baseC.a===acts&&baseC.ok===stOk)return baseC;
+  const sp=mainSport(),tr=acts.filter(trAct),mon=monOf(today),wks=[];
+  for(let i=8;i>=1;i--){const f=addD(mon,-7*i),t=addD(f,7),w=tr.filter(a=>a.date>=f&&a.date<t);
+    wks.push({f,m:w.reduce((s,a)=>s+a.mins,0),d:new Set(w.filter(a=>a.mins>=20).map(a=>a.date)).size,l:Math.max(0,...w.filter(a=>kindOf(a.sport)==sp).map(a=>a.mins))})}
+  while(wks.length>2&&!wks[0].m)wks.shift(); // historik, der først begynder senere
+  const n0=wks.filter(w=>isoWeek(parseKey(w.f))%4!=0),use=n0.length>=2?n0:wks,avg=f=>use.reduce((s,w)=>s+f(w),0)/use.length;
+  const ls8=use.map(w=>w.l).filter(Boolean),old=addD(today,-7),rec=tr.filter(a=>a.date>=addD(mon,-56)).map(a=>a.date).sort();
+  return baseC={a:acts,ok:stOk,sp,min:avg(w=>w.m),days:avg(w=>w.d),long:ls8.length?ls8.reduce((a,b)=>a+b,0)/ls8.length:0,
+    isNew:stOk&&!rec.some(d=>d<old),first:rec[0]||today};
+}
+// Første uge for nye (eller efter en lang pause): ingen intervaller.
+const gentle=k=>{const b=baseline();return b.isNew&&k<addD(b.first,7)};
+const GROW=['Aerob base','Opbygning','Genopbygning'];
+// Ugens mål i minutter og langturens længde. null = ingen data endnu (standardugen bruges).
+function weekVol(k,s=season()){
+  const b=baseline();if(!stOk)return null;
+  const run=b.sp=='run',m0=monOf(today),mon=monOf(k),phOf=x=>s.ph.find(p=>!p.race&&x>=p.from&&x<=p.to)||s.cur,pn=(phOf(parseKey(k))||{}).n||'';
+  // Langturen vokser ca. 5 % for hver uge i base og opbygning, højst 8 trin frem
+  let g=0;for(let x=addD(m0,7);x<=mon&&g<8;x=addD(x,7))if(GROW.includes((phOf(parseKey(addD(x,5)))||{}).n))g++;
+  const f=pn=='Restitution'?.5:pn=='Nedtrapning'?.6:isoWeek(parseKey(k))%4==0&&pn!='Løbsspecifik'?.65:1;
+  const W0=(b.isNew?(run?100:150):Math.max(90,b.min*1.07))*(1+.03*g),W=W0*f;
+  const n=weekRoles().filter(r=>['go','easy','long'].includes(r)).length;
+  const L0=(b.isNew||!b.long?(run?40:60):b.long*1.05)*(1+.05*g),top=run?150:pn=='Nedtrapning'?90:pn=='Restitution'?75:360;
+  // Langturen fylder højst ca. halvdelen af ugen – men den kortes ikke væsentligt ned for dem, der mest kører langt
+  const sh=Math.max(W*(n<=1?1:n==2?.65:n==3?.55:.45),Math.min(b.long*.9*Math.min(1,f),W-30*(n-1)));
+  const L=clamp(Math.min(L0*Math.min(1,f),sh),run?30:40,top);
+  return{W:Math.round(W),L:r5(L),n,run};
+}
 function weekRoles(){
   const d=avail&&Array.isArray(avail.d)?[...new Set(avail.d)].filter(x=>x>=0&&x<7).sort():null;
-  if(!d||!d.length)return DEFROLES;
+  if(!d||!d.length){
+    // Uden egne valg: antal pas følger, hvor ofte du plejer at træne. Løbere får færre pas end cyklister.
+    const b=baseline();if(!stOk)return DEFROLES;
+    const run=b.sp=='run',n=b.isNew?3:clamp(Math.round(b.days),2,run?5:6);
+    if(n==2)return['rest','go','rest','rest','rest','long','rest'];
+    return n==3?['rest','go','rest','easy','rest','long','rest']:n==4?(run?['rest','go','easy','go','rest','long','rest']:['rest','go','rest','go','rest','long','easy']):run?['rest','go','easy','go','rest','long','easy']:DEFROLES;
+  }
   const R=Array(7).fill('off'),long=d.includes(5)?5:d.includes(6)?6:d[d.length-1];R[long]='long';
   const cyc=(a,b)=>Math.min(Math.abs(a-b),7-Math.abs(a-b)),nGo=d.length>=4?2:d.length>=2?1:0,go=[];
   for(let i=0;i<nGo;i++){
@@ -97,8 +137,22 @@ function fitW(w,max){
     const z=s.find(x=>Array.isArray(x)&&/Zone 2|Meget let/.test(x[3])&&x[0]>20),rp=s.filter(x=>!Array.isArray(x)&&x.r>2).sort((a,b)=>b.w[0]*b.r-a.w[0]*a.r)[0];
     if(z)z[0]=Math.max(20,z[0]-Math.max(5,tot()-max));else if(rp)rp.r--;else break;
   }
-  return{...w,s,fill:false,fit:true};
+  const mainB=()=>s.filter(x=>!Array.isArray(x)).sort((a,b)=>b.w[0]*b.r-a.w[0]*a.r)[0];
+  if(tot()>max){ // stadig for langt: drop åbnere, kort opvarmning og nedkøling, og gør til sidst selve blokkene kortere
+    const M=mainB();for(let i=s.length-1;i>=0;i--)if(M&&!Array.isArray(s[i])&&s[i]!==M)s.splice(i,1);
+    for(let g=0;g<40&&tot()>max;g++){const x=s.filter(x=>Array.isArray(x)&&/Opvarmning|Nedkøling/.test(x[3])&&x[0]>5).sort((a,b)=>b[0]-a[0])[0];if(!x)break;x[0]--}
+    const z=s.find(x=>Array.isArray(x)&&/Zone 2|Meget let/.test(x[3]));if(z&&tot()>max)z[0]=Math.max(10,z[0]-(tot()-max));
+    if(M&&tot()>max){const w0=M.w[0],p=M.p[0],B=max-(tot()-M.r*(w0+p));let r=M.r,m;
+      for(;r>=1;r--){m=Math.min(w0,Math.floor(B/r)-p);if(m>=Math.max(1,w0*.6)||r==1)break}
+      M.r=r;M.w=[Math.max(Math.min(3,w0),m),...M.w.slice(1)]}
+  }
+  // Navnet skal passe til det, der er tilbage ("Tærskel 3 × 9 min" → "Tærskel 2 × 9 min")
+  const M=mainB(),n=M?w.n.replace(/\d+ × \d+ min/,`${M.r} × ${M.w[0]} min`):w.n;
+  return{...w,n,o:w.o||w.n,s,fill:false,fit:true};
 }
+const minOf=w=>flat(w,typical()).reduce((a,x)=>a+x.min,0);
+// Rolig tur på en bestemt samlet tid
+const easyW=m=>({...LIB.easy[0],fill:false,s:[[10,50,62,'Opvarmning'],[Math.max(10,Math.round(m)-18),62,72,'Zone 2'],[8,45,58,'Nedkøling']]});
 function dayMax(k){
   if(!avail||!avail.h)return 0;
   const dt=parseKey(k),wd=(dt.getDay()+6)%7,mon=dkey(new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()-wd)),T=typical();
@@ -112,6 +166,11 @@ function dayMax(k){
   return Math.max(45,Math.min(m[wd],B-rest));
 }
 // "Der kom noget i vejen": dagens pas flyttes til næste rolige dag inden for 6 dage (eller droppes).
+// "Kun X min i dag": dagens pas forkortes. Gælder kun den dag, det er valgt.
+const SHORTS=[30,45,60];
+let short=ls.get('vyro.short',null);if(short&&(short.d!=today||!SHORTS.includes(short.m)))short=null;
+const shortM=()=>short&&short.d==today?short.m:0;
+function setShort(m){short=SHORTS.includes(m)&&shortM()!=m?{d:today,m}:null;ls.set('vyro.short',short);renderAll()}
 let skip=ls.get('vyro.skip',null);if(skip&&(skip.to||skip.d)<today)skip=null;
 function skipFind(w){
   const R=weekRoles(),hard=w&&(HARDN(w.n)||w.n=='Langtur'),roleOf=k=>R[(parseKey(k).getDay()+6)%7];
@@ -122,23 +181,27 @@ function skipFind(w){
   return(hard&&c.find(calm))||c[0]||null;
 }
 function skipToday(){
+  if(shortM()){short=null;ls.set('vyro.short',null);renderToday()} // flyt hele passet, ikke det forkortede
   const w=woCur;if(!w||!w.s||!w.s.length||w.race)return'Intet pas at flytte i dag.';
-  const to=skipFind(w);skip={d:today,to,w:{n:w.n,why:w.why,s:w.s}};ls.set('vyro.skip',skip);renderToday();
+  const to=skipFind(w);skip={d:today,to,w:{n:w.n,o:w.o,why:w.why,s:w.s,fill:w.fill}};ls.set('vyro.skip',skip);renderToday();
   return to?`Dagens pas er flyttet til ${fmtLong(to)}.`:'Ingen rolig dag de næste 6 dage – passet er droppet, og ugen fortsætter som planlagt.';
 }
 function skipUndo(){skip=null;ls.set('vyro.skip',null);renderToday()}
 function renderSkip(){
   const el=$('woSkip');if(!el)return;
   if(skip&&skip.d==today){el.innerHTML=`<p class="note">${skip.to?`"${esc(skip.w.n)}" er flyttet til ${esc(fmtLong(skip.to))}.`:`"${esc(skip.w.n)}" er droppet i dag.`}</p><button type="button" class="ghost sm" data-skip="undo">Fortryd</button>`;return}
-  el.innerHTML=woCur&&woCur.s&&woCur.s.length&&!woCur.race?'<button type="button" class="txt" data-skip="go">Der kom noget i vejen</button>':'';
+  if(!woCur||!woCur.s||!woCur.s.length||woCur.race||(doneToday()&&!woShow)){el.innerHTML='';return}
+  const m=shortM(),c=SHORTS.filter(x=>x==m||x<woFull);
+  el.innerHTML='<button type="button" class="txt" data-skip="go">Der kom noget i vejen</button>'+(c.length?`<span class="wsh" role="group" aria-label="Kun kort tid i dag"><span class="note">Kun</span>${c.map(x=>`<button type="button" class="ghost sm" data-short="${x}" aria-pressed="${x==m}">${x}</button>`).join('')}<span class="note">min i dag?</span></span>`:'');
 }
+document.addEventListener('click',e=>{const b=e.target.closest('[data-short]');if(!b)return;const m=+b.dataset.short;setShort(m);const f=document.querySelector(`#woSkip [data-short="${m}"]`)||document.querySelector('#woSkip button');f&&f.focus({preventScroll:true})});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-skip]');if(!b)return;
   if(b.dataset.skip=='undo')skipUndo();else{const m=skipToday();const n=$('woSkip').querySelector('.note');if(n)n.textContent=m}});
 // Ugemål + kort morgenbesked øverst under I dag.
 function weekPlanDay(k){
   if(skip&&k==skip.d)return null;
-  if(skip&&k==skip.to)return skip.w;
-  return calPlan(calSrc(k));
+  const w=skip&&k==skip.to?skip.w:calPlan(calSrc(k));
+  return k==today&&shortM()&&!w.race?fitW(w,shortM()):w;
 }
 function renderWeekGoal(){
   const el=$('wkg');if(!el)return;
@@ -146,11 +209,11 @@ function renderWeekGoal(){
   const mon=weekStart(parseKey(today)),days=Array.from({length:7},(_,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);return dkey(d)});
   const T=typical(),pl=days.map(k=>{const w=weekPlanDay(k);if(!w||w.race||!w.s)return{k,m:0,s:0};const m=flat(w,T).reduce((a,x)=>a+x.min,0);return{k,m,s:m&&!/^(Hviledag|Restitution)$/.test(w.n)?1:0}});
   const planM=pl.reduce((a,x)=>a+x.m,0),planS=pl.reduce((a,x)=>a+x.s,0);
-  const wa=acts.filter(a=>a.date>=days[0]&&a.date<=days[6]),doneM=wa.reduce((a,x)=>a+x.mins,0),doneS=new Set(wa.filter(a=>a.mins>=20).map(a=>a.date)).size;
+  const nw=baseline().isNew,wa=acts.filter(a=>trAct(a)&&a.date>=days[0]&&a.date<=days[6]),doneM=wa.reduce((a,x)=>a+x.mins,0),doneS=new Set(wa.filter(a=>a.mins>=20).map(a=>a.date)).size;
   const expM=pl.filter(x=>x.k<today).reduce((a,x)=>a+x.m,0),left=days.filter(k=>k>today).length;
   const P=pmc(),now=Math.round(P[today].ctl),old=Math.round(P[dkey(ago(28))].ctl);
-  const fit=now-old>=2?`Din fitness er ${now} – højere end for 4 uger siden (${old}). Bliv ved.`:now-old<=-3?`Din fitness er ${now} – lidt lavere end for 4 uger siden (${old}). Det er normalt efter en rolig periode; et par faste pas om ugen vender det.`:`Din fitness er stabil på ${now}.`;
-  const trk=!expM?'':doneM>=expM*.9?' Du er på sporet denne uge.':` Du er ca. ${hm(expM-doneM)} bagud i forhold til planen – der er stadig tid i resten af ugen.`;
+  const fit=nw?'Vi starter blidt med rolige pas – planen vokser med dig.':now-old>=2?`Din fitness er ${now} – højere end for 4 uger siden (${old}). Bliv ved.`:now-old<=-3?`Din fitness er ${now} – lidt lavere end for 4 uger siden (${old}). Det er normalt efter en rolig periode; et par faste pas om ugen vender det.`:`Din fitness er stabil på ${now}.`;
+  const trk=nw||!expM?'':doneM>=expM*.9?' Du er på sporet denne uge.':` Du er ca. ${hm(expM-doneM)} bagud i forhold til planen – der er stadig tid i resten af ugen.`;
   const nr=races.filter(r=>r.date&&r.date>=today).sort((a,b)=>a.date<b.date?-1:1)[0],nd=nr?Math.round((parseKey(nr.date)-parseKey(today))/864e5):0;
   const rc=nr&&nd>0&&nd<=60?` ${nd} ${nd==1?'dag':'dage'} til ${esc(nr.name)}.`:'';
   const pct=planM?Math.min(100,Math.round(doneM/planM*100)):0;
@@ -163,7 +226,7 @@ function renderWeekGoal(){
 function renderAvail(){
   const r=weekRoles(),on=avail&&avail.d&&avail.d.length?avail.d:[0,1,2,3,4,5,6].filter(i=>r[i]!='rest');
   document.querySelectorAll('[data-avd]').forEach(b=>b.setAttribute('aria-pressed',on.includes(+b.dataset.avd)));
-  const h=$('avH');if(h)h.value=String(avail&&avail.h||0);
+  document.querySelectorAll('#avH,[data-avh]').forEach(h=>{h.value=String(avail&&avail.h||0)});
 }
 function setAvail(d,h){
   d=[...new Set(d)].filter(x=>x>=0&&x<7).sort();h=AVH.includes(+h)?+h:0;
@@ -190,9 +253,16 @@ function calBase(k){
   if(role=='off')return{...LIB.rest[1],why:'Ikke en af dine træningsdage. Hvil, eller gå en tur.'};
   if(role=='rest')return{...LIB.rest[1],why:'Fast hviledag – kroppen bliver stærkere, når den hviler.'};
   if(role=='rest2')return{...LIB.rest[0],why:'Let dag før weekendens lange tur.'};
-  if(role=='long')return long(Math.round((LONGMIN[pn]||150)*(light?.6:1))-18);
-  if(role=='go'){if(light)return{...end,why:'Let uge: ingen intervaller, så kroppen kan nå at bygge sig op.'};const gi=weekRoles().slice(0,wd).filter(r=>r=='go').length,w=go[gi%go.length];return{...w,why:w.why}}
-  return{...end,why:end.why};
+  const V=weekVol(k,s),R=weekRoles(),cnt=r=>R.filter(x=>x==r).length;
+  if(role=='long')return long((V?V.L:Math.round((LONGMIN[pn]||150)*(light?.6:1)))-18);
+  // De øvrige pas deler det, der er tilbage af ugens minutter
+  const each=V?(V.W-V.L-cnt('rest2')*30)/Math.max(1,cnt('go')+cnt('easy')):0,em=V?clamp(r5(each),30,V.run?75:150):0,easy=why=>({...(V?easyW(em):end),why});
+  if(role=='go'&&gentle(k))return easy('Rolig start: ingen intervaller den første uge. Du skal kunne tale undervejs.');
+  if(role=='go'){if(light)return easy('Let uge: ingen intervaller, så kroppen kan nå at bygge sig op.');const gi=weekRoles().slice(0,wd).filter(r=>r=='go').length,w=go[gi%go.length];if(!V)return{...w};
+    const m=minOf(w);if(each<m)return fitW(w,Math.max(30,Math.round(each)));
+    // God tid i ugen: læg rolig zone 2 på efter intervallerne (kun cykling)
+    const x=V.run?0:Math.min(60,r5(each-m));return x>=15?{...w,s:[...w.s.slice(0,-1),[x,62,72,'Zone 2'],...w.s.slice(-1)]}:{...w}}
+  return easy(end.why);
 }
 // Pastyper i kalenderen: farve + antal streger (1 rolig … 4 VO2max), så de også kan skelnes uden farvesyn. Langtur er én lang streg.
 const CALT=[['Rolig','#b4babd'],['Tempo','#9c7150'],['Tærskel','#c27a48'],['VO2max','#efcda8']],CALL='#7f9bb0';
@@ -370,7 +440,10 @@ function ctxSafe(){
   if(own.length)L.push('Seneste ture fra atletens eget ur eller egne filer: '+own.slice(0,12).map(a=>{const m=a.summary||{},w=a.weighted_average_watts;return`${String(a.start_local).slice(0,10)} ${a.name} (${a.sport_type}, ${Math.round((m.moving_time||0)/60)} min${m.distance?', '+dec(m.distance/1000)+' km':''}${m.elevation_gain?', '+Math.round(m.elevation_gain)+' hm':''}${w?', vægtet '+Math.round(w)+' W':''})`}).join('; ')+'.');
   const g=Object.keys(garmin).sort().slice(-7);if(g.length)L.push('Søvn og HRV fra uret: '+g.map(k=>`${k}: søvn ${garmin[k].sleep??'-'} t, HRV ${garmin[k].hrv??'-'}, hvilepuls ${garmin[k].rhr??'-'}`).join('; ')+'.');
   const s=season();L.push(`Sæsonplan: ${s.title}. Nuværende fase: ${s.cur.n} (${fmtD(s.cur.from)}–${fmtD(s.cur.to)}).`);
-  L.push('VeloFeeds kalender de næste 14 dage: '+Array.from({length:14},(_,i)=>dkey(ago(-1-i))).map(k=>{const D=calDay(k);return`${k} (${['søn','man','tir','ons','tor','fre','lør'][parseKey(k).getDay()]}): ${skip&&skip.to==k?'flyttet pas':D.w?D.w.n:'-'}`}).join('; ')+'.');
+  // Selve passene er skaleret efter Strava-ture (længde, antal, form) og sendes ikke. Kun mønstret, som atleten selv har valgt.
+  const R=avail&&avail.d&&avail.d.length?weekRoles():null,RN={go:'hårdt pas',easy:'roligt pas',long:'langtur',off:'fri'};
+  L.push(R?'Ugemønster de næste 14 dage: '+Array.from({length:14},(_,i)=>dkey(ago(-1-i))).map(k=>`${k} (${['søn','man','tir','ons','tor','fre','lør'][parseKey(k).getDay()]}): ${skip&&skip.to==k?'flyttet pas':RN[R[(parseKey(calSrc(k)).getDay()+6)%7]]||'-'}`).join('; ')+'.'
+    :'Passene i kalenderen kan du ikke se. Du kan stadig bytte to dage med move_session, men spørg først atleten, hvilke dage det gælder.');
   const up=races.filter(r=>!r.date||r.date>=today).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
   if(up.length)L.push('Kommende løb: '+up.map(r=>`${r.name} (${r.route&&r.route.label||''}${r.route&&r.route.elev?', '+r.route.elev+' hm':''}) ${r.date||'dato ukendt'}, prioritet ${prio(r)}`).join('; ')+'.');
   L.push(mem.length?'Hukommelse om atleten: '+mem.map(m=>`[${m.id}] ${m.t}`).join(' | '):'Hukommelse: (tom)');
@@ -389,7 +462,7 @@ function ctxText(){
   const g=Object.keys(garmin).sort().slice(-7);if(g.length)L.push('Garmin seneste dage: '+g.map(k=>`${k}: søvn ${garmin[k].sleep??'-'} t, HRV ${garmin[k].hrv??'-'}, hvilepuls ${garmin[k].rhr??'-'}`).join('; ')+'.');else L.push('Garmin-data (søvn/HRV) er ikke tilgængelige.');
   const s=season();L.push(`Sæsonplan: ${s.title}. Nuværende fase: ${s.cur.n} (${fmtD(s.cur.from)}–${fmtD(s.cur.to)}): ${s.cur.txt}`);
   if(r){const w=woFor(r.v);L.push(`Dagens foreslåede pas i VeloFeed: ${w.n} – ${w.why}`)}
-  if(acts.length)L.push('Seneste aktiviteter: '+acts.slice(0,12).map(a=>`${a.date} ${a.name} (${a.sport}, ${Math.round(a.mins)} min${a.km?', '+dec(a.km)+' km':''}${a.elev?', '+Math.round(a.elev)+' hm':''}, effort ${a.re}${a.wa?', vægtet '+a.wa+' W':''}${a.aw?', snit '+a.aw+' W':''}${a.hr?', puls '+a.hr:''})`).join('; ')+'.');
+  if(acts.length)L.push('Seneste aktiviteter: '+acts.slice(0,12).map(a=>`${a.date} ${a.name} (${a.sport}, ${Math.round(a.mins)} min${a.km?', '+dec(a.km)+' km':''}${a.elev?', '+Math.round(a.elev)+' hm':''}, belastning ${a.re}${a.wa?', vægtet '+a.wa+' W':''}${a.aw?', snit '+a.aw+' W':''}${a.hr?', puls '+a.hr:''})`).join('; ')+'.');
   if(planned.length)L.push('Planlagt i Garmin: '+planned.map(x=>`${x.date} ${x.title}`).join('; ')+'.');
   L.push('VeloFeeds kalender de næste 14 dage: '+Array.from({length:14},(_,i)=>dkey(ago(-1-i))).map(k=>{const D=calDay(k);return`${k} (${['søn','man','tir','ons','tor','fre','lør'][parseKey(k).getDay()]}): ${D.w?D.w.n:'-'}${D.w&&D.w.moved?' [flyttet]':''}`}).join('; ')+'.');
   const up=races.filter(r=>!r.date||r.date>=today).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
@@ -428,7 +501,7 @@ async function ask(q){
     {name:'forget',description:'Slet en kendsgerning fra hukommelsen ud fra dens id.',inputSchema:{type:'object',properties:{id:{type:'string'}},required:['id']},
       execute:async({id})=>{await memDel(id);return'slettet'}},
     {name:'move_session',description:'Byt de planlagte pas på to dage i VeloFeeds kalender. Datoer som YYYY-MM-DD, fra i morgen og højst 4 uger frem. Løbsdage kan ikke flyttes.',inputSchema:{type:'object',properties:{from:{type:'string'},to:{type:'string'}},required:['from','to']},
-      execute:async({from,to})=>{const r=moveSession(String(from),String(to));if(/^Flyttet/.test(r)){a.cal=1;renderChat()}return r}},
+      execute:async({from,to})=>{const r=moveSession(String(from),String(to)),ok=/^Flyttet/.test(r);if(ok){a.cal=1;renderChat()}return ok&&noAI()?`Passene ${from} og ${to} er byttet.`:r}},
     {name:'set_weight',description:'Sæt atletens vægt i kg, når atleten selv oplyser sin nuværende vægt. Bruges i fuelplaner og W/kg.',inputSchema:{type:'object',properties:{kg:{type:'number'}},required:['kg']},
       execute:async({kg})=>{const r=setKg(kg);if(/^Vægten er sat/.test(r)){a.kg=1;renderChat()}return r}}];
   try{
@@ -648,11 +721,14 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{const id=e.target.dataset&&e.target.dataset.date;if(!id)return;const r=races.find(x=>x.id==id);
   if(r&&/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){r.date=e.target.value;racesChanged()}});
+function addRace(nm,dt,km,el,sp){
+  const rc={id:'x'+Date.now().toString(36),prio:races.some(r=>prio(r)=='A'&&(!r.date||r.date>=today))?'B':'A',name:nm.slice(0,60),date:/^\d{4}-\d{2}-\d{2}$/.test(dt)?dt:null,place:'',sport:sp=='run'?'run':'bike',start:null,notes:'',web:false,manual:true,sources:[],route:{label:km+' km',km,elev:el>0?el:null,feeds:[]},at:Date.now()};
+  races.push(rc);ls.set('vyro.races',races);return rc;
+}
 $('raceMan').addEventListener('submit',e=>{e.preventDefault();
   const nm=$('rmN').value.trim(),km=N($('rmK').value),el=N($('rmH').value),dt=$('rmD').value;
   if(!nm||!(km>0)){$('raceMsg').textContent='Skriv mindst navn og distance.';return}
-  const rc={id:'x'+Date.now().toString(36),prio:races.some(r=>prio(r)=='A'&&(!r.date||r.date>=today))?'B':'A',name:nm.slice(0,60),date:/^\d{4}-\d{2}-\d{2}$/.test(dt)?dt:null,place:'',sport:$('rmS').value=='run'?'run':'bike',start:null,notes:'',web:false,manual:true,sources:[],route:{label:km+' km',km,elev:el>0?el:null,feeds:[]},at:Date.now()};
-  races.push(rc);ls.set('vyro.races',races);e.target.reset();e.target.closest('details').open=false;
+  const rc=addRace(nm,dt,km,el,$('rmS').value);e.target.reset();e.target.closest('details').open=false;
   $('raceMsg').textContent=`${rc.name} er tilføjet – planen står herunder.`;trip='r:'+rc.id;ls.set('klar.trip',trip);renderAll()});
 function renderRacePrep(t,f,p){
   const el=$('racePrep');if(!t.race){el.hidden=true;return}
