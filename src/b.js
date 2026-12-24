@@ -178,6 +178,8 @@ $('woGarmin').addEventListener('click',()=>pushWo('garmin'));
 /* ---------- I DAG ---------- */
 {const h=new Date().getHours();$('hi').textContent=h<10?'Godmorgen':h<18?'Goddag':'Godaften'}
 $('todayDate').textContent=fmtLong(today).replace(/^./,c=>c.toUpperCase());
+// Stravas brand-regler: aktiviteter fra Strava skal linke tilbage med teksten "View on Strava"
+const stLink=a=>/^\d+$/.test(String(a.id||''))?`<a class="vos" href="https://www.strava.com/activities/${a.id}" target="_blank" rel="noopener">View on Strava</a>`:'';
 /* ---------- FEEDBACK PÅ SENESTE TUR ---------- */
 function rideFeedback(a){
   const bike=/Ride/.test(a.sport),ftp=prof.ftp||null,kg=prof.weight||75,h=a.mins/60;
@@ -209,7 +211,7 @@ function renderRide(){
     <p class="note" style="margin-top:2px">${hm(a.mins)}${a.km?' · '+dec(a.km)+' km':''}${a.elev?' · '+Math.round(a.elev).toLocaleString('da-DK')+' hm':''}</p></div><span class="rdt">${esc(f.type)}</span></div>
     <div class="kp" style="margin-top:12px">${[k(f.tss??a.re,'',f.tss!=null?'Hårdhed (TSS)':'Belastning'),a.wa?k(a.wa,'W','Vægtet watt'):a.hr?k(a.hr,'bpm','Snitpuls'):k(hm(a.mins),'','Tid'),f.IF!=null?k(Math.round(f.IF*100),'%','af FTP'):a.aw?k(a.aw,'W','Snitwatt'):a.km?k(dec(a.km),'km','Distance'):'',f.kcal?k('~'+Math.round(f.kcal).toLocaleString('da-DK'),'kcal','Forbrænding'):''].filter(Boolean).join('')}</div>
     <ul class="rdl"><li><b>Turen:</b> ${esc(f.type)} (${esc(f.why)}). ${f.cmp}</li><li><b>I morgen:</b> ${f.tom}</li><li><b>Spis nu:</b> ${f.eat}${f.dur?' '+f.dur:''}</li></ul>
-    <button type="button" class="ghost sm" id="rideAsk" style="margin-top:12px">Spørg coachen om turen</button>`;
+    <div class="rda"><button type="button" class="ghost sm" id="rideAsk">Spørg coachen om turen</button>${stLink(a)}</div>`;
   $('rideAsk').onclick=()=>{location.hash='coach';setTimeout(()=>ask(`Giv mig feedback på min tur "${a.name}" (${a.date}). Hvad gik godt, hvad kan jeg gøre bedre, og hvad betyder den for de næste dage?`),150)};
 }
 function renderToday(){
@@ -233,7 +235,7 @@ function renderToday(){
   $('hl').hidden=!!r;$('hl').classList.toggle('mt',false);
   renderRide();renderWorkout(r);renderWeek();renderStatus(P);renderPlan();renderRaces();renderCal();
   const rec=acts.slice(0,6);
-  $('stList').innerHTML=rec.length?rec.map(x=>{const kd=kindOf(x.sport);return`<div class="it"><div class="ic" style="background:${x.zwift?'var(--fuel)':KCOL[kd]}">${IC[kd]}</div><div><strong>${esc(x.name)}</strong><p>${esc(fmtShort(x.date))} · ${hm(x.mins)}${x.km?' · '+dec(x.km)+' km':''}${x.zwift?' · Zwift':''}</p></div><div class="re">${x.re}<small>point</small></div></div>`}).join('')
+  $('stList').innerHTML=rec.length?rec.map(x=>{const kd=kindOf(x.sport);return`<div class="it"><div class="ic" style="background:${x.zwift?'var(--fuel)':KCOL[kd]}">${IC[kd]}</div><div><strong>${esc(x.name)}</strong><p>${esc(fmtShort(x.date))} · ${hm(x.mins)}${x.km?' · '+dec(x.km)+' km':''}${x.zwift?' · Zwift':''}</p>${stLink(x)}</div><div class="re">${x.re}<small>point</small></div></div>`}).join('')
     :`<div class="empty"><p>${stOk?'Ingen aktiviteter de sidste 8 uger.':'Din træning fra Strava vises her.'}</p></div>`;
 }
 function weekStart(d){const x=new Date(d);const wd=(x.getDay()+6)%7;x.setDate(x.getDate()-wd);return x}

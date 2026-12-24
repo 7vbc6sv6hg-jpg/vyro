@@ -116,6 +116,7 @@ async function open(b, sc, width = 390, hash = 'i-dag') {
     const t = await p.textContent('#wkK'), n = await p.textContent('#wkNote');
     ok(/Belastning/.test(t) && !/Effort/.test(t), 'Belastning i stedet for Effort', t);
     ok(/point for, hvor hårdt/.test(n) && /normal uge for dig er ca\. \d+/.test(n), 'Belastning forklares med dit eget snit', n.slice(0, 160));
+    ok(/^https:\/\/www\.strava\.com\/activities\/\d+$/.test(await p.getAttribute('#stList .vos', 'href') || '') && (await p.textContent('#stList .vos')) == 'View on Strava' && /Powered by Strava/.test(await p.textContent('footer')), 'Stravas brand-krav: View on Strava og Powered by Strava');
     ok(!(await p.isHidden('#ride')) && /Din tur i (dag|går)/.test(await p.textContent('#ride')) && /I morgen:/.test(await p.textContent('#ride')), 'Feedback på seneste tur vises', (await p.textContent('#ride')).slice(0, 120));
     const fb = await p.evaluate(() => { const V = window.__vyro, pr = V.prof(); pr.ftp = 295; pr.weight = 96.5; return V.rideFeedback({ sport: 'Ride', name: 'Lang tur', date: V.today, mins: 120, re: 120, wa: 220, aw: 200, km: 60 }); });
     ok(fb.type == 'Udholdenhed' && fb.tss == 111 && /Hold en rolig dag|let eller normal/.test(fb.tom) && /95–115 g kulhydrat/.test(fb.eat) && /70 g kulhydrat i timen/.test(fb.dur), 'Watt-analyse: type, TSS, restitution og fuel', JSON.stringify(fb));
