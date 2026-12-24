@@ -183,6 +183,14 @@ try {
   ok(await p.isVisible('#stConnect'), '"Forbind med Strava" vises');
   const r401 = await p.evaluate(() => fetch('/api/strava/data?kind=athlete').then(r => r.status));
   ok(r401 == 401, 'API afviser uden login', r401);
+  await p.evaluate(() => { location.hash = 'udvikling'; }); await p.waitForTimeout(400);
+  ok(/Forbind din træning/.test(await p.textContent('#ytdK')) && !/Henter/.test(await p.textContent('#ytdN')) && await p.isHidden('#ytdM'), '"Dit år indtil nu" har en tom tilstand uden login', await p.textContent('#ytdN'));
+  await p.evaluate(() => { location.hash = 'profil'; }); await p.waitForTimeout(200);
+  ok(await p.isHidden('#vcLink'), '"Konto og samtykke" vises først efter login');
+  ok(await p.evaluate(() => document.getElementById('woGarmin').hidden), 'Garmin-knappen, der ikke virker på web, er skjult');
+  const vis = await p.evaluate(() => ['i-dag', 'udvikling', 'fuel', 'coach', 'profil'].map(v => document.getElementById('v-' + v).textContent).join(' '));
+  ok(!/athletedata|i Claude|Vercel|Kommer snart/.test(vis), 'Ingen interne ord i webversionen', (vis.match(/.{0,40}(athletedata|i Claude|Vercel|Kommer snart).{0,20}/) || [''])[0]);
+  await p.goto('http://localhost:3100/'); await p.waitForTimeout(800);
 
   console.log('2. Login');
   await p.click('#stConnect a'); await p.waitForURL('http://localhost:3100/#i-dag'); await p.waitForTimeout(800);
@@ -237,6 +245,9 @@ try {
   ok(r2 == 401, 'Falsk cookie afvises', r2);
   const trav = await p.evaluate(() => fetch('/api/../package.json').then(r => r.status));
   ok(trav == 404, 'Ingen adgang til filer uden for public', trav);
+
+  const cx = await b.newContext(), bc = await cx.request.get('http://localhost:3100/api/account', { headers: { Cookie: 'x=%E0%A4%A; vyro_s=snyd' } });
+  ok(bc.status() == 401, 'Ugyldig cookie-kodning vælter ikke serveren', bc.status()); await cx.close();
 
   console.log('6. Kraftkurve fra wattdata');
   await p.goto('http://localhost:3100/api/strava/login'); await p.waitForURL('http://localhost:3100/#i-dag'); await p.waitForTimeout(4000);
@@ -305,6 +316,11 @@ try {
   let last; for (let i = 0; i < 16; i++) last = await ctx.request.post('http://localhost:3100/api/ai/race', { data: { q: 'Løb ' + i } });
   ok(last.status() == 429, 'Dagligt loft virker', last.status());
 
+  const img = await ctx.request.post('http://localhost:3100/api/ai/coach', { data: { context: '', messages: [{ role: 'user', content: 'hej' }, { role: 'user', content: [{ type: 'image', source: { type: 'url', url: 'https://example.org/x.png' } }] }] } });
+  ok(img.status() == 400, 'Coachen tager kun imod tekst', img.status());
+  const nul = await ctx.request.post('http://localhost:3100/api/account', { headers: { 'Content-Type': 'application/json' }, data: Buffer.from('null') });
+  ok(nul.status() == 400, 'Tom JSON giver en pæn fejl', nul.status());
+
   console.log('8. Venner');
   const anon = await (await b.newContext()).request.get('http://localhost:3100/api/social');
   ok(anon.status() == 401, 'Venner kræver login', anon.status());
@@ -321,7 +337,28 @@ try {
   await consent(q, false);
   const qc = await ctx2.request.post('http://localhost:3100/api/ai/race', { data: { q: 'Grejsdalsløbet' } });
   ok(qc.status() == 403 && (await qc.json()).code == 'ai_consent', 'AI kræver særskilt samtykke', qc.status());
+  // Afvist AI-samtykke: klar besked med knap til "Konto og samtykke"
+  await q.goto('http://localhost:3100/#coach'); await q.waitForTimeout(1200);
+  await q.fill('#q', 'Hvad skal jeg træne?'); await q.click('#askB'); await q.waitForTimeout(700);
+  ok(/AI-funktionerne er slået fra/.test(await q.textContent('#chat')) && await q.isVisible('#chat [data-consent]'), 'Coach forklarer manglende AI-samtykke', (await q.textContent('#chat')).slice(-90));
+  await q.evaluate(() => { location.hash = 'fuel'; }); await q.waitForTimeout(300);
+  await q.fill('#raceQ', 'Grejsdalsløbet'); await q.click('#raceB'); await q.waitForTimeout(600);
+  ok(/AI-funktionerne er slået fra/.test(await q.textContent('#raceMsg')) && await q.isVisible('#raceMsg [data-consent]'), 'Løbssøgning forklarer manglende AI-samtykke', await q.textContent('#raceMsg'));
+  await q.setInputFiles('#scanIn', { name: 'gel.png', mimeType: 'image/png', buffer: png }); await q.waitForTimeout(900);
+  ok(/AI-funktionerne er slået fra/.test(await q.textContent('#scanMsg')), 'Scanning forklarer manglende AI-samtykke', await q.textContent('#scanMsg'));
+  await q.click('#raceMsg [data-consent]'); await q.waitForTimeout(200);
+  ok(/Konto og samtykke/.test(await q.textContent('#vco')) && !(await q.isChecked('#vcA')), 'Knappen åbner Konto og samtykke');
+  await q.check('#vcA'); await q.click('#vcOk'); await q.waitForSelector('#vco', { state: 'detached' });
+  ok(/slået til/.test(await q.textContent('#raceMsg')) && JSON.parse(kv.get('cs:77')).ai === true, 'AI kan slås til derfra');
+  await q.evaluate(() => { location.hash = 'coach'; }); await q.waitForTimeout(300);
+  await q.fill('#q', 'Hvad skal jeg træne?'); await q.click('#askB'); await q.waitForTimeout(1500);
+  ok(/Kør roligt i dag i zone 2/.test(await q.textContent('#chat')), 'Coachen virker, når AI er slået til');
+  // Samtykket trækkes tilbage på en anden telefon (kun databasen ændres – cookien her siger stadig ja)
+  kv.set('cs:77', JSON.stringify({ ...JSON.parse(kv.get('cs:77')), ai: false }));
+  const wd = await ctx2.request.post('http://localhost:3100/api/ai/race', { data: { q: 'Grejsdalsløbet' } });
+  ok(wd.status() == 403 && (await wd.json()).code == 'ai_consent', 'Tilbagetrukket AI-samtykke gælder på alle telefoner', wd.status());
   await q.goto('http://localhost:3100/#profil'); await q.waitForTimeout(1200);
+  ok(/opdateret \d\d[.:]\d\d/.test(await q.textContent('#stStat')), 'Tidspunkt vises som "opdateret"', await q.textContent('#stStat'));
   await q.fill('#socName', '<img src=x onerror=alert(1)>Mette'); await q.click('#socNew button'); await q.waitForTimeout(600);
   const codeB = (await q.textContent('#socCode').catch(() => '')).trim();
   ok(/^[A-Z0-9]{6}$/.test(codeB) && codeB != codeA, 'Anden bruger får sin egen kode', codeB);
@@ -465,6 +502,8 @@ try {
   ok(kv.has('p:42') && sets.get('f:42').size == 1, 'Klar til afbryd-test');
   console.log('10. Afbryd');
   await p.goto('http://localhost:3100/api/strava/login'); await p.waitForURL('http://localhost:3100/#i-dag'); await p.waitForTimeout(800);
+  await ctx.request.get('http://localhost:3100/api/strava/logout', { headers: { 'Sec-Fetch-Site': 'cross-site' }, maxRedirects: 0 });
+  ok(kv.has('p:42') && kv.has('cs:42'), 'Link fra et andet website kan ikke slette kontoen');
   await p.goto('http://localhost:3100/api/strava/logout'); await p.waitForTimeout(800);
   ok(/^Bearer at\d+$/.test(log.deauth || ''), 'Adgang tilbagekaldes hos Strava');
   ok(!(await ctx.cookies()).some(c => c.name == 'vyro_s' && c.value), 'Cookie slettes');

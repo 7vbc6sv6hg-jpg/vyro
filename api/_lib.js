@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 export const STRAVA = process.env.STRAVA_BASE || 'https://www.strava.com';
 // API-adressen kan skiftes uafhængigt af login (OAuth): sæt STRAVA_API_BASE til hele basis-adressen inkl. evt. sti.
 const STRAVA_API = (process.env.STRAVA_API_BASE || STRAVA + '/api/v3').replace(/\/$/, '');
-const COOKIE = 'vyro_s';
+const COOKIE = 'vyro_s', TIMEOUT = 12_000; // giv op på Strava efter 12 s i stedet for at hænge
 const key = () => {
   const s = process.env.SESSION_SECRET;
   if (!s || s.length < 32) throw new Error('SESSION_SECRET mangler eller er kortere end 32 tegn');
@@ -27,7 +27,7 @@ export function unseal(txt) {
 
 export function cookies(req) {
   const out = {};
-  String(req.headers.cookie || '').split(';').forEach(p => { const i = p.indexOf('='); if (i > 0) out[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim()); });
+  String(req.headers.cookie || '').split(';').forEach(p => { const i = p.indexOf('='); if (i > 0) { const v = p.slice(i + 1).trim(); try { out[p.slice(0, i).trim()] = decodeURIComponent(v); } catch { out[p.slice(0, i).trim()] = v; } } }); // ugyldig kodning må ikke vælte kaldet
   return out;
 }
 const secure = req => (req.headers['x-forwarded-proto'] || '').includes('https') || process.env.VERCEL ? '; Secure' : '';
@@ -53,7 +53,7 @@ export function redirect(res, to) { res.statusCode = 302; res.setHeader('Locatio
 
 async function tokenCall(params) {
   const r = await fetch(STRAVA + '/oauth/token', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ client_id: process.env.STRAVA_CLIENT_ID, client_secret: process.env.STRAVA_CLIENT_SECRET, ...params }) });
+    body: JSON.stringify({ client_id: process.env.STRAVA_CLIENT_ID, client_secret: process.env.STRAVA_CLIENT_SECRET, ...params }), signal: AbortSignal.timeout(TIMEOUT) });
   if (!r.ok) throw Object.assign(new Error('Strava token-fejl ' + r.status), { status: r.status });
   return r.json();
 }
@@ -85,7 +85,7 @@ export async function strava(s, path, params = {}) {
   if (!s.at) throw Object.assign(new Error('Strava ikke forbundet'), { status: 401 });
   const u = new URL(STRAVA_API + path);
   Object.entries(params).forEach(([k, v]) => v != null && v !== '' && u.searchParams.set(k, v));
-  const r = await fetch(u, { headers: { Authorization: 'Bearer ' + s.at } });
+  const r = await fetch(u, { headers: { Authorization: 'Bearer ' + s.at }, signal: AbortSignal.timeout(TIMEOUT) });
   if (!r.ok) throw Object.assign(new Error('Strava ' + r.status), { status: r.status, retryAfter: r.headers.get('retry-after') });
   return r.json();
 }

@@ -34,7 +34,7 @@ async function readBody(req) {
   if (req.body && typeof req.body == 'object' && !Buffer.isBuffer(req.body)) return req.body;
   let raw = '';
   for await (const ch of req) { raw += ch; if (raw.length > 20000) throw { status: 413 }; }
-  try { return JSON.parse(raw || '{}'); } catch { throw { status: 400 }; }
+  try { return JSON.parse(raw || '{}') || {}; } catch { throw { status: 400 }; }
 }
 
 async function load(aid) {

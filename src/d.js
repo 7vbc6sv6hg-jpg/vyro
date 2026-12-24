@@ -279,6 +279,7 @@ function renderStatus(P){
 const MON=['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'],WD=['søndag','mandag','tirsdag','onsdag','torsdag','fredag','lørdag'];
 let rw=ls.get('vyro.rewind',null),rwI=0,rwT=null,rwS=[];
 const rwYear=()=>{const d=new Date();return d.getMonth()==0&&d.getDate()<15?d.getFullYear()-1:d.getFullYear()};
+const rwErr=e=>e&&e.code=='nomcp'?aiOff('Rewind'):errText('Strava',e);
 function rwCardUpd(){
   $('rwT').textContent=`${rwYear()} Rewind`;
   $('rwUpd').textContent=rw&&rw.year==rwYear()?`Sidst opdateret ${new Date(rw.at).toLocaleDateString('da-DK',{day:'numeric',month:'long'})}`:'Ikke hentet endnu';
@@ -330,7 +331,7 @@ function rwShow(i){
 async function openRewind(){
   if(!rw||rw.year!=rwYear()){
     $('rwGo').textContent='Henter dit år …';$('rwGo').disabled=true;
-    try{await loadRewind(false)}catch(e){$('rwGo').disabled=false;$('rwGo').textContent='Se dit Rewind';$('rwUpd').textContent=e&&e.code=='nomcp'?'Kræver Strava – åbn VeloFeed i Claude':errText('Strava',e);location.hash='#profil';return}
+    try{await loadRewind(false)}catch(e){$('rwGo').disabled=false;$('rwGo').textContent='Se dit Rewind';$('rwUpd').textContent=rwErr(e);location.hash='#profil';return}
     $('rwGo').disabled=false;$('rwGo').textContent='Se dit Rewind';
   }
   if(!rw.st.n){$('rwUpd').textContent=`Ingen aktiviteter på Strava i ${rw.year}.`;return}
@@ -338,7 +339,7 @@ async function openRewind(){
 }
 function closeRewind(){clearTimeout(rwT);$('rw').hidden=true;document.body.style.overflow=''}
 $('rwGo').addEventListener('click',openRewind);$('rwTop').addEventListener('click',openRewind);
-$('rwRef').addEventListener('click',async()=>{$('rwRef').disabled=true;$('rwUpd').textContent='Henter …';try{await loadRewind(true)}catch(e){$('rwUpd').textContent=e&&e.code=='nomcp'?'Kræver Strava – åbn VeloFeed i Claude':errText('Strava',e)}$('rwRef').disabled=false});
+$('rwRef').addEventListener('click',async()=>{$('rwRef').disabled=true;$('rwUpd').textContent='Henter …';try{await loadRewind(true)}catch(e){$('rwUpd').textContent=rwErr(e)}$('rwRef').disabled=false});
 $('rwX').addEventListener('click',closeRewind);
 $('rwNext').addEventListener('click',()=>rwI<rwS.length-1?rwShow(rwI+1):closeRewind());
 $('rwPrev').addEventListener('click',()=>rwShow(Math.max(0,rwI-1)));
@@ -350,7 +351,7 @@ let chat=ls.get('vyro.chat',[]),mem=ls.get('vyro.mem',[]),memCol=null,sampleAny=
 const SUGG=['Hvordan skal jeg træne i dag?','Er jeg klar til en lang tur i weekenden?','Hvordan løfter jeg min FTP?','Hvad skal jeg spise før en 3-timers tur?'];
 function fmtMsg(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#+\s*(.+)$/gm,'<b>$1</b>').replace(/^[-*]\s+/gm,'• ').replace(/\n/g,'<br>')}
 function renderChat(){
-  $('chat').innerHTML=chat.length?chat.map(m=>`<div class="msg ${m.r=='u'?'u':'a'}">${m.r=='u'?esc(m.t):fmtMsg(m.t||'…')}${m.mem?`<span class="mem">✓ Husket: ${esc(m.mem)}</span>`:''}${m.cal?'<span class="mem">✓ Kalenderen er opdateret</span>':''}${m.kg?'<span class="mem">✓ Vægten er opdateret</span>':''}</div>`).join('')
+  $('chat').innerHTML=chat.length?chat.map(m=>`<div class="msg ${m.r=='u'?'u':'a'}">${m.r=='u'?esc(m.t):fmtMsg(m.t||'…')}${m.mem?`<span class="mem">✓ Husket: ${esc(m.mem)}</span>`:''}${m.cal?'<span class="mem">✓ Kalenderen er opdateret</span>':''}${m.kg?'<span class="mem">✓ Vægten er opdateret</span>':''}${m.co?'<br>'+CONSENT_BTN:''}</div>`).join('')
     :`<div class="msg a">Hej${prof.name?' '+esc(prof.name):''}! Jeg er din coach. Jeg kender din readiness, form, træning, zoner og sæsonplan – spørg løs. Fortæller du mig om mål, løb eller skader, så husker jeg det.</div>`;
   $('chat').scrollTop=$('chat').scrollHeight;
   $('sugg').innerHTML=SUGG.map(s=>`<button type="button" data-q="${esc(s)}">${esc(s)}</button>`).join('');
@@ -415,7 +416,7 @@ function renderMem(){
 $('memList').addEventListener('click',e=>{const id=e.target.closest('[data-forget]')?.dataset.forget;if(id)memDel(id)});
 async function ask(q){
   q=q.trim();if(!q||busy)return;
-  if(!sampleAny){$('coachNote').textContent='Coachen virker, når VeloFeed er åben i Claude.';return}
+  if(!sampleAny){$('coachNote').textContent=aiOff('Coachen');return}
   busy=true;$('askB').disabled=true;$('q').value='';
   const nx=noAI()?{n:1}:{};chat.push({r:'u',t:q,...nx});const a={r:'a',t:'',...nx};chat.push(a);renderChat();
   // Ældre svar kan bygge på Strava-tal og sendes derfor ikke med, når Strava er forbundet
@@ -434,6 +435,7 @@ async function ask(q){
     const r=await sampleAny(hist,{cache:false,tools,onText:({text})=>{a.t=text;renderChat()}});
     a.t=r.text||a.t||'(intet svar)';
   }catch(e){
+    if(e&&e.code=='ai_consent')a.co=1;
     a.t=e&&e.code=='rate_limited'?'Der er for mange forespørgsler lige nu – prøv igen om lidt.':e&&e.code=='not_granted'?'Coachen er ikke tilladt her.':(e&&e.text)||'Det gik galt. Prøv igen.';
   }finally{busy=false;$('askB').disabled=false;chat=chat.slice(-40);ls.set('vyro.chat',chat);renderChat()}
 }
@@ -453,13 +455,14 @@ async function loadPower(refresh){
   const y=new Date().getFullYear(),yrs=[y-2,y-1,y],res={};
   const rs=await Promise.allSettled(yrs.map(yy=>call('Strava','get_athlete_best_efforts',{best_effort_types:PWT.map(t=>t[0]),sports:['Ride','VirtualRide'],years:[yy]},refresh)));
   const ok=rs.filter(r=>r.status=='fulfilled');
-  if(!ok.length){setBadge(['pwStat'],pw?SRC()+': ikke opdateret':errText(SRC(),rs[0].reason),'warn');renderPower();return}
+  if(refresh)ytdTried=false;
+  if(!ok.length){setBadge(['pwStat'],pw?SRC()+': ikke opdateret':errText(SRC(),rs[0].reason),'warn');renderPower();ensureYtd();return}
   ok.forEach(r=>((r.value.payload||{}).efforts||[]).forEach(e=>{if(e.unit!='watts'||!(Number(e.value)>0))return;const k=e.year+'|'+e.best_effort_type;if(!res[k]||e.value>res[k].v)res[k]={v:Math.round(Number(e.value)),d:String(e.date||'')}}));
   const ef=[],seen=new Set();
   const rs2=await Promise.allSettled(yrs.map(yy=>call('Strava','get_athlete_best_efforts',{best_effort_types:['GreatestPower20min','GreatestPower1hr'],sports:['Ride','VirtualRide'],years:[yy],top_n:10},refresh)));
   rs2.concat(ok).forEach(r=>r.status=='fulfilled'&&((r.value.payload||{}).efforts||[]).forEach(e=>{const d=String(e.date||'').slice(0,10),v=Math.round(Number(e.value));
     if(e.unit!='watts'||!(v>0)||!/^\d{4}-\d{2}-\d{2}$/.test(d)||!/GreatestPower(20min|1hr)/.test(e.best_effort_type))return;const k=e.best_effort_type+d+v;if(seen.has(k))return;seen.add(k);ef.push({t:e.best_effort_type,v,d})}));
-  pw={at:Date.now(),yrs,res,ef};ls.set('vyro.pw',pw);setBadge(['pwStat'],SRC()+' '+timeOf(pw.at),'ok');renderPower();ensureYtd();
+  pw={at:Date.now(),yrs,res,ef};ls.set('vyro.pw',pw);setBadge(['pwStat'],SRC()+' opdateret '+timeOf(pw.at),'ok');renderPower();ensureYtd();
 }
 const YC=['#6b757d','#a4abaf','#c27a48'],YD=['3 4','',''];
 const PRC={GreatestPower5s:['#c27a48','Sprint'],GreatestPower1min:['#c27a48','Anaerob'],GreatestPower5min:['#c27a48','VO2max'],GreatestPower20min:['#c27a48','Tærskel'],GreatestPower1hr:['#c27a48','Udholdenhed']};
@@ -532,7 +535,9 @@ function renderFtpPer(E){
 $('ftpPer').addEventListener('click',e=>{const b=e.target.closest('[data-per]');if(!b)return;ftpPer=b.dataset.per;ls.set('vyro.ftpPer',ftpPer);renderPower()});
 function renderYtd(){
   const y=rwYear(),ok=rw&&rw.year==y&&rw.st;
-  if(!ok){$('ytdK').innerHTML='';$('ytdM').innerHTML='';$('ytdN').textContent=mcp?'Henter …':'Kræver Strava';return}
+  $('ytdM').hidden=$('ytdM').previousElementSibling.hidden=!ok;
+  if(!ok){$('ytdM').innerHTML='';$('ytdN').textContent=ytdErr?'':mcp?'Henter …':'Kræver Strava';
+    $('ytdK').innerHTML=ytdErr?`<div class="empty" style="grid-column:1/-1"><p>${window.VYRO_WEB&&ytdErr.code=='held_export'?'Forbind din træning under <a href="#profil">Profil</a>, så ser du dit år her.':esc(errText('Strava',ytdErr))}</p></div>`:'';return}
   const s=rw.st,k=(n,u,l)=>`<div class="k"><div class="num">${n}${u?`<small>${u}</small>`:''}</div><p>${l}</p></div>`,cm=new Date().getFullYear()==y?new Date().getMonth():11;
   $('ytdN').textContent=`${y}`;
   $('ytdK').innerHTML=[k(n0(s.h),'t','Timer'),k(n0(s.km),'km','Distance'),k(n0(s.elev),'m','Højdemeter'),k(s.n,'','Ture')].join('');
@@ -540,8 +545,8 @@ function renderYtd(){
   $('ytdM').innerHTML=s.mon.map((h,i)=>`<div class="${i==cm?'now':''}"><i style="height:${i>cm?0:h/mx*100}%;animation-delay:${i*.04}s"></i>${MON[i][0].toUpperCase()}</div>`).join('');
 }
 new ResizeObserver(()=>{if($('v-udvikling').classList.contains('on'))renderPower()}).observe($('pcSvg'));
-let ytdTried=false;
-async function ensureYtd(){if(ytdTried||!mcp||(rw&&rw.year==rwYear()&&Date.now()-rw.at<6*36e5))return;ytdTried=true;try{await loadRewind(false)}catch(e){}renderYtd()}
+let ytdTried=false,ytdErr=null;
+async function ensureYtd(){if(ytdTried||!mcp||(rw&&rw.year==rwYear()&&Date.now()-rw.at<6*36e5))return;ytdTried=true;ytdErr=null;try{await loadRewind(false)}catch(e){ytdErr=e||{}}renderYtd()}
 renderPower();
 
 /* ---------- KOMMENDE LØB ---------- */
@@ -563,7 +568,7 @@ function raceTrip(rc){
 }
 async function findRace(q){
   q=q.trim();if(!q)return;
-  if(!sampleAny){$('raceMsg').textContent='Søgning virker, når VeloFeed er åben i Claude.';return}
+  if(!sampleAny){$('raceMsg').textContent=aiOff('Søgning');return}
   let web=false;try{const l=await sampleAny.limits();web=!!(l&&l.webSearch)}catch(e){}
   $('raceB').disabled=true;$('raceMsg').textContent='Søger efter løbet …';$('raceRes').innerHTML='';
   const prompt=`Find det kommende motionsløb/løb "${q}" (cykling eller løb, typisk i Danmark). Returnér KUN JSON:
@@ -580,7 +585,7 @@ Brug kun oplysninger, du faktisk finder; skriv null, hvis noget er ukendt. Opfin
     $('raceMsg').textContent=web?'':'Bemærk: websøgning er ikke tilgængelig her, så oplysningerne er fra Claudes viden og bør tjekkes.';
     renderRaceHit();
   }catch(e){const c=e&&e.code;
-    $('raceMsg').textContent=c=='rate_limited'?'For mange søgninger lige nu – prøv igen om lidt.':c=='ai_off'?'Løbssøgning er ikke slået til endnu. Tilføj løbet selv herunder.':c=='not_connected'?'Forbind Strava først – så kan du søge efter løb.':'Søgningen mislykkedes. Prøv igen, eller tilføj løbet selv herunder.';
+    if(c=='ai_consent')consentMsg($('raceMsg'),e);else $('raceMsg').textContent=c=='rate_limited'?'For mange søgninger lige nu – prøv igen om lidt.':c=='ai_off'?'Løbssøgning er ikke slået til endnu. Tilføj løbet selv herunder.':c=='not_connected'?'Forbind Strava først – så kan du søge efter løb.':'Søgningen mislykkedes. Prøv igen, eller tilføj løbet selv herunder.';
     if(c!='rate_limited'&&c!='not_connected'){const d=document.querySelector('details.rman');if(d)d.open=true}}
   finally{$('raceB').disabled=false}
 }
@@ -669,7 +674,7 @@ function renderRacePrep(t,f,p){
     ${rc.sources&&rc.sources.length?`<p class="note" style="margin-top:10px">Kilder: ${rc.sources.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`).join(' · ')}</p>`:''}
     ${carbLoad(kg,CL,rc,t)}
     <button type="button" class="ghost sm" id="raceDel" style="margin-top:12px">Fjern løbet</button>`;
-  $('raceDel').onclick=()=>{races=races.filter(x=>x.id!=rc.id);trip='wo';ls.set('klar.trip',trip);racesChanged()};
+  $('raceDel').onclick=()=>{if(!confirm(`Fjern ${rc.name}?`))return;races=races.filter(x=>x.id!=rc.id);trip='wo';ls.set('klar.trip',trip);racesChanged()};
 }
 
 const CLM=[

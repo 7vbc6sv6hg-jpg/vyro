@@ -7,14 +7,14 @@ import { CONSENT_V, consentOf, accountKeys } from './_account.js';
 async function body(req) {
   if (req.body && typeof req.body == 'object') return req.body;
   let b = ''; for await (const c of req) { b += c; if (b.length > 4000) throw new Error('too_large'); }
-  return JSON.parse(b || '{}');
+  return JSON.parse(b || '{}') || {};
 }
 
 export default async function handler(req, res) {
   let s;
   try { s = await session(req, res); } catch { return json(res, 502, { code: 'upstream_error' }); }
   if (!s) return json(res, 401, { code: 'not_connected' });
-  if (req.method == 'GET') return json(res, 200, { consent: await consentOf(s), version: CONSENT_V, store: storeReady(), providers: { strava: !!s.rt, icu: !!s.icu } });
+  if (req.method == 'GET') return json(res, 200, { consent: await consentOf(s, true), version: CONSENT_V, store: storeReady(), providers: { strava: !!s.rt, icu: !!s.icu } });
   if (req.method != 'POST') return json(res, 405, { code: 'method_not_allowed' });
   if (notJson(req, res)) return;
   let b; try { b = await body(req); } catch { return json(res, 400, { code: 'bad_json' }); }

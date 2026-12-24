@@ -16,14 +16,14 @@ async function icu(c, path, params = {}) {
   const u = new URL(ICU() + '/api/v1' + path.replace('{id}', encodeURIComponent(c.id)));
   Object.entries(params).forEach(([k, v]) => v != null && v !== '' && u.searchParams.set(k, v));
   const auth = c.tok ? 'Bearer ' + c.tok : 'Basic ' + Buffer.from('API_KEY:' + c.key).toString('base64');
-  const r = await fetch(u, { headers: { Authorization: auth, Accept: 'application/json' } });
+  const r = await fetch(u, { headers: { Authorization: auth, Accept: 'application/json' }, signal: AbortSignal.timeout(20_000) });
   if (!r.ok) throw Object.assign(new Error('Intervals.icu ' + r.status), { status: r.status });
   return r.json();
 }
 async function body(req) {
   if (req.body && typeof req.body == 'object') return req.body;
   let b = ''; for await (const c of req) { b += c; if (b.length > 2000) throw new Error('too_large'); }
-  return JSON.parse(b || '{}');
+  return JSON.parse(b || '{}') || {};
 }
 const num = v => (v == null || v === '' || isNaN(Number(v)) ? null : Number(v));
 const day = d => { const x = new Date(Date.now() - d * 864e5); return x.toISOString().slice(0, 10); };

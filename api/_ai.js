@@ -43,7 +43,7 @@ async function readJson(req, max) {
   }
   let size = 0; const chunks = [];
   for await (const c of req) { size += c.length; if (size > max) throw { status: 413, code: 'too_large' }; chunks.push(c); }
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { throw { status: 400, code: 'bad_json' }; }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') || {}; } catch { throw { status: 400, code: 'bad_json' }; }
 }
 
 // Første JSON-objekt i en tekst (til svar fra websøgning, hvor struktureret output ikke bruges).

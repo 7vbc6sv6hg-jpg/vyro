@@ -202,6 +202,7 @@ function zwoSave(){
 function woTargets(bike){if(!window.VYRO_WEB)return;$('woGarmin').hidden=true;$('woZwift').hidden=!bike;$('woZwift').textContent='Hent til Zwift'}
 $('woZwift').addEventListener('click',()=>window.VYRO_WEB?zwoSave():pushWo('zwift'));
 $('woGarmin').addEventListener('click',()=>pushWo('garmin'));
+if(window.VYRO_WEB)$('woGarmin').hidden=true; // pas kan endnu ikke sendes til Garmin fra webversionen
 
 /* ---------- I DAG ---------- */
 {const h=new Date().getHours();$('hi').textContent=h<10?'Godmorgen':h<18?'Goddag':'Godaften'}
