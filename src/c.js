@@ -309,6 +309,12 @@ async function loadProfile(refresh){
 function actExtra(x,s){const g=(...ks)=>{for(const k of ks){const v=x[k]??s[k];if(v!=null&&v!==''&&Number.isFinite(Number(v))&&Number(v)>0)return Math.round(Number(v))}return null};
   const pw=x.device_watts!==false;
   return{wa:pw?g('weighted_average_watts','weighted_average_power','normalized_power'):null,aw:pw?g('average_watts','average_power'):null,hr:g('average_heartrate','average_hr'),hrMax:g('max_heartrate','max_hr'),kj:g('kilojoules','total_calories')}}
+// Belastning pr. tur: TSS ud fra vægtet watt og FTP på cykel, ellers Stravas Relative Effort, ellers minutter × 0,6.
+// Køres igen, når FTP er hentet, fordi profil og ture hentes samtidig.
+function calcLoads(){
+  loads={};
+  acts.forEach(a=>{const t=rideTss(a);a.re=t!=null?t:a.rel!=null?a.rel:Math.round(a.mins*.6);loads[a.date]=(loads[a.date]||0)+a.re});
+}
 async function loadStrava(refresh){
   setBadge(['stStat'],SRC()+': henter …');
   const pp=loadProfile(refresh).catch(()=>{});
@@ -323,19 +329,19 @@ async function loadStrava(refresh){
     }
     acts=all.map(x=>{const s=x.summary||{},sp=String(x.sport_type||''),mins=Math.round(N(s.moving_time)/60),dm=N(s.distance);
       return{id:String(x.id),name:String(x.name||'Aktivitet'),sport:sp,date:String(x.start_local||'').slice(0,10),mins,
-        re:s.relative_effort!=null?Math.round(N(s.relative_effort)):Math.round(mins*.6),km:dm>1000?dm/1000:dm,elev:N(s.elevation_gain),
+        rel:s.relative_effort!=null?Math.round(N(s.relative_effort)):null,km:dm>1000?dm/1000:dm,elev:N(s.elevation_gain),
         temp:x.weather&&x.weather.temperature!=null?Number(x.weather.temperature):null,
         virtual:/^Virtual/.test(sp),zwift:/zwift/i.test(String(x.name||''))||/^Virtual/.test(sp),
         ...actExtra(x,s)}})
       .filter(a=>/^\d{4}-\d{2}-\d{2}$/.test(a.date)).sort((a,b)=>b.date.localeCompare(a.date));
-    loads={};acts.forEach(x=>{loads[x.date]=(loads[x.date]||0)+x.re});
+    calcLoads();
     stOk=true;setBadge(['stStat'],(via||'Strava')+' '+timeOf(stamp),'ok');if(via&&!/Strava/.test(via))setBadge(['cnSt'],'Ikke forbundet');else setBadge(['cnSt'],'Forbundet','ok');
     const zw=acts.filter(a=>a.zwift);setBadge(['cnZw'],zw.length?`${zw.length} ture`:'Ingen ture',zw.length?'ok':'');
   }catch(e){
     if(!SOFT.includes(e&&e.code)){acts=[];loads={};stOk=false}
     setBadge(['stStat'],SRC()+': '+(stOk?'ikke opdateret':'ikke forbundet'),'warn');setBadge(['cnSt'],errText('Strava',e),'warn');setBadge(['cnZw'],'Kommer via Strava','warn');
   }
-  await pp;
+  await pp;calcLoads();
   renderAll();
 }
 /* Garmin via athletedata */

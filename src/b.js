@@ -187,9 +187,11 @@ $('todayDate').textContent=fmtLong(today).replace(/^./,c=>c.toUpperCase());
 // Stravas brand-regler: aktiviteter fra Strava skal linke tilbage med teksten "View on Strava"
 const stLink=a=>/^\d+$/.test(String(a.id||''))?`<a class="vos" href="https://www.strava.com/activities/${a.id}" target="_blank" rel="noopener">View on Strava</a>`:'';
 /* ---------- FEEDBACK PÅ SENESTE TUR ---------- */
+// TSS = timer × (vægtet watt / FTP)² × 100. Kun cykling med wattmåler og kendt FTP.
+const rideTss=a=>/Ride/.test(a.sport)&&a.wa&&prof.ftp?Math.round(a.mins/60*(a.wa/prof.ftp)**2*100):null;
 function rideFeedback(a){
   const bike=/Ride/.test(a.sport),ftp=prof.ftp||null,kg=prof.weight||75,h=a.mins/60;
-  const IF=bike&&a.wa&&ftp?a.wa/ftp:null,tss=IF?Math.round(h*IF*IF*100):null,load=tss??a.re;
+  const IF=bike&&a.wa&&ftp?a.wa/ftp:null,tss=rideTss(a),load=tss??a.re;
   // Hvilken slags tur var det?
   let type,why;
   if(IF!=null){type=IF<.56?'Restitution':IF<.76?'Udholdenhed':IF<.91?'Tempo':IF<1.06?'Tærskel':'Over tærskel';why=`${Math.round(IF*100)} % af din FTP i vægtet snit`}

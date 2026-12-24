@@ -366,7 +366,7 @@ function ctxText(){
   const g=Object.keys(garmin).sort().slice(-7);if(g.length)L.push('Garmin seneste dage: '+g.map(k=>`${k}: søvn ${garmin[k].sleep??'-'} t, HRV ${garmin[k].hrv??'-'}, hvilepuls ${garmin[k].rhr??'-'}`).join('; ')+'.');else L.push('Garmin-data (søvn/HRV) er ikke tilgængelige.');
   const s=season();L.push(`Sæsonplan: ${s.title}. Nuværende fase: ${s.cur.n} (${fmtD(s.cur.from)}–${fmtD(s.cur.to)}): ${s.cur.txt}`);
   if(r){const w=woFor(r.v);L.push(`Dagens foreslåede pas i VeloFeed: ${w.n} – ${w.why}`)}
-  if(acts.length)L.push('Seneste aktiviteter: '+acts.slice(0,12).map(a=>`${a.date} ${a.name} (${a.sport}, ${Math.round(a.mins)} min${a.km?', '+dec(a.km)+' km':''}${a.elev?', '+Math.round(a.elev)+' hm':''}, effort ${a.re}${a.wa?', vægtet '+a.wa+' W':''}${a.aw?', snit '+a.aw+' W':''}${a.hr?', puls '+a.hr:''})`).join('; ')+'.');
+  if(acts.length)L.push('Seneste aktiviteter: '+acts.slice(0,12).map(a=>`${a.date} ${a.name} (${a.sport}, ${Math.round(a.mins)} min${a.km?', '+dec(a.km)+' km':''}${a.elev?', '+Math.round(a.elev)+' hm':''}, belastning ${a.re}${a.wa?', vægtet '+a.wa+' W':''}${a.aw?', snit '+a.aw+' W':''}${a.hr?', puls '+a.hr:''})`).join('; ')+'.');
   if(planned.length)L.push('Planlagt i Garmin: '+planned.map(x=>`${x.date} ${x.title}`).join('; ')+'.');
   L.push('VeloFeeds kalender de næste 14 dage: '+Array.from({length:14},(_,i)=>dkey(ago(-1-i))).map(k=>{const D=calDay(k);return`${k} (${['søn','man','tir','ons','tor','fre','lør'][parseKey(k).getDay()]}): ${D.w?D.w.n:'-'}${D.w&&D.w.moved?' [flyttet]':''}`}).join('; ')+'.');
   const up=races.filter(r=>!r.date||r.date>=today).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));

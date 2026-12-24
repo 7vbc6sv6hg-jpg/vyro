@@ -148,6 +148,17 @@ async function open(b, sc, width = 390, hash = 'i-dag') {
     await p.close();
   }
 
+  console.log('3e. Træningslogik');
+  {
+    const { p, errs } = await open(b, { acts: 'bike' });
+    const l = await p.evaluate(() => { const V = window.__vyro, a = (o, i) => ({ id: String(i), name: 'T' + i, sport: 'Ride', date: V.today, mins: 120, km: 60, rel: 90, ...o });
+      const run = (acts, o) => { V.setActs(acts, o); return V.acts().map(x => x.re).join(',') + '=' + V.loads()[V.today]; };
+      return { tss: run([a({ wa: 220 }, 1)], { ftp: 295 }), noFtp: run([a({ wa: 220 }, 1)], { ftp: null }), rel: run([a({}, 1)], { ftp: 295 }), min: run([a({ rel: null }, 1)], { ftp: 295 }), run: run([a({ sport: 'Run', wa: 220 }, 1)], { ftp: 295 }), sum: run([a({ wa: 220 }, 1), a({}, 2)], { ftp: 295 }) }; });
+    ok(l.tss == '111=111' && l.noFtp == '90=90' && l.rel == '90=90' && l.min == '72=72' && l.run == '90=90' && l.sum == '111,90=201', 'Belastning: TSS fra watt, ellers Relative Effort, ellers minutter', JSON.stringify(l));
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+    await p.close();
+  }
+
   console.log('3c. Egen vægt');
   {
     const { p, errs } = await open(b, { acts: 'bike' }, 390, 'profil');
