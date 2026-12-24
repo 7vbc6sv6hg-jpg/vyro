@@ -95,7 +95,7 @@ const ZONES=[[56,'Z1 Restitution','#6b7d8c'],[76,'Z2 Udholdenhed','#4fb3ff'],[91
 const zoneOf=p=>ZONES.find(z=>p<z[0]);
 function mainSport(){let b=0,r=0;acts.forEach(a=>{const k=kindOf(a.sport);if(k=='bike')b+=a.mins;else if(k=='run')r+=a.mins});return r>b*1.2?'run':'bike'}
 function typical(){const s=mainSport(),m=acts.filter(a=>kindOf(a.sport)==s&&a.mins>=20).map(a=>a.mins).sort((a,b)=>a-b);return m.length?clamp(r5(m[Math.floor(m.length/2)]),45,120):60}
-let woPick=null,woKey='',woToday=null;
+let woPick=null,woKey='',woToday=null,woCur=null;
 function flat(w,T){
   const out=[];
   w.s.forEach(x=>{if(Array.isArray(x)){let m=x[0];if(w.fill&&x[3]=='Zone 2')m=Math.max(15,T-18);out.push({min:m,lo:x[1],hi:x[2],n:x[3]})}
@@ -110,6 +110,7 @@ function raceCtx(day=today){
   return best;
 }
 function woFor(v){
+  if(skip&&skip.d==today)return{...LIB.rest[1],why:skip.to?`Dagens pas er flyttet til ${fmtLong(skip.to)}. Hvil i dag med god samvittighed.`:'Dagens pas er droppet. Ugen fortsætter som planlagt.'};
   const c=raceCtx();
   if(c){const rc=c.rc,P=prio(rc);
     if(c.d==0)return{n:'Løbsdag: '+rc.name,why:'I dag gælder det. Følg fuelplanen, start roligt og kør dit eget løb.',s:[],race:rc};
@@ -129,12 +130,13 @@ const tssOf=st=>Math.round(st.reduce((a,x)=>a+x.min/60*((x.lo+x.hi)/200)**2*100,
 function renderWorkout(r){
   const card=$('wo');if(!r){card.hidden=true;return}card.hidden=false;
   const w=woFor(r.v),T0=typical(),st=flat(w,T0),bike=mainSport()=='bike',ftp=FTP();
+  woCur=w;
   woToday={n:w.n,race:!!w.race};
   const T=st.reduce((a,x)=>a+x.min,0),tss=tssOf(st);
   const avgW=T?Math.round(st.reduce((a,x)=>a+x.min*(x.lo+x.hi)/2,0)/T*ftp/100):0;
   // Forbrænding: mekanisk arbejde (kJ) / 4,184 kJ pr. kcal / ca. 24 % effektivitet i kroppen ≈ samme tal i kcal.
   const kcal=Math.round(avgW*T*60/1000/4.184/0.24/10)*10;
-  $('woTitle').textContent=(bike?'':'Løb · ')+w.n;$('woWhy').textContent=w.why+(bike?` Mål sat ud fra din FTP på ${ftp} W.`:' Mål er dine pulszoner fra Strava.');
+  $('woTitle').textContent=(bike?'':'Løb · ')+w.n;$('woWhy').textContent=w.why+(!st.length?'':bike?` Mål sat ud fra din FTP på ${ftp} W.`:' Mål er dine pulszoner fra Strava.');$('woNext').hidden=!!(skip&&skip.d==today);
   $('woBadge').textContent='Dagens træningspas · '+TXT[r.v][0];$('woBadge').style.cssText=`background:${HEX[r.v]};color:#0b0f13;border-color:${HEX[r.v]}`;
   if(!st.length){if(w.race){$('woBadge').textContent='Løbsdag 🏁';$('woWhy').textContent=w.why}
     $('woProf').innerHTML=`<div class="empty" style="width:100%;align-self:center"><p>${w.race?'Ingen træning i dag – kun 10–15 min opvarmning før start. Fuelplanen til løbet ligger under Fuel.':'Ingen træning i dag. Gå en tur på 20–30 min, spis godt og gå tidligt i seng.'}</p></div>`;['woStats','woSteps','woLeg','woAxis'].forEach(i=>$(i).innerHTML='');$('woActs').hidden=true;$('woMsg').textContent='';return}
@@ -235,7 +237,7 @@ function renderToday(){
   }
   const k=(n,u,l,c)=>`<div class="k"><div class="num"${c?` style="color:${c}"`:''}>${n}${u?`<small>${u}</small>`:''}</div><p>${l}</p></div>`;
   $('hl').hidden=!!r;$('hl').classList.toggle('mt',false);
-  renderRide();renderWorkout(r);renderWeek();renderStatus(P);renderPlan();renderRaces();renderCal();
+  renderWeekGoal();renderRide();renderWorkout(r);renderSkip();renderWeek();renderStatus(P);renderPlan();renderRaces();renderCal();
   const rec=acts.slice(0,6);
   $('stList').innerHTML=rec.length?rec.map(x=>{const kd=kindOf(x.sport);return`<div class="it"><div class="ic" style="background:${x.zwift?'var(--fuel)':KCOL[kd]}">${IC[kd]}</div><div><strong>${esc(x.name)}</strong><p>${esc(fmtShort(x.date))} · ${hm(x.mins)}${x.km?' · '+dec(x.km)+' km':''}${x.zwift?' · Zwift':''}</p>${stLink(x)}</div><div class="re">${x.re}<small>point</small></div></div>`}).join('')
     :`<div class="empty"><p>${stOk?'Ingen aktiviteter de sidste 8 uger.':'Din træning fra Strava vises her.'}</p></div>`;

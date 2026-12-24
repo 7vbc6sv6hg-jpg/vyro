@@ -525,6 +525,9 @@ body{padding-bottom:110px}
 .avl{font-size:13px;color:var(--mut,#93a1ad);margin:0 0 8px;display:block}
 .avd{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:14px}.avd button{padding:9px 0;border-radius:10px;border:1px solid #3a4045;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}.avd button[aria-pressed="true"]{background:#c27a48;border-color:#c27a48;color:#0e1012;font-weight:700}
 #avH{width:100%;padding:10px;border-radius:10px;background:var(--p2,#1a2026);color:inherit;border:1px solid #3a4045;font:inherit}
+.wkg .wkm{font-size:15px;line-height:1.45;margin:0 0 14px;color:#eee8dd}.wkr{display:flex;justify-content:space-between;align-items:baseline}.wkr b{font:800 26px "Barlow Condensed",sans-serif}.wkr b small{font-size:15px;color:var(--mute,#93a1ad);font-weight:600}
+.wkb{height:6px;border-radius:3px;background:#2c343b;margin:8px 0 8px;overflow:hidden}.wkb i{display:block;height:100%;background:#c27a48;border-radius:3px}
+.wsk{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}.wsk .note{margin:0}
 </style>
 </head>
 <body>
@@ -549,6 +552,7 @@ body{padding-bottom:110px}
       <div class="factors" id="factors"></div><div id="gaBody" style="margin-top:12px"></div>
       <p class="note" style="margin-top:10px">Søvn og hvilepuls tæller som snit over 3 dage og HRV som snit over 7 dage, sammenlignet med din normal over de foregående 4 uger. Én dårlig nat vælter derfor ikke anbefalingen.</p></details>
   </div>
+  <div class="card wkg" id="wkg" hidden></div>
   <div class="card ride" id="ride" hidden></div>
   <div class="card wo" id="wo" hidden>
     <div class="ch"><div><span class="badge" id="woBadge"></span><h2 id="woTitle" style="margin-top:10px">Dagens pas</h2><p class="note" id="woWhy" style="margin-top:6px;font-size:14px"></p></div><button type="button" class="ghost sm" id="woNext">Andet forslag</button></div>
@@ -558,6 +562,7 @@ body{padding-bottom:110px}
     <div class="legend" id="woLeg"></div>
     <div class="steps mt" id="woSteps"></div>
     <div class="acts mt" id="woActs"><button type="button" class="primary" id="woZwift">Send til Zwift</button><button type="button" class="ghost" id="woGarmin">Send til Garmin</button><button type="button" class="ghost" id="woFuel">Fuel plan til passet</button></div>
+    <div class="wsk" id="woSkip"></div>
     <p class="note hit" id="woMsg" aria-live="polite" style="margin-top:10px"></p>
   </div>
 

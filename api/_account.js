@@ -4,7 +4,7 @@ import { json } from './_lib.js';
 
 export const CONSENT_V = 1;
 // Nøgler fra browseren, der gemmes under kontoen. Kun det, brugeren selv har lavet i VeloFeed – aldrig data hentet fra Strava eller Intervals.icu.
-export const SYNC_KEYS = ['vyro.races', 'klar.prods', 'vyro.mem', 'vyro.cmax', 'vyro.share', 'vyro.racesOpen', 'vyro.ftpPer', 'klar.trip', 'vyro.calMov', 'vyro.onb', 'vyro.kg', 'vyro.avail'];
+export const SYNC_KEYS = ['vyro.races', 'klar.prods', 'vyro.mem', 'vyro.cmax', 'vyro.share', 'vyro.racesOpen', 'vyro.ftpPer', 'klar.trip', 'vyro.calMov', 'vyro.onb', 'vyro.kg', 'vyro.avail', 'vyro.skip'];
 
 export async function consentOf(s) {
   if (s.cs && s.cs.v == CONSENT_V) return s.cs;

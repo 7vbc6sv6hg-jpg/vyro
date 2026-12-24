@@ -111,6 +111,54 @@ function dayMax(k){
   const rest=days.reduce((a,x,i)=>i==wd||!m[i]?a:a+flat(fitW(calBase(x),prop(i)),T).reduce((s,y)=>s+y.min,0),0);
   return Math.max(45,Math.min(m[wd],B-rest));
 }
+// "Der kom noget i vejen": dagens pas flyttes til næste rolige dag inden for 6 dage (eller droppes).
+let skip=ls.get('vyro.skip',null);if(skip&&skip.d<today)skip=null;
+function skipFind(){
+  const R=weekRoles();
+  for(let i=1;i<=6;i++){const k=dkey(ago(-i)),wd=(parseKey(k).getDay()+6)%7;
+    if(R[wd]=='easy'&&!races.some(r=>r.date==k)&&!raceCtx(k)&&!calMov[k])return k}
+  return null;
+}
+function skipToday(){
+  const w=woCur;if(!w||!w.s||!w.s.length||w.race)return'Intet pas at flytte i dag.';
+  const to=skipFind();skip={d:today,to,w:{n:w.n,why:w.why,s:w.s}};ls.set('vyro.skip',skip);renderToday();
+  return to?`Dagens pas er flyttet til ${fmtLong(to)}.`:'Ingen rolig dag de næste 6 dage – passet er droppet, og ugen fortsætter som planlagt.';
+}
+function skipUndo(){skip=null;ls.set('vyro.skip',null);renderToday()}
+function renderSkip(){
+  const el=$('woSkip');if(!el)return;
+  if(skip&&skip.d==today){el.innerHTML=`<p class="note">${skip.to?`"${esc(skip.w.n)}" er flyttet til ${esc(fmtLong(skip.to))}.`:`"${esc(skip.w.n)}" er droppet i dag.`}</p><button type="button" class="ghost sm" data-skip="undo">Fortryd</button>`;return}
+  el.innerHTML=woCur&&woCur.s&&woCur.s.length&&!woCur.race?'<button type="button" class="ghost sm" data-skip="go">Der kom noget i vejen</button>':'';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-skip]');if(!b)return;
+  if(b.dataset.skip=='undo')skipUndo();else{const m=skipToday();const n=$('woSkip').querySelector('.note');if(n)n.textContent=m}});
+// Ugemål + kort morgenbesked øverst under I dag.
+function weekPlanDay(k){
+  if(skip&&k==skip.d)return null;
+  if(skip&&k==skip.to)return skip.w;
+  return calPlan(calSrc(k));
+}
+function renderWeekGoal(){
+  const el=$('wkg');if(!el)return;
+  if(!stOk&&!acts.length){el.hidden=true;return}
+  const mon=weekStart(parseKey(today)),days=Array.from({length:7},(_,i)=>{const d=new Date(mon);d.setDate(d.getDate()+i);return dkey(d)});
+  const T=typical(),pl=days.map(k=>{const w=weekPlanDay(k);if(!w||w.race||!w.s)return{k,m:0,s:0};const m=flat(w,T).reduce((a,x)=>a+x.min,0);return{k,m,s:m&&!/^(Hviledag|Restitution)$/.test(w.n)?1:0}});
+  const planM=pl.reduce((a,x)=>a+x.m,0),planS=pl.reduce((a,x)=>a+x.s,0);
+  const wa=acts.filter(a=>a.date>=days[0]&&a.date<=days[6]),doneM=wa.reduce((a,x)=>a+x.mins,0),doneS=new Set(wa.filter(a=>a.mins>=20).map(a=>a.date)).size;
+  const expM=pl.filter(x=>x.k<today).reduce((a,x)=>a+x.m,0),left=days.filter(k=>k>today).length;
+  const P=pmc(),now=Math.round(P[today].ctl),old=Math.round(P[dkey(ago(28))].ctl),h=new Date().getHours();
+  const first=(prof.name||'').split(' ')[0],hi=(h<10?'Godmorgen':h<18?'Hej':'Godaften')+(first?', '+first:'')+'.';
+  const fit=now-old>=2?`Din fitness er ${now} – højere end for 4 uger siden (${old}). Bliv ved.`:now-old<=-3?`Din fitness er ${now} – lidt lavere end for 4 uger siden (${old}). Det er normalt efter en rolig periode; et par faste pas om ugen vender det.`:`Din fitness er stabil på ${now}.`;
+  const trk=!expM?'':doneM>=expM*.9?' Du er på sporet denne uge.':` Du er ca. ${hm(expM-doneM)} bagud i forhold til planen – der er stadig tid i resten af ugen.`;
+  const nr=races.filter(r=>r.date&&r.date>=today).sort((a,b)=>a.date<b.date?-1:1)[0],nd=nr?Math.round((parseKey(nr.date)-parseKey(today))/864e5):0;
+  const rc=nr&&nd>0&&nd<=60?` ${nd} ${nd==1?'dag':'dage'} til ${esc(nr.name)}.`:'';
+  const pct=planM?Math.min(100,Math.round(doneM/planM*100)):0;
+  el.hidden=false;
+  el.innerHTML=`<p class="wkm">${esc(hi)} ${esc(fit)}${trk}${rc}</p>
+    <div class="wkr"><span class="eyebrow">Denne uge</span><b>${hm(doneM)}<small> af ${hm(planM)}</small></b></div>
+    <div class="wkb" role="progressbar" aria-label="Ugens træning" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+    <p class="note">${doneS} af ${planS} pas${left?` · ${left} ${left==1?'dag':'dage'} tilbage`:' · sidste dag i ugen'}</p>`;
+}
 function renderAvail(){
   const r=weekRoles(),on=avail&&avail.d&&avail.d.length?avail.d:[0,1,2,3,4,5,6].filter(i=>r[i]!='rest');
   document.querySelectorAll('[data-avd]').forEach(b=>b.setAttribute('aria-pressed',on.includes(+b.dataset.avd)));
@@ -155,6 +203,7 @@ function calDay(k){
   if(k<today)return{k,done,w:null};
   let w=calPlan(calSrc(k));
   if(calMov[k])w={...w,moved:calMov[k]};
+  if(skip&&k==skip.to)w={...skip.w,moved:skip.d};
   if(k==today){const r=readiness(today,pmc());if(r)w=woFor(r.v)}
   return{k,done,w};
 }

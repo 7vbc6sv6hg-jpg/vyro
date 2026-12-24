@@ -52,6 +52,16 @@ async function open(b, sc, width = 390, hash = 'i-dag') {
     ok(r.flIn <= 1000 && r.flIn > 800, 'Væske indendørs: over 800, højst 1000 ml/t', r.flIn);
     ok(r.cl10 >= 930 && r.cl10 <= 1180, 'Carb loading 98 kg: ca. 980–1180 g', r.cl10);
     ok(r.cl7 >= 460 && r.cl7 <= 700, 'Carb loading 70 kg kort løb: ca. 490–700 g', r.cl7);
+    const wkg = await p.textContent('#wkg');
+    ok(!(await p.isHidden('#wkg')) && /Denne uge/.test(wkg) && /af \d+:\d\d/.test(wkg) && /Din fitness (er|stabil)/.test(wkg) && /\d+ af \d+ pas/.test(wkg), 'Ugemål og morgenbesked vises', wkg.slice(0, 220));
+    if (await p.$('#woSkip [data-skip="go"]')) {
+      const t0 = await p.textContent('#woTitle');
+      await p.click('#woSkip [data-skip="go"]');
+      const t1 = await p.textContent('#woTitle'), n1 = await p.textContent('#woSkip'), moved = await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.skip')));
+      await p.click('#woSkip [data-skip="undo"]');
+      const t2 = await p.textContent('#woTitle');
+      ok(/Hviledag/.test(t1) && /(flyttet til|droppet)/.test(n1) && moved && moved.w && t2 == t0 && !(await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.skip')))), '"Der kom noget i vejen" flytter dagens pas og kan fortrydes', [t0, t1, n1, t2].join(' | '));
+    } else ok(true, '"Der kom noget i vejen" (ingen træning i dag i testdata)');
     const av = await p.evaluate(() => {
       const V = window.__vyro, def = V.weekRoles().join(',');
       const msg = V.setAvail([1, 3, 5], 5), r = V.weekRoles().join(',');
