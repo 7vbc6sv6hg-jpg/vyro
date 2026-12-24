@@ -21,7 +21,9 @@ const TOOLS = [
     input_schema: { type: 'object', properties: { kg: { type: 'number' } }, required: ['kg'] }, eager_input_streaming: true },
 ];
 
-const okRole = m => m && (m.role == 'user' || m.role == 'assistant') && (typeof m.content == 'string' || Array.isArray(m.content));
+// Brugeren må kun sende tekst og værktøjsresultater – ikke billeder eller dokumenter, der ville koste ekstra.
+const okBlock = b => b && ((b.type == 'text' && typeof b.text == 'string') || (b.type == 'tool_result' && typeof b.content == 'string'));
+const okRole = m => m && (m.role == 'user' || m.role == 'assistant') && (typeof m.content == 'string' || (Array.isArray(m.content) && (m.role == 'assistant' || m.content.every(okBlock))));
 
 export default async function handler(req, res) {
   const g = await guard(req, res, 'coach', 400_000);
@@ -38,6 +40,7 @@ export default async function handler(req, res) {
       system: [{ type: 'text', text: SYS, cache_control: { type: 'ephemeral' } }],
       tools: TOOLS, messages: msgs,
     });
+    res.on('close', () => { if (!res.writableEnded) stream.abort(); }); // brugeren lukkede siden: stop svaret, så det ikke koster mere
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');

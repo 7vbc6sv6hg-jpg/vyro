@@ -7,7 +7,7 @@ export const storeReady = () => !!(url() && token());
 
 async function send(path, body) {
   const r = await fetch(url().replace(/\/$/, '') + path, {
-    method: 'POST', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    method: 'POST', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(6_000) });
   const out = await r.json().catch(() => null);
   if (!r.ok || !out) throw Object.assign(new Error('Databasefejl ' + r.status), { status: 502 });
   return out;

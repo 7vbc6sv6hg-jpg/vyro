@@ -8,7 +8,7 @@ const MAX_ITEM = 100_000, MAX_BODY = 400_000;
 async function body(req) {
   if (req.body && typeof req.body == 'object') return req.body;
   let b = ''; for await (const c of req) { b += c; if (b.length > MAX_BODY) throw Object.assign(new Error(), { code: 'too_large' }); }
-  return JSON.parse(b || '{}');
+  return JSON.parse(b || '{}') || {};
 }
 
 export default async function handler(req, res) {
