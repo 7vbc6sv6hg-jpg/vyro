@@ -6,6 +6,7 @@
   const ep = s => Math.floor(new Date(s).getTime() / 1000);
   let connected = null;
   let prov = { strava: false, icu: false }; // sættes ud fra /api/account
+  window.VYRO_NOAI = true; // Strava-data må ikke sendes til AI – slås kun fra, når kontoen er læst og Strava ikke er forbundet
   window.VYRO_WEB = true;
   // Data hentes først, når brugeren har givet samtykke (se KONTO nederst)
   let openGate; const gate = new Promise(r => { openGate = r; });
@@ -32,6 +33,12 @@
     if (!r.ok) throw { code: body.code || 'upstream_error' };
     return body;
   }
+  function aiNote() {
+    const q = document.getElementById('coachNote'); if (!q || !prov.strava || document.getElementById('coachSrc')) return;
+    const n = document.createElement('p'); n.className = 'note'; n.id = 'coachSrc'; n.style.marginTop = '8px';
+    n.innerHTML = 'Stravas regler tillader ikke, at en AI ser dine Strava-ture. Coachen kender din kalender, dine løb og det, du selv skriver.' + (prov.icu ? ' Den ser også ture fra dit ur via Intervals.icu.' : ' Vil du have råd ud fra dine ture, så <a href="#profil" style="color:inherit">forbind dit ur via Intervals.icu</a>.');
+    q.after(n);
+  }
   // Importerede filer (gemmes kun på telefonen)
   const imp = () => { try { return JSON.parse(localStorage.getItem('vyro.imp')) || { acts: [] }; } catch { return { acts: [] }; } };
   const impAct = a => ({ id: a.id, name: a.name, sport_type: a.sport, start_local: a.start, trainer: !!a.trainer, average_watts: a.aw, weighted_average_watts: a.wa, device_watts: Object.keys(a.b || {}).length > 0,
@@ -50,7 +57,7 @@
   }
   async function allActivities(input, refresh) {
     const from = input.range_start ? String(input.range_start).slice(0, 10) : '', to = input.range_end ? String(input.range_end).slice(0, 10) : '';
-    const lists = [], errs = [];
+    const lists = [], own = [], errs = [];
     if (prov.strava) try {
       const st = [];
       for (let page = 1; page <= 8; page++) {
@@ -59,9 +66,11 @@
       }
       lists.push(st);
     } catch (e) { errs.push(e); }
-    if (prov.icu) try { lists.push((await icu({ kind: 'activities', oldest: from, newest: to }, refresh)).activities); } catch (e) { errs.push(e); }
+    if (prov.icu) try { const l = (await icu({ kind: 'activities', oldest: from, newest: to }, refresh)).activities; lists.push(l); own.push(l); } catch (e) { errs.push(e); }
     const im = imp().acts.filter(a => (!from || a.start.slice(0, 10) >= from) && (!to || a.start.slice(0, 10) <= to)).map(impAct);
-    if (im.length || imp().acts.length) lists.push(im);
+    if (im.length || imp().acts.length) { lists.push(im); own.push(im); }
+    // Kun ture direkte fra ur/cykelcomputer og egne filer må nå coachen, når Strava er forbundet
+    if (!to || to >= new Date().toISOString().slice(0, 10)) window.VYRO_AIACTS = merge(prov.strava ? own : lists);
     if (!lists.length) { showConnect(); throw errs[0] || { code: 'held_export', message: 'Ikke forbundet' }; }
     return merge(lists);
   }
@@ -343,7 +352,7 @@
       + '<p>VeloFeed bruger din træning til at lave dagens pas og din fuelplan. Dine løb, produkter og indstillinger gemmes under din konto (Upstash, Frankfurt), så de følger med til en ny telefon. Data fra Strava og Intervals.icu gemmes ikke på serveren, og importerede filer bliver på din telefon.</p>'
       + (manage ? '' : '<label><input type="checkbox" id="vcT"><span>Jeg er mindst 15 år og accepterer <a href="/vilkaar" target="_blank" rel="noopener">vilkårene</a> og <a href="/privatliv" target="_blank" rel="noopener">privatlivspolitikken</a>. <span class="req">Påkrævet</span></span></label>'
       + '<label><input type="checkbox" id="vcH2"><span>Jeg giver udtrykkeligt samtykke til, at VeloFeed behandler mine helbredsoplysninger – vægt, puls og pulszoner, watt og (når dit ur er forbundet via Intervals.icu) søvn, HRV og hvilepuls – for at lave træning og fuelplan. <span class="req">Påkrævet</span><small>GDPR art. 9, stk. 2, litra a. Du kan til enhver tid trække det tilbage ved at slette kontoen.</small></span></label>')
-      + '<label><input type="checkbox" id="vcA"' + (consent && consent.ai ? ' checked' : '') + '><span>AI-coach, løbssøgning og billedscanning <small>Dine beskeder, billeder og et kort resumé af din træning sendes til Anthropic (Claude, USA) – uden navn og e-mail – og bruges ikke til at træne AI. Valgfrit: uden dette virker resten af VeloFeed stadig.</small></span></label>'
+      + '<label><input type="checkbox" id="vcA"' + (consent && consent.ai ? ' checked' : '') + '><span>AI-coach, løbssøgning og billedscanning <small>Dine beskeder, billeder og et kort resumé af din træning (aldrig data fra Strava) sendes til Anthropic (Claude, USA) – uden navn og e-mail – og bruges ikke til at træne AI. Valgfrit: uden dette virker resten af VeloFeed stadig.</small></span></label>'
       + '<button type="button" id="vcOk"' + (manage ? '' : ' disabled') + '>' + (manage ? 'Gem' : 'Fortsæt') + '</button><p class="msg" id="vcMsg" aria-live="polite"></p>'
       + (manage ? '<button type="button" class="sec" id="vcOut">Log ud</button><button type="button" class="dng" id="vcDel">Slet konto og alle data</button><button type="button" class="sec" id="vcX">Luk</button>'
         : '<button type="button" class="sec" id="vcNo">Nej tak – afbryd forbindelsen</button>') + '</div>';
@@ -460,7 +469,7 @@
       const r = await fetch('/api/account', { credentials: 'same-origin' });
       if (r.status == 401 || !r.ok) { openGate(); connUi(); return; } // ikke logget ind: appen viser "Forbind din træning"
 
-      const a = await r.json(); consent = a.consent; prov = Object.assign({ strava: false, icu: false }, a.providers || { strava: true });
+      const a = await r.json(); consent = a.consent; prov = Object.assign({ strava: false, icu: false }, a.providers || { strava: true }); window.VYRO_NOAI = prov.strava; aiNote();
       connUi();
       if (consent) { openGate(); startSync(); }
       else if (document.body) modal(false); else addEventListener('DOMContentLoaded', () => modal(false));

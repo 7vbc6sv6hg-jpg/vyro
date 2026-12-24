@@ -20,7 +20,7 @@
 <tr><td>Dine kommende løb, kulhydratloft, produkter i "Mit depot", coachens noter og visningsvalg</td><td>Planlægning og fuelplan – og at de følger med til en ny telefon</td><td>I din browser og under din konto i en database hos Upstash (Frankfurt, EU), knyttet til dit Strava- eller Intervals.icu-atlet-id</td></tr>
 <tr><td>Dit samtykke: hvilken version, hvad du sagde ja til (helbredsoplysninger, AI) og hvornår</td><td>Dokumentere samtykket</td><td>Upstash (Frankfurt, EU) og din login-cookie</td></tr>
 <tr><td>Venneprofil (hvis du opretter en): visningsnavn, vennekode, de løb, den sæsonfase og det dagens pas, du vælger at dele, og koderne på dem, du følger</td><td>Vise dine venner det, du selv deler</td><td>Database hos Upstash (Frankfurt, EU), knyttet til dit Strava- eller Intervals.icu-atlet-id</td></tr>
-<tr><td>Tekst og billeder, du sender til coachen, løbssøgningen eller scanning af etiketter, samt et kort resumé af din træning</td><td>Give svar fra AI-coachen, finde løbsinfo, aflæse næringsindhold</td><td>Sendes til Anthropic (Claude API) for at lave svaret. VeloFeed gemmer det ikke på serveren</td></tr>
+<tr><td>Tekst og billeder, du sender til coachen, løbssøgningen eller scanning af etiketter, samt et kort resumé af din træning. Data fra Strava er aldrig med</td><td>Give svar fra AI-coachen, finde løbsinfo, aflæse næringsindhold</td><td>Sendes til Anthropic (Claude API) for at lave svaret. VeloFeed gemmer det ikke på serveren</td></tr>
 <tr><td>Tekniske logs (IP-adresse, tidspunkt, fejl)</td><td>Drift og sikkerhed</td><td>Hos Vercel (hosting), slettes automatisk efter kort tid</td></tr>
 </table></div>
 <p>Retsgrundlaget er, at behandlingen er nødvendig for at levere den tjeneste, du beder om (GDPR art. 6, stk. 1, litra b). Vægt, puls, pulszoner, watt, søvn, HRV og hvilepuls kan være helbredsoplysninger. Dem behandler vi kun med dit udtrykkelige samtykke (GDPR art. 9, stk. 2, litra a), som du giver med et flueben første gang, du logger ind. AI-funktionerne kræver et særskilt, valgfrit samtykke. Du kan trække samtykket tilbage ved at slette kontoen (Profil → Konto og samtykke), og AI-samtykket kan slås fra samme sted. Vi bruger ingen reklame- eller statistik-cookies. VeloFeed sætter kun to nødvendige cookies: én til dit login og én kortvarig sikkerheds-cookie under login.</p>
@@ -29,7 +29,7 @@
 <ul>
 <li>VeloFeed bruger kun data fra din egen Strava-konto og viser dem kun til dig.</li>
 <li>Dine venner ser aldrig dine Strava-data (ture, watt, puls, vægt, ruter) – kun det, du selv deler fra VeloFeed.</li>
-<li>Strava-data bruges ikke til at træne AI-modeller.</li>
+<li>Strava-data sendes ikke til AI og bruges ikke til at træne AI-modeller.</li>
 <li>Vælger du "Slet konto og alle data" under Profil → Konto og samtykke, tilbagekalder VeloFeed adgangen hos Strava, sletter login-cookien og sletter alt, vi har gemt om dig: dine synkroniserede data, dit samtykke, din venneprofil og din venneliste. "Log ud" sletter kun login og data på telefonen – din konto bevares.</li>
 </ul>
 
@@ -76,7 +76,7 @@
 <li><b>Technical logs</b> at Vercel (hosting), short retention.</li>
 </ul>
 <p>Legal basis: performance of the service you request (GDPR Art. 6(1)(b)). Weight, heart rate, zones, power, sleep, HRV and resting heart rate may be health data; we process them only with your explicit consent (GDPR Art. 9(2)(a)), given with a checkbox at first sign-in. AI features need a separate, optional consent. Withdraw by deleting your account (Profile → Account and consent); AI consent can be switched off there. No advertising or analytics cookies.</p>
-<h2>Strava</h2><p>VeloFeed only uses data from your own Strava account and only shows it to you. Strava data is not used to train AI models. "Delete account and all data" revokes access at Strava, deletes the login cookie and everything we store about you (synced data, consent, friends profile and follow list). "Log out" only removes the login and data on that phone.</p>
+<h2>Strava</h2><p>VeloFeed only uses data from your own Strava account and only shows it to you. Strava data is never sent to AI and is not used to train AI models. "Delete account and all data" revokes access at Strava, deletes the login cookie and everything we store about you (synced data, consent, friends profile and follow list). "Log out" only removes the login and data on that phone.</p>
 <h2>Processors</h2><p>Vercel (hosting, Frankfurt), Upstash (database for account, synced data, consent and friends, Frankfurt), Anthropic (AI, may process in the USA; per Anthropic's commercial terms API data is not used for model training). Strava and Intervals.icu are the sources of your training data if you connect them; their own privacy policies apply to those accounts. Transfers to the USA rely on Standard Contractual Clauses or the EU-US Data Privacy Framework.</p>
 <h2>Your rights</h2><p>Access, rectification, erasure, restriction, portability and objection. Complaints: the Danish Data Protection Agency (datatilsynet.dk).</p>
 </main></body></html>

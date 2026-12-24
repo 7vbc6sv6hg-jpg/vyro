@@ -266,7 +266,10 @@ try {
   ok(/Kør roligt i dag i zone 2/.test(await p.textContent('#chat')), 'Coach svarer (streamet)', (await p.textContent('#chat')).slice(-80));
   const c1 = ai.calls.find(c => c.body.stream);
   ok(c1 && c1.body.model == 'claude-opus-5-5' && /^(Bearer )?test-key$/.test(c1.key), 'Rigtig model og nøgle fra serveren', c1 && (c1.body.model + ' ' + c1.key));
-  ok(c1 && /VeloFeed Coach/.test(JSON.stringify(c1.body.system)) && /^ATLETENS DATA:/.test(c1.body.messages[0].content) && /295/.test(c1.body.messages[0].content), 'Serveren ejer prompten; atletens data er med');
+  ok(c1 && /VeloFeed Coach/.test(JSON.stringify(c1.body.system)) && /^ATLETENS DATA:/.test(c1.body.messages[0].content) && /VeloFeeds kalender/.test(c1.body.messages[0].content), 'Serveren ejer prompten; kalenderen er med');
+  const c1t = c1 ? c1.body.messages[0].content : '';
+  ok(c1 && !/295|Fitness \(CTL\)|Readiness i dag|Seneste aktiviteter|FTP \d|Wattzoner|Pulszoner/.test(c1t) && /IKKE tilgængelige/.test(c1t), 'Ingen Strava-data sendes til AI-coachen', c1t.slice(0, 300));
+  ok(/Stravas regler/.test(await p.textContent('#coachSrc')) && !(await p.$('#rideAsk')), 'Coachen forklarer, hvorfor den ikke ser Strava-ture');
   ok(c1 && c1.body.fallbacks == 'default' && /server-side-fallback-2026-07-01/.test(c1.beta || ''), 'Reservemodel ved afslag er slået til');
   ok(c1 && c1.body.tools.every(t => t.eager_input_streaming), 'Værktøjer streames');
   await p.fill('#q', 'Husk at jeg kører Grejsdalsløbet i juni 2027'); await p.click('#askB'); await p.waitForTimeout(1800);

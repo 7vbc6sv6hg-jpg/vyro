@@ -354,7 +354,27 @@ function renderChat(){
   $('sugg').innerHTML=SUGG.map(s=>`<button type="button" data-q="${esc(s)}">${esc(s)}</button>`).join('');
   $('sugg').hidden=chat.length>2;
 }
+// Stravas API-regler: data fra Strava (og tal udregnet af dem) må ikke sendes til AI. Så længe Strava er forbundet på web,
+// får coachen kun det, brugeren selv har skrevet, kalenderen og ture direkte fra ur/cykelcomputer (Intervals.icu) eller egne filer.
+// VYRO_NOAI sættes af web.js og er slået til, indtil kontoen er læst.
+const noAI=()=>!!window.VYRO_NOAI;
+function ctxSafe(){
+  const L=[`Dato: ${fmtLong(today)}.`];
+  L.push('Atletens Strava-ture, FTP, fitness og form er IKKE tilgængelige for dig, fordi Stravas regler ikke tillader det. Gæt aldrig på dem. Mangler du et tal, så spørg atleten. Data direkte fra ur eller cykelcomputer kan forbindes under Profil via Intervals.icu.');
+  if(avail&&avail.d)L.push(`Træningsdage: ${avail.d.map(i=>['man','tir','ons','tor','fre','lør','søn'][i]).join(', ')}${avail.h?`, maks. ${avail.h} timer om ugen`:''}. Foreslå kun pas på de dage.`);
+  if(kgOwn&&kgOk(kgOwn.kg))L.push(`Vægt (oplyst af atleten): ${kgOwn.kg} kg.`);
+  const own=window.VYRO_AIACTS||[];
+  if(own.length)L.push('Seneste ture fra atletens eget ur eller egne filer: '+own.slice(0,12).map(a=>{const m=a.summary||{},w=a.weighted_average_watts;return`${String(a.start_local).slice(0,10)} ${a.name} (${a.sport_type}, ${Math.round((m.moving_time||0)/60)} min${m.distance?', '+dec(m.distance/1000)+' km':''}${m.elevation_gain?', '+Math.round(m.elevation_gain)+' hm':''}${w?', vægtet '+Math.round(w)+' W':''})`}).join('; ')+'.');
+  const g=Object.keys(garmin).sort().slice(-7);if(g.length)L.push('Søvn og HRV fra uret: '+g.map(k=>`${k}: søvn ${garmin[k].sleep??'-'} t, HRV ${garmin[k].hrv??'-'}, hvilepuls ${garmin[k].rhr??'-'}`).join('; ')+'.');
+  const s=season();L.push(`Sæsonplan: ${s.title}. Nuværende fase: ${s.cur.n} (${fmtD(s.cur.from)}–${fmtD(s.cur.to)}).`);
+  L.push('VeloFeeds kalender de næste 14 dage: '+Array.from({length:14},(_,i)=>dkey(ago(-1-i))).map(k=>{const D=calDay(k);return`${k} (${['søn','man','tir','ons','tor','fre','lør'][parseKey(k).getDay()]}): ${skip&&skip.to==k?'flyttet pas':D.w?D.w.n:'-'}`}).join('; ')+'.');
+  const up=races.filter(r=>!r.date||r.date>=today).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9'));
+  if(up.length)L.push('Kommende løb: '+up.map(r=>`${r.name} (${r.route&&r.route.label||''}${r.route&&r.route.elev?', '+r.route.elev+' hm':''}) ${r.date||'dato ukendt'}, prioritet ${prio(r)}`).join('; ')+'.');
+  L.push(mem.length?'Hukommelse om atleten: '+mem.map(m=>`[${m.id}] ${m.t}`).join(' | '):'Hukommelse: (tom)');
+  return L.join('\n');
+}
 function ctxText(){
+  if(noAI())return ctxSafe();
   const P=pmc(),r=readiness(today,P),p=P[today],L=[];
   L.push(`Dato: ${fmtLong(today)}.`);
   if(avail&&avail.d)L.push(`Træningsdage: ${avail.d.map(i=>['man','tir','ons','tor','fre','lør','søn'][i]).join(', ')}${avail.h?`, maks. ${avail.h} timer om ugen`:''}. Foreslå kun pas på de dage.`);
@@ -395,8 +415,9 @@ async function ask(q){
   q=q.trim();if(!q||busy)return;
   if(!sampleAny){$('coachNote').textContent='Coachen virker, når VeloFeed er åben i Claude.';return}
   busy=true;$('askB').disabled=true;$('q').value='';
-  chat.push({r:'u',t:q});const a={r:'a',t:''};chat.push(a);renderChat();
-  const hist=chat.slice(0,-1).slice(-12).map(m=>({role:m.r=='u'?'user':'assistant',content:m.t||'…'}));
+  const nx=noAI()?{n:1}:{};chat.push({r:'u',t:q,...nx});const a={r:'a',t:'',...nx};chat.push(a);renderChat();
+  // Ældre svar kan bygge på Strava-tal og sendes derfor ikke med, når Strava er forbundet
+  const hist=chat.slice(0,-1).filter(m=>!noAI()||m.n).slice(-12).map(m=>({role:m.r=='u'?'user':'assistant',content:m.t||'…'}));
   while(hist.length&&hist[0].role!='user')hist.shift();
   hist[0]={role:'user',content:SYS+ctxText()+'\n\nATLETENS BESKED:\n'+hist[0].content};
   const tools=[{name:'remember',description:'Gem en varig kendsgerning om atleten (mål, løb, skade, præference, tidsbudget, udstyr) som én kort sætning.',inputSchema:{type:'object',properties:{fact:{type:'string'}},required:['fact']},

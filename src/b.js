@@ -217,8 +217,8 @@ function renderRide(){
     <p class="note" style="margin-top:2px">${hm(a.mins)}${a.km?' · '+dec(a.km)+' km':''}${a.elev?' · '+Math.round(a.elev).toLocaleString('da-DK')+' hm':''}</p></div><span class="rdt">${esc(f.type)}</span></div>
     <div class="kp" style="margin-top:12px">${[k(f.tss??a.re,'',f.tss!=null?'Hårdhed (TSS)':'Belastning'),a.wa?k(a.wa,'W','Vægtet watt'):a.hr?k(a.hr,'bpm','Snitpuls'):k(hm(a.mins),'','Tid'),f.IF!=null?k(Math.round(f.IF*100),'%','af FTP'):a.aw?k(a.aw,'W','Snitwatt'):a.km?k(dec(a.km),'km','Distance'):'',f.kcal?k('~'+Math.round(f.kcal).toLocaleString('da-DK'),'kcal','Forbrænding'):''].filter(Boolean).join('')}</div>
     <ul class="rdl"><li><b>Turen:</b> ${esc(f.type)} (${esc(f.why)}). ${f.cmp}</li><li><b>I morgen:</b> ${f.tom}</li><li><b>Spis nu:</b> ${f.eat}${f.dur?' '+f.dur:''}</li></ul>
-    <div class="rda"><button type="button" class="ghost sm" id="rideAsk">Spørg coachen om turen</button>${stLink(a)}</div>`;
-  $('rideAsk').onclick=()=>{location.hash='coach';setTimeout(()=>ask(`Giv mig feedback på min tur "${a.name}" (${a.date}). Hvad gik godt, hvad kan jeg gøre bedre, og hvad betyder den for de næste dage?`),150)};
+    <div class="rda">${window.VYRO_NOAI&&!/^(icu|imp)/.test(a.id)?'':'<button type="button" class="ghost sm" id="rideAsk">Spørg coachen om turen</button>'}${stLink(a)}</div>`;
+  if($('rideAsk'))$('rideAsk').onclick=()=>{location.hash='coach';setTimeout(()=>ask(`Giv mig feedback på min tur "${a.name}" (${a.date}). Hvad gik godt, hvad kan jeg gøre bedre, og hvad betyder den for de næste dage?`),150)};
 }
 function renderToday(){
   const P=pmc(),r=readiness(today,P),p=P[today];
