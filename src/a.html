@@ -522,6 +522,9 @@ body{padding-bottom:110px}
 .vos{display:inline-block;color:#fc5200;font-weight:600;font-size:12px;text-decoration:underline;margin-top:3px}
 .rda{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px}.rda .vos{margin:0;font-size:13px}
 .pbs{display:block;color:#fc5200;font-weight:700;font-size:12px;letter-spacing:.3px;margin-bottom:6px}
+.avl{font-size:13px;color:var(--mut,#93a1ad);margin:0 0 8px;display:block}
+.avd{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:14px}.avd button{padding:9px 0;border-radius:10px;border:1px solid #3a4045;background:transparent;color:inherit;font:inherit;font-size:13px;cursor:pointer}.avd button[aria-pressed="true"]{background:#c27a48;border-color:#c27a48;color:#0e1012;font-weight:700}
+#avH{width:100%;padding:10px;border-radius:10px;background:var(--p2,#1a2026);color:inherit;border:1px solid #3a4045;font:inherit}
 </style>
 </head>
 <body>
@@ -693,6 +696,10 @@ body{padding-bottom:110px}
       <div class="kp mt" id="pK"></div>
       <form class="kgf mt" id="kgF"><label for="kgIn">Din vægt</label><span class="kgi"><input id="kgIn" type="text" inputmode="decimal" autocomplete="off" maxlength="5" placeholder="fx 75,5"><span>kg</span></span><button type="submit" class="ghost sm">Gem</button><button type="button" class="ghost sm" id="kgRst" hidden>Brug Strava-vægt</button></form>
       <p class="note" id="kgMsg" aria-live="polite"></p>
+      <div class="avf mt" id="avF"><p class="avl">Hvornår kan du træne?</p>
+        <div class="avd" role="group" aria-label="Træningsdage"><button type="button" data-avd="0" aria-pressed="false">ma</button><button type="button" data-avd="1" aria-pressed="false">ti</button><button type="button" data-avd="2" aria-pressed="false">on</button><button type="button" data-avd="3" aria-pressed="false">to</button><button type="button" data-avd="4" aria-pressed="false">fr</button><button type="button" data-avd="5" aria-pressed="false">lø</button><button type="button" data-avd="6" aria-pressed="false">sø</button></div>
+        <label class="avl" for="avH">Maks. timer om ugen</label><select id="avH"><option value="0">Ingen grænse</option><option value="3">3 timer</option><option value="4">4 timer</option><option value="5">5 timer</option><option value="6">6 timer</option><option value="8">8 timer</option><option value="10">10 timer</option><option value="12">12 timer</option><option value="15">15 timer</option></select>
+        <p class="note" id="avMsg" aria-live="polite">Kalenderen og dagens pas følger dine valg.</p></div>
       <button type="button" class="ghost sm mt" id="onbRe">Vis start-guide</button>
     </div>
     <div class="card" data-jconn>

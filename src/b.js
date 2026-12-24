@@ -119,7 +119,9 @@ function woFor(v){
   }
   const ok=v=='go'?season().cur.go:null,f=ok?LIB[v].filter(w=>ok.includes(w.n)):[],list=f.length?f:LIB[v],d=parseKey(today),doy=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
   const k=v+today;if(woKey!=k){woKey=k;woPick=doy%list.length}
-  return list[woPick%list.length];
+  const w0=list[woPick%list.length];
+  if(v!='rest'&&weekRoles()[(d.getDay()+6)%7]=='off')return{...LIB.rest[1],why:'I dag er ikke en af dine træningsdage. Hvil, eller gå en tur – næste pas ligger på din næste træningsdag.'};
+  return fitW(w0,dayMax(today));
 }
 const runZ=p=>p<56?1:p<76?2:p<91?3:p<106?4:5;
 function hrRange(z){const h=(prof.hr||[]).find(x=>x.zone==z);return h?`${h.min||'<'}${h.max?'–'+h.max:'+'} bpm`:`zone ${z}`}

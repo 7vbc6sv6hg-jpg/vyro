@@ -73,8 +73,61 @@ function moveSession(a,b){
   ls.set('vyro.calMov',calMov);calMvOpen=false;renderCal();
   return`Flyttet: ${calPlan(sa).n} ligger nu ${fmtLong(b)}, og ${calPlan(sb).n} ligger ${fmtLong(a)}.`;
 }
+// Træningsuge: brugerens valgte dage (0=man … 6=søn) og evt. maks. timer pr. uge. Uden valg: standarduge med 6 pas.
+const AVH=[0,3,4,5,6,8,10,12,15],DEFROLES=['rest','go','easy','go','rest2','long','easy'];
+let avail=ls.get('vyro.avail',null);
+function weekRoles(){
+  const d=avail&&Array.isArray(avail.d)?[...new Set(avail.d)].filter(x=>x>=0&&x<7).sort():null;
+  if(!d||!d.length)return DEFROLES;
+  const R=Array(7).fill('off'),long=d.includes(5)?5:d.includes(6)?6:d[d.length-1];R[long]='long';
+  const cyc=(a,b)=>Math.min(Math.abs(a-b),7-Math.abs(a-b)),nGo=d.length>=4?2:d.length>=2?1:0,go=[];
+  for(let i=0;i<nGo;i++){
+    const c=d.filter(x=>x!=long&&!go.includes(x)).sort((a,b)=>(Math.min(cyc(b,long),...go.map(g=>cyc(b,g)))-Math.min(cyc(a,long),...go.map(g=>cyc(a,g))))||([1,3].includes(b)-[1,3].includes(a)));
+    if(c.length)go.push(c[0]);
+  }
+  d.forEach(x=>{if(R[x]=='off')R[x]=go.includes(x)?'go':'easy'});
+  return R;
+}
+// Gør et pas kortere, så det passer ind i max minutter: først zone 2-delen, så antal intervaller.
+function fitW(w,max){
+  if(!max||!w.s||!w.s.length)return w;
+  const T=typical(),s=w.s.map(x=>Array.isArray(x)?(w.fill&&x[3]=='Zone 2'?[Math.max(15,T-18),x[1],x[2],x[3]]:[...x]):{...x});
+  const tot=()=>flat({s},T).reduce((a,x)=>a+x.min,0),t0=tot();if(t0<=max)return w;
+  for(let g=0;g<40&&tot()>max;g++){
+    const z=s.find(x=>Array.isArray(x)&&/Zone 2|Meget let/.test(x[3])&&x[0]>20),rp=s.filter(x=>!Array.isArray(x)&&x.r>2).sort((a,b)=>b.w[0]*b.r-a.w[0]*a.r)[0];
+    if(z)z[0]=Math.max(20,z[0]-Math.max(5,tot()-max));else if(rp)rp.r--;else break;
+  }
+  return{...w,s,fill:false,fit:true};
+}
+function dayMax(k){
+  if(!avail||!avail.h)return 0;
+  const dt=parseKey(k),wd=(dt.getDay()+6)%7,mon=dkey(new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()-wd)),T=typical();
+  const days=Array.from({length:7},(_,i)=>{const d=parseKey(mon);d.setDate(d.getDate()+i);return dkey(d)});
+  const m=days.map(x=>{const w=calBase(x);return w.s?flat(w,T).reduce((a,y)=>a+y.min,0):0}),tot=m.reduce((a,b)=>a+b,0),B=avail.h*60;
+  if(tot<=B)return 0;
+  const prop=i=>Math.max(20,Math.floor(m[i]*B/tot/5)*5),R=weekRoles();
+  if(R[wd]!='long')return prop(wd);
+  // Langturen får det, der er tilbage, når de andre pas er gjort så korte, de kan.
+  const rest=days.reduce((a,x,i)=>i==wd||!m[i]?a:a+flat(fitW(calBase(x),prop(i)),T).reduce((s,y)=>s+y.min,0),0);
+  return Math.max(45,Math.min(m[wd],B-rest));
+}
+function renderAvail(){
+  const r=weekRoles(),on=avail&&avail.d&&avail.d.length?avail.d:[0,1,2,3,4,5,6].filter(i=>r[i]!='rest');
+  document.querySelectorAll('[data-avd]').forEach(b=>b.setAttribute('aria-pressed',on.includes(+b.dataset.avd)));
+  const h=$('avH');if(h)h.value=String(avail&&avail.h||0);
+}
+function setAvail(d,h){
+  d=[...new Set(d)].filter(x=>x>=0&&x<7).sort();h=AVH.includes(+h)?+h:0;
+  avail=d.length?{d,h}:null;ls.set('vyro.avail',avail);renderAvail();renderCal();renderToday();
+  return d.length?`${d.length} ${d.length==1?'dag':'dage'} om ugen${h?' · maks. '+h+' timer':''}. Kalenderen er opdateret.`:'Ingen dage valgt – vi bruger standardugen.';
+}
 function calPlan(k){
-  const dt=parseKey(k),wd=(dt.getDay()+6)%7,s=season();
+  const rc=races.find(r=>r.date==k);
+  if(rc)return calBase(k);
+  return fitW(calBase(k),dayMax(k));
+}
+function calBase(k){
+  const dt=parseKey(k),wd=(dt.getDay()+6)%7,s=season(),role=weekRoles()[wd];
   const rc=races.find(r=>r.date==k);
   if(rc)return{n:'Løbsdag: '+rc.name,why:'Følg fuelplanen, start roligt og kør dit eget løb.',s:[],race:rc};
   const c=raceCtx(k);
@@ -85,10 +138,11 @@ function calPlan(k){
   const ph=s.ph.find(p=>!p.race&&dt>=p.from&&dt<=p.to)||s.cur,go=(ph&&ph.go&&ph.go.length?ph.go:['Sweet spot 3 × 12 min']).map(n=>LIB.go.find(w=>w.n==n)).filter(Boolean);
   const pn=ph?ph.n:'',light=pn=='Restitution'||(isoWeek(dt)%4==0&&pn!='Nedtrapning'&&pn!='Løbsspecifik');
   const end=LIB.easy[0],long=m=>({n:'Langtur',why:`Den lange tur bygger udholdenhed${pn?' i fasen '+pn.toLowerCase():''}. Øv fuelplanen undervejs.`,s:[[10,50,62,'Opvarmning'],[m,62,72,'Zone 2'],[8,45,58,'Nedkøling']]});
-  if(wd==0)return{...LIB.rest[1],why:'Fast hviledag – kroppen bliver stærkere, når den hviler.'};
-  if(wd==4)return{...LIB.rest[0],why:'Let dag før weekendens lange tur.'};
-  if(wd==5)return long(Math.round((LONGMIN[pn]||150)*(light?.6:1))-18);
-  if(wd==1||wd==3){if(light)return{...end,why:'Let uge: ingen intervaller, så kroppen kan nå at bygge sig op.'};const w=go[(wd==1?0:1)%go.length];return{...w,why:w.why}}
+  if(role=='off')return{...LIB.rest[1],why:'Ikke en af dine træningsdage. Hvil, eller gå en tur.'};
+  if(role=='rest')return{...LIB.rest[1],why:'Fast hviledag – kroppen bliver stærkere, når den hviler.'};
+  if(role=='rest2')return{...LIB.rest[0],why:'Let dag før weekendens lange tur.'};
+  if(role=='long')return long(Math.round((LONGMIN[pn]||150)*(light?.6:1))-18);
+  if(role=='go'){if(light)return{...end,why:'Let uge: ingen intervaller, så kroppen kan nå at bygge sig op.'};const gi=weekRoles().slice(0,wd).filter(r=>r=='go').length,w=go[gi%go.length];return{...w,why:w.why}}
   return{...end,why:end.why};
 }
 function calInfo(w){
@@ -252,6 +306,7 @@ function renderChat(){
 function ctxText(){
   const P=pmc(),r=readiness(today,P),p=P[today],L=[];
   L.push(`Dato: ${fmtLong(today)}.`);
+  if(avail&&avail.d)L.push(`Træningsdage: ${avail.d.map(i=>['man','tir','ons','tor','fre','lør','søn'][i]).join(', ')}${avail.h?`, maks. ${avail.h} timer om ugen`:''}. Foreslå kun pas på de dage.`);
   L.push(`Atlet: ${prof.name||'ukendt navn'}, vægt ${prof.weight||'ukendt'} kg, FTP ${prof.ftp||'ukendt'} W${prof.ftp&&prof.weight?` (${dec(prof.ftp/prof.weight,2)} W/kg)`:''}. Hovedsport: ${mainSport()=='bike'?'cykling':'løb'}.`);
   if(prof.pz&&prof.pz.length)L.push('Wattzoner: '+prof.pz.map(z=>`Z${z.zone} ${z.min}-${z.max||'+'}`).join(', ')+'.');
   if(prof.hr&&prof.hr.length)L.push('Pulszoner: '+prof.hr.map(z=>`Z${z.zone} ${z.min}-${z.max||'+'}`).join(', ')+'.');

@@ -52,6 +52,20 @@ async function open(b, sc, width = 390, hash = 'i-dag') {
     ok(r.flIn <= 1000 && r.flIn > 800, 'Væske indendørs: over 800, højst 1000 ml/t', r.flIn);
     ok(r.cl10 >= 930 && r.cl10 <= 1180, 'Carb loading 98 kg: ca. 980–1180 g', r.cl10);
     ok(r.cl7 >= 460 && r.cl7 <= 700, 'Carb loading 70 kg kort løb: ca. 490–700 g', r.cl7);
+    const av = await p.evaluate(() => {
+      const V = window.__vyro, def = V.weekRoles().join(',');
+      const msg = V.setAvail([1, 3, 5], 5), r = V.weekRoles().join(',');
+      const t = V.parseKey(V.today), mon = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 7 - ((t.getDay() + 6) % 7));
+      const wk = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); const w = V.calPlan(V.dkey(d)); return { n: w.n, m: V.calInfo(w).mins }; });
+      V.setAvail([1, 3, 5], 3); const wk3 = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(d.getDate() + i); return V.calInfo(V.calPlan(V.dkey(d))).mins; });
+      const four = (V.setAvail([0, 1, 3, 5], 0), V.weekRoles().join(','));
+      const two = (V.setAvail([5, 6], 0), V.weekRoles().join(','));
+      V.setAvail([], 0);
+      return { def, msg, r, wk, wk3, four, two, back: V.weekRoles().join(',') };
+    });
+    const avMin = av.wk.reduce((a, x) => a + x.m, 0);
+    ok(av.r == 'off,go,off,easy,off,long,off' && avMin <= 300 && av.wk3.reduce((a, b) => a + b, 0) <= 185 && av.wk3[5] >= 60 && av.four.split(',').filter(x => x == 'go').length == 2 && av.wk[0].n == 'Hviledag' && av.wk[5].n == 'Langtur' && av.wk[5].m > av.wk[1].m && /3 dage om ugen · maks\. 5 timer/.test(av.msg), 'Træningsdage og timer styrer kalenderen', JSON.stringify(av));
+    ok(av.two == 'off,off,off,off,off,long,go' && av.back == av.def && (await p.$$('[data-avd]')).length == 7, 'Weekendrytter + nulstil til standarduge', av.two);
     ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
     await p.close();
   }
