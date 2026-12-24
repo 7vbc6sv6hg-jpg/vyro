@@ -3,6 +3,8 @@
 import crypto from 'node:crypto';
 
 export const STRAVA = process.env.STRAVA_BASE || 'https://www.strava.com';
+// API-adressen kan skiftes uafhængigt af login (OAuth): sæt STRAVA_API_BASE til hele basis-adressen inkl. evt. sti.
+const STRAVA_API = (process.env.STRAVA_API_BASE || STRAVA + '/api/v3').replace(/\/$/, '');
 const COOKIE = 'vyro_s';
 const key = () => {
   const s = process.env.SESSION_SECRET;
@@ -81,7 +83,7 @@ export const clearSession = (req, res) => setCookie(req, res, COOKIE, '', 0);
 
 export async function strava(s, path, params = {}) {
   if (!s.at) throw Object.assign(new Error('Strava ikke forbundet'), { status: 401 });
-  const u = new URL(STRAVA + '/api/v3' + path);
+  const u = new URL(STRAVA_API + path);
   Object.entries(params).forEach(([k, v]) => v != null && v !== '' && u.searchParams.set(k, v));
   const r = await fetch(u, { headers: { Authorization: 'Bearer ' + s.at } });
   if (!r.ok) throw Object.assign(new Error('Strava ' + r.status), { status: r.status, retryAfter: r.headers.get('retry-after') });

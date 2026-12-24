@@ -541,6 +541,13 @@ try {
     ok(!e5.length, 'Ingen JS-fejl (Intervals.icu)', e5.join(' | '));
     await c5.close();
   }
+  console.log('Strava API-adresse');
+  {
+    const run = extra => new Promise(r => { let o = ''; const c = spawn('node', ['--input-type=module', '-e', "import { strava } from './api/_lib.js'; globalThis.fetch = async u => { console.log(String(u)); return { ok: true, json: async () => ({}) }; }; await strava({ at: 'x' }, '/athlete');"], { env: { PATH: process.env.PATH, ...extra } }); c.stdout.on('data', d => o += d); c.on('exit', () => r(o.trim())); });
+    const u0 = await run({}), u1 = await run({ STRAVA_API_BASE: 'https://api.example.org/' });
+    ok(u0 == 'https://www.strava.com/api/v3/athlete', 'Standard er uændret', u0);
+    ok(u1 == 'https://api.example.org/athlete', 'STRAVA_API_BASE skifter kun API-adressen', u1);
+  }
 } finally { await b.close(); dev.kill(); fake.close(); claudeFake.close(); upstash.close(); off.close(); icuSrv.close(); }
 console.log(`\n${pass} bestået, ${fail} fejlet`);
 process.exit(fail ? 1 : 0);

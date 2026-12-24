@@ -7,14 +7,88 @@ const PRESETS=[['p:long','Langtur 3 t','bike',180,1,10],['p:gf','Gran fondo 5 t'
 function tripList(){
   const out=[];const r=readiness(today,pmc());
   if(r&&r.v!='rest'){const w=woFor(r.v),T=flat(w,typical()).reduce((a,x)=>a+x.min,0),b=mainSport()=='bike';
-    out.push({id:'wo',label:'Dagens pas',name:w.n,sport:b?'bike':'run',mins:T,intens:r.v=='go'?2:1,temp:b?20:8,indoor:b,src:'dagens pas'})}
-  races.filter(rc=>!rc.date||rc.date>=today).forEach(rc=>out.push(raceTrip(rc)));
+    out.push({id:'wo',label:'Dagens pas',name:w.n,sport:b?'bike':'run',mins:T,intens:r.v=='go'?2:1,...wxToday(b),src:'dagens pas'})}
+  races.filter(rc=>!rc.date||rc.date>=today).forEach(rc=>out.push(wxRace(raceTrip(rc))));
   acts.filter(a=>a.mins>=30&&kindOf(a.sport)!='other').slice(0,6).forEach(a=>{const ph=a.re/(a.mins/60);
     out.push({id:'a:'+a.id,label:a.name,name:a.name,sport:/Trail/.test(a.sport)?'trail':kindOf(a.sport),mins:a.mins,intens:ph<45?0:ph<75?1:ph<110?2:3,
       temp:a.temp!=null?a.temp:a.virtual?20:10,indoor:a.virtual,src:fmtShort(a.date)})});
   PRESETS.forEach(([id,l,s,m,i,t])=>out.push({id,label:l,name:l,sport:s,mins:m,intens:i,temp:t,indoor:false,src:'skabelon'}));
   return out;
 }
+/* ---------- VEJR (Open-Meteo, hentes direkte i browseren) ---------- */
+// Sted og prognose gemmes kun på telefonen. Positionen afrundes til ca. 10 km, før den bruges.
+const WXAPI='https://api.open-meteo.com/v1/forecast';
+const CITY={'København':[55.68,12.57],'Aarhus':[56.16,10.2],'Odense':[55.4,10.39],'Aalborg':[57.05,9.92],'Esbjerg':[55.47,8.45],'Frederikshavn':[57.44,10.54],'Helsingør':[56.03,12.59],'Herning':[56.14,8.98],'Hillerød':[55.93,12.31],'Holstebro':[56.36,8.62],'Horsens':[55.86,9.85],'Kolding':[55.49,9.47],'Nykøbing F':[54.77,11.87],'Næstved':[55.23,11.76],'Randers':[56.46,10.04],'Roskilde':[55.64,12.08],'Rønne':[55.1,14.71],'Silkeborg':[56.17,9.55],'Slagelse':[55.4,11.35],'Svendborg':[55.06,10.61],'Sønderborg':[54.91,9.79],'Thisted':[56.96,8.69],'Vejle':[55.71,9.54],'Viborg':[56.45,9.4]};
+let wx=ls.get('vyro.wx',null)||{},wxC=ls.get('vyro.wxc',null)||{},wxErr={},wxBusy={},wxGeo='';
+const wxSave=()=>ls.set('vyro.wx',wx);
+const cityLoc=n=>Object.hasOwn(CITY,n)?{n,la:CITY[n][0],lo:CITY[n][1]}:null;
+const wxOut=bike=>wx.d==today?!!wx.out:!bike; // valget gælder i dag; ellers cykling inde og løb ude
+function raceLoc(rc){
+  const own=cityLoc(wx.rc&&wx.rc[rc.id]);if(own)return own;
+  const ws=String(rc.place||'').replace(/Århus/i,'Aarhus').replace(/Ålborg/i,'Aalborg').toLowerCase().split(/[^\p{L}]+/u);
+  return cityLoc(Object.keys(CITY).find(c=>ws.includes(c.toLowerCase())));
+}
+const wxKey=l=>l.la+','+l.lo;
+async function wxFetch(l){
+  const k=wxKey(l);if(wxBusy[k])return;wxBusy[k]=1;delete wxErr[k];
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);
+  try{
+    const r=await fetch(`${WXAPI}?latitude=${l.la}&longitude=${l.lo}&hourly=temperature_2m&forecast_days=8&timezone=auto`,{signal:ac.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!r.ok)throw new Error('wx');
+    const h=(await r.json()).hourly,d={};
+    h.time.forEach((t,i)=>{const v=h.temperature_2m[i];if(typeof v=='number'&&v>-60&&v<60)(d[t.slice(0,10)]=d[t.slice(0,10)]||{})[+t.slice(11,13)]=v});
+    if(!Object.keys(d).length)throw new Error('wx');
+    Object.keys(wxC).forEach(x=>{if(Date.now()-wxC[x].at>864e5)delete wxC[x]});
+    wxC[k]={at:Date.now(),d};ls.set('vyro.wxc',wxC);
+  }catch(e){wxErr[k]=Date.now()}
+  finally{clearTimeout(tm);delete wxBusy[k]}
+  renderFuel();
+}
+// Snittemperatur i et tidsrum. Henter prognosen, hvis den mangler eller er over 1 time gammel (efter fejl prøves igen efter 10 min).
+function wxTemp(l,day,h0,h1){
+  const k=wxKey(l),c=wxC[k],fresh=c&&c.d&&Date.now()-c.at<36e5;
+  if(!fresh){if(!wxBusy[k]&&!(Date.now()-wxErr[k]<6e5))setTimeout(()=>wxFetch(l),0);return{st:wxErr[k]&&!wxBusy[k]?'err':'wait'}}
+  const v=[];for(let h=h0;h<=Math.min(23,h1);h++){const t=c.d[day]&&c.d[day][h];if(t!=null)v.push(t)}
+  return v.length?{st:'ok',t:Math.round(v.reduce((a,b)=>a+b,0)/v.length)}:{st:'err'};
+}
+// Dagens pas: inde 20 °C, ude dagens temperatur kl. 9–18. Uden prognose bruges antagelsen (løb 8 °C, cykling normalen for måneden).
+function wxToday(bike){
+  if(!wxOut(bike))return{temp:20,indoor:true,tsrc:'indendørs'};
+  const base=bike?MTEMP[parseKey(today).getMonth()]:8;
+  if(!wx.loc)return{temp:base,indoor:false,tsrc:'antaget',wxs:'loc'};
+  const r=wxTemp(wx.loc,today,9,18);
+  return r.st=='ok'?{temp:r.t,indoor:false,tsrc:'i dag, '+wx.loc.n,wxs:'ok'}:{temp:base,indoor:false,tsrc:'antaget',wxs:r.st};
+}
+// Løb inden for 7 dage: prognosen for løbsdagen i det tidsrum, løbet forventes at vare
+function wxRace(t){
+  const rc=t.race,d=t.est.days;if(d==null||d<0||d>7)return t;
+  const l=raceLoc(rc);if(!l)return{...t,wxs:'loc'};
+  const h0=/^\d{1,2}:\d{2}/.test(rc.start||'')?Math.min(23,parseInt(rc.start,10)):10,r=wxTemp(l,rc.date,h0,h0+Math.floor(t.mins/60));
+  return r.st=='ok'?{...t,temp:r.t,wxs:'ok',tsrc:'prognose, '+l.n,est:{...t.est,tempSrc:'prognose for '+l.n+' fra Open-Meteo'}}:{...t,wxs:r.st};
+}
+function renderWx(t){
+  const el=$('wx'),wo=t.id=='wo',rc=t.race;el.hidden=!wo&&!t.wxs;if(el.hidden){el.innerHTML='';return}
+  const out=!t.indoor,l=wo?wx.loc:raceLoc(rc),T=Math.round(t.temp);
+  const msg=!out?'':t.wxs=='ok'?`${T} °C ${wo?'i dag':'ventet på løbsdagen'} · ${esc(l.n)}. Vejrdata: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>`
+    :t.wxs=='wait'?'Henter vejret …':t.wxs=='err'?`Vejret kunne ikke hentes. Planen regner med ${T} °C.`:(wxGeo||'Vælg et sted for at bruge vejret.')+` Indtil da regner planen med ${T} °C.`;
+  const foc=document.activeElement&&el.contains(document.activeElement)?document.activeElement.dataset.wx:'';
+  el.innerHTML=(wo?`<div class="seg" role="group" aria-label="Inde eller ude"><button type="button" data-wx="in" aria-pressed="${!out}">Inde</button><button type="button" data-wx="out" aria-pressed="${out}">Ude</button></div>`:'')
+    +(out?`<div class="wxr">${wo?'<button type="button" class="ghost sm" data-wx="geo">Brug min position</button>':''}<select data-wx="city" aria-label="By for vejret"><option value="">Vælg by</option>${Object.keys(CITY).map(c=>`<option${l&&l.n==c?' selected':''}>${c}</option>`).join('')}</select>${t.wxs=='err'?'<button type="button" class="ghost sm" data-wx="retry">Prøv igen</button>':''}</div><p class="note" aria-live="polite">${msg}</p>`:'');
+  if(foc){const b=el.querySelector(`[data-wx="${foc}"]`);if(b)b.focus({preventScroll:true})}
+}
+$('wx').addEventListener('click',e=>{const b=e.target.closest('button[data-wx]');if(!b||!fuelNow)return;const a=b.dataset.wx;wxGeo='';
+  if(a=='in'||a=='out'){wx.d=today;wx.out=a=='out';wxSave();renderFuel()}
+  else if(a=='retry'){wxErr={};renderFuel()}
+  else if(a=='geo'){
+    const no=m=>{wx.loc=null;wxSave();wxGeo=m;renderFuel()};
+    if(!navigator.geolocation)return no('Din position er ikke tilgængelig her. Vælg en by i stedet.');
+    b.disabled=true;b.textContent='Finder position …';
+    navigator.geolocation.getCurrentPosition(p=>{const f=v=>Math.round(v*10)/10;wx.loc={n:'din position',la:f(p.coords.latitude),lo:f(p.coords.longitude)};wxSave();renderFuel()},
+      x=>no(x&&x.code==1?'VeloFeed fik ikke lov til at bruge din position. Vælg en by i stedet.':'Din position kunne ikke findes. Vælg en by i stedet.'),{timeout:10000,maximumAge:36e5});
+  }});
+$('wx').addEventListener('change',e=>{if(e.target.dataset.wx!='city'||!fuelNow)return;wxGeo='';const l=cityLoc(e.target.value),rc=fuelNow.t.race;
+  if(rc){const keep={};races.forEach(r=>{if(wx.rc&&wx.rc[r.id])keep[r.id]=wx.rc[r.id]});if(l)keep[rc.id]=l.n;else delete keep[rc.id];wx.rc=keep}else wx.loc=l;
+  wxSave();renderFuel()});
 function fuelLevel(){
   const wk=acts.filter(a=>a.date>=dkey(ago(55))).reduce((s,a)=>s+a.mins,0)/60/8,wkg=prof.ftp&&prof.weight?prof.ftp/prof.weight:0;
   return{l:wk>=12||(wkg>=4.5&&wk>=8)?2:wk>=6||wkg>=3.5?1:0,wk,wkg};
@@ -34,7 +108,7 @@ function renderFuel(){
   const gotC=p.carb&&!p.generic?`<p class="hit">dine produkter: ${p.gotC} g/t</p>`:'';
   $('kpis').innerHTML=[[p.carb,'g','kulhydrat i timen',gotC],[p.mins<45?'–':p.fl,'ml','væske i timen',''],[p.mins<45?'–':p.na,'mg','natrium i timen',p.mins>=45&&!p.generic?`<p class="hit">dine produkter: ${p.gotNa} mg/t</p>`:''],[r10(p.totalC||p.carb*p.mins/60),'g','kulhydrat i alt','']]
     .filter((k,i)=>p.carb||i!=3).map(([n,u,l,x],i)=>!p.carb&&i==0?`<div class="kpi k0"><div class="k0t">Ingen energi nødvendig</div><p>${p.mins<45?'under 45 min':'ved dette pas'} – fokus på væske</p></div>`:`<div class="kpi"><div class="num">${n}<small>${n==='–'?'':u}</small></div><p>${l}</p>${x}</div>`).join('');
-  $('cond').innerHTML=[`<span><b>${dec(f.kg,0)} kg</b> ${kgOwn?'din vægt':prof.weight?'fra '+(window.VYRO_SRC||'Strava'):'antaget'}</span>`,`<span><b>${Math.round(f.temp)} °C</b> ${t.indoor?'indendørs':t.race?(t.race.date?'normal for måneden':'antaget'):t.src=='skabelon'?'antaget':'fra turen'}</span>`,`<span>Svedtab <b>${['lavt','normalt','højt'][sweat]}</b>${t.indoor?' – indendørs':''}</span>`,(f.cmax?`<span>Loft <b>${f.cmax} g/t</b> · dit valg</span>`:`<span>Niveau <b>${LVN[L.l]}</b> · ${dec(L.wk)} t/uge${L.wkg?' · '+dec(L.wkg,2)+' W/kg':''}</span>`)].join('');
+  $('cond').innerHTML=[`<span><b>${dec(f.kg,0)} kg</b> ${kgOwn?'din vægt':prof.weight?'fra '+(window.VYRO_SRC||'Strava'):'antaget'}</span>`,`<span><b>${Math.round(f.temp)} °C</b> ${t.tsrc?esc(t.tsrc):t.indoor?'indendørs':t.race?(t.race.date?'normal for måneden':'antaget'):t.src=='skabelon'?'antaget':'fra turen'}</span>`,`<span>Svedtab <b>${['lavt','normalt','højt'][sweat]}</b>${t.indoor?' – indendørs':''}</span>`,(f.cmax?`<span>Loft <b>${f.cmax} g/t</b> · dit valg</span>`:`<span>Niveau <b>${LVN[L.l]}</b> · ${dec(L.wk)} t/uge${L.wkg?' · '+dec(L.wkg,2)+' W/kg':''}</span>`)].join('');
   const packTxt=[...p.pack.map(({p:q,n})=>`${n}× ${esc(q.name)}`),p.drink&&p.dServTotal?`${dec(p.dServTotal,1).replace(',0','')} portion${p.dServTotal>1?'er':''} ${esc(p.drink.name)} (${dec(p.totalF/1000)} l)`:p.nEv?`${dec(p.totalF/1000)} l væske`:''].filter(Boolean);
   $('pack').innerHTML=packTxt.length?`<b>Pakkeliste</b>${packTxt.map(x=>`<span>${x}</span>`).join('')}`:'';
   const T=Math.max(p.mins,1),many=p.ev.length>8;
@@ -65,7 +139,7 @@ function renderFuel(){
   $('phases').innerHTML=t.race?warn.map(w=>`<p class="phw">${w}</p>`).join(''):`<div class="card phc">${warn.map(w=>`<p class="phw">${w}</p>`).join('')}<div class="phg">${[['Før',pre],['Under',during],['Efter',post]].map(([h,l])=>`<div class="phase"><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>
     <details class="phm"><summary>Flere råd</summary><ul>${more.map(x=>`<li>${x}</li>`).join('')}</ul></details></div>`;
   renderRacePrep(t,f,p);
-  fuelNow={t,f,p};$('stkB').hidden=!p.ev.length;$('stkMsg').textContent='';
+  fuelNow={t,f,p};renderWx(t);$('stkB').hidden=!p.ev.length;$('stkMsg').textContent='';
 }
 /* ---------- FUEL-MÆRKAT (print til styret) OG BAGGRUND (låseskærm) ---------- */
 const qtyTxt=items=>{const m=new Map();items.forEach(p=>m.set(p,(m.get(p)||0)+1));return[...m].map(([p,n])=>`${n>1?n+'× ':''}${p.name}`).join(' + ')};

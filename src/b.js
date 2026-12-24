@@ -142,7 +142,7 @@ function renderWorkout(r){
   $('woBadge').textContent='Dagens træningspas · '+TXT[r.v][0];$('woBadge').style.cssText=`background:${HEX[r.v]};color:#0e1012;border-color:${HEX[r.v]}`;
   if(!st.length){if(w.race){$('woBadge').textContent='Løbsdag 🏁';$('woWhy').textContent=w.why}
     $('woProf').innerHTML=`<div class="empty" style="width:100%;align-self:center"><p>${w.race?'Ingen træning i dag – kun 10–15 min opvarmning før start. Fuelplanen til løbet ligger under Fuel.':'Ingen træning i dag. Gå en tur på 20–30 min, spis godt og gå tidligt i seng.'}</p></div>`;['woStats','woSteps','woLeg','woAxis'].forEach(i=>$(i).innerHTML='');$('woActs').hidden=true;$('woMsg').textContent='';return}
-  $('woActs').hidden=false;
+  $('woActs').hidden=false;woTargets(bike);
   const top=Math.max(130,...st.map(x=>x.hi+8));
   $('woProf').innerHTML=`<div class="ftp" style="bottom:${100/top*100}%"><span>${bike?'FTP '+ftp+' W':'Tærskel'}</span></div>`+st.map(x=>{const m=(x.lo+x.hi)/2,z=zoneOf(m);return`<i title="${esc(x.n)} · ${x.min} min" style="flex:${x.min} 1 0;height:${Math.round(m/top*100)}%;--c:${z[2]}"></i>`}).join('');
   $('woAxis').innerHTML=`<span>0:00</span><span>${hm(Math.round(T/2))}</span><span>${hm(T)}</span>`;
@@ -178,7 +178,28 @@ async function pushWo(provider){
       :c=='server_unavailable'||c=='upstream_error'?'Uvist om passet nåede frem – tjek appen, før du sender igen.':errText('athletedata',e);
   }finally{btns.forEach(b=>b.disabled=false)}
 }
-$('woZwift').addEventListener('click',()=>pushWo('zwift'));
+/* Zwift-fil (.zwo): dagens pas som XML, lavet i browseren. Power er andel af den FTP, der er sat i Zwift. */
+function zwoFor(w){
+  const f=v=>(v/100).toFixed(2),mid=r=>f((r[0]+r[1])/2);
+  const steps=blocksFor(w,true).map(b=>{
+    if(b.kind=='interval')return`<IntervalsT Repeat="${b.repeats}" OnDuration="${b.work.durationSec}" OffDuration="${b.rest.durationSec}" OnPower="${mid(b.work.targetFtpPct)}" OffPower="${mid(b.rest.targetFtpPct)}"/>`;
+    const[lo,hi]=b.targetFtpPct,d=b.durationSec,l=b.label||'';
+    if(/^Opvarmning/.test(l))return`<Warmup Duration="${d}" PowerLow="${f(lo)}" PowerHigh="${f(hi)}"/>`;
+    // I Zwifts format er PowerLow startværdien og PowerHigh slutværdien – en nedkøling går derfor fra høj til lav
+    if(/^Nedkøling/.test(l))return`<Cooldown Duration="${d}" PowerLow="${f(hi)}" PowerHigh="${f(lo)}"/>`;
+    return`<SteadyState Duration="${d}" Power="${mid([lo,hi])}"/>`});
+  return`<?xml version="1.0" encoding="UTF-8"?>\n<workout_file>\n  <author>VeloFeed</author>\n  <name>${esc(w.n)}</name>\n  <description>${esc(w.why||'')}</description>\n  <sportType>bike</sportType>\n  <tags/>\n  <workout>\n    ${steps.join('\n    ')}\n  </workout>\n</workout_file>\n`;
+}
+function zwoSave(){
+  if(!woCur||!woCur.s||!woCur.s.length)return;
+  const name='velofeed-'+today+'-'+woCur.n.toLowerCase().replace(/æ/g,'ae').replace(/ø/g,'oe').replace(/å/g,'aa').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)+'.zwo';
+  const blob=new Blob([zwoFor(woCur)],{type:'application/xml'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  $('woMsg').textContent='Filen er hentet. Læg den i Dokumenter/Zwift/Workouts/<dit id> på en computer, og genstart Zwift. Passet ligger under dine egne pas (Custom Workouts).';
+}
+// Web: Zwift som fil (kun cykling – løbepas styres af puls, ikke FTP). Garmin skjules, til der er en rigtig forbindelse.
+function woTargets(bike){if(!window.VYRO_WEB)return;$('woGarmin').hidden=true;$('woZwift').hidden=!bike;$('woZwift').textContent='Hent til Zwift'}
+$('woZwift').addEventListener('click',()=>window.VYRO_WEB?zwoSave():pushWo('zwift'));
 $('woGarmin').addEventListener('click',()=>pushWo('garmin'));
 
 /* ---------- I DAG ---------- */
