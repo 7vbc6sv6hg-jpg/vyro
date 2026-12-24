@@ -334,7 +334,7 @@
     + '.vcb button{width:100%;min-height:50px;border-radius:14px;border:0;font:700 16px Inter,sans-serif;cursor:pointer;margin-top:12px;background:#eee8dd;color:#0e1012}.vcb button:disabled{opacity:.4;cursor:default}'
     + '.vcb .sec{background:transparent;color:#939ca1;border:1px solid #26313b;font-weight:600}.vcb .dng{background:transparent;color:#c98a8a;border:1px solid #4a2329;font-weight:600}.vcb .msg{color:#d4a373;font-size:13px;min-height:1em;margin:8px 0 0}';
   // Fjerner brugerens data fra denne telefon (ved log ud / slet), så en anden bruger ikke ser dem
-  const wipe = () => SYNC.concat(['vyro.syncMeta', 'vyro.pb', 'vyro.yl', 'vyro.pw', 'klar.prof', 'vyro.chat', 'vyro.rewind', 'vyro.fb', 'vyro.imp']).forEach(k => rawDel.call(localStorage, k));
+  const wipe = () => SYNC.concat(['vyro.syncMeta', 'vyro.pb', 'vyro.yl', 'vyro.pw', 'klar.prof', 'vyro.chat', 'vyro.rewind', 'vyro.fb', 'vyro.imp', 'vyro.wx', 'vyro.wxc']).forEach(k => rawDel.call(localStorage, k));
   function modal(manage) {
     if (document.getElementById('vco')) return;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -391,7 +391,7 @@
     const card = document.querySelector('[data-jconn] .list'); if (!card) return;
     if (!document.getElementById('vcxCss')) { const st = document.createElement('style'); st.id = 'vcxCss'; st.textContent = CCSS; document.head.appendChild(st); }
     const g = document.querySelector('#cnGa'); if (g) { const t = g.parentElement.querySelector('p'); if (t) t.textContent = 'Søvn, HRV og hvilepuls via Intervals.icu'; }
-    const z = document.querySelector('#cnZw'); if (z) { const t = z.parentElement.querySelector('p'); if (t) t.textContent = 'Ture via Strava eller Intervals.icu'; }
+    const z = document.querySelector('#cnZw'); if (z) { const t = z.parentElement.querySelector('p'); if (t) t.textContent = 'Ture via Strava eller Intervals.icu · dagens pas som .zwo-fil'; }
     let box = document.getElementById('vcx');
     if (!box) { box = document.createElement('div'); box.id = 'vcx'; card.after(box); }
     const n = imp().acts.length, last = n ? imp().acts[0].start.slice(0, 10) : '';

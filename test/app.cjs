@@ -134,6 +134,86 @@ async function open(b, sc, width = 390, hash = 'i-dag') {
     await p.close();
   }
 
+  console.log('3e. Zwift-fil og vejr');
+  {
+    // Fast pas i dag (flyttet hertil), så testen er uafhængig af ugedag og form
+    const start = async (o = {}) => {
+      const c = await b.newContext({ viewport: { width: 360, height: 844 }, ...(o.geo ? { geolocation: { latitude: 55.7123, longitude: 9.5361 }, permissions: ['geolocation'] } : {}) });
+      const p = await c.newPage(), errs = [], calls = [];
+      p.on('pageerror', e => errs.push(e.message));
+      await p.route('https://api.open-meteo.com/**', r => { calls.push(r.request().url());
+        if (o.fail) return r.fulfill({ status: 500, body: 'nej' });
+        const time = [], temp = [], d = new Date(), z = n => String(n).padStart(2, '0');
+        for (let i = 0; i < 8; i++) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + i); for (let h = 0; h < 24; h++) { time.push(`${x.getFullYear()}-${z(x.getMonth() + 1)}-${z(x.getDate())}T${z(h)}:00`); temp.push(h < 9 ? 2 : 20 + i); } }
+        return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify({ hourly: { time, temperature_2m: temp } }) }); });
+      await p.addInitScript(mock, { acts: o.run ? 'run' : 'bike' });
+      await p.addInitScript(o => { if (o.web) window.VYRO_WEB = true; if (sessionStorage.getItem('wxT')) return; sessionStorage.setItem('wxT', '1');
+        const k = n => { const x = new Date(); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+        localStorage.setItem('vyro.skip', JSON.stringify({ d: k(-1), to: k(0), w: { n: 'Test & <kadence>', why: 'Roligt "pas"', s: [[10, 50, 62, 'Opvarmning'], { r: 6, w: [2, 60, 70, 'Høj kadence'], p: [3, 55, 65] }, [10, 62, 70, 'Zone 2'], [8, 45, 58, 'Nedkøling']] } }));
+        if (o.race) localStorage.setItem('vyro.races', JSON.stringify([{ id: 'w1', name: 'Vejrløbet', date: k(o.race), prio: 'C', sport: 'bike', place: o.place, start: '09:00', route: { label: '60 km', km: 60 } }]));
+        if (o.trip) localStorage.setItem('klar.trip', JSON.stringify(o.trip)); }, o);
+      await p.goto(URL + '#' + (o.hash || 'fuel')); await p.waitForTimeout(900);
+      return { p, c, errs, calls };
+    };
+    {
+      const { p, c, errs, calls } = await start({ web: true, hash: 'i-dag' });
+      ok(await p.isVisible('#woZwift') && await p.isHidden('#woGarmin'), 'Web: Zwift-knap vises, Garmin-knap skjules');
+      const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(() => null), p.click('#woZwift')]);
+      const x = dl ? require('fs').readFileSync(await dl.path(), 'utf8') : '';
+      ok(dl && /^velofeed-\d{4}-\d\d-\d\d-test-kadence\.zwo$/.test(dl.suggestedFilename()), 'Dagens pas hentes som .zwo', dl && dl.suggestedFilename());
+      const st = await p.evaluate(x => { const d = new DOMParser().parseFromString(x, 'application/xml'); return d.querySelector('parsererror') ? 'ugyldig XML' : d.querySelector('name').textContent + '|' + [...d.querySelector('workout').children].map(e => e.tagName + ':' + [...e.attributes].map(a => a.value).join(',')).join('|'); }, x);
+      ok(st == 'Test & <kadence>|Warmup:600,0.50,0.62|IntervalsT:6,120,180,0.65,0.60|SteadyState:600,0.66|Cooldown:480,0.58,0.45', '.zwo har de rigtige trin', st);
+      ok(/Dokumenter\/Zwift\/Workouts\/<dit id>/.test(await p.textContent('#woMsg')), 'Vejledning til Zwift-mappen vises');
+      ok(!calls.length && !errs.length, 'Intet vejrkald uden valg, ingen JS-fejl', errs.join(' | '));
+      await c.close();
+    }
+    {
+      const { p, c } = await start({ web: true, hash: 'i-dag', run: true });
+      ok(await p.isHidden('#woZwift') && await p.isHidden('#woGarmin') && await p.isVisible('#woFuel'), 'Løbepas: ingen Zwift-fil');
+      await c.close();
+    }
+    {
+      const { p, c, errs, calls } = await start({ geo: true });
+      ok(/20 °C indendørs/.test(await p.textContent('#cond')) && (await p.getAttribute('[data-wx="in"]', 'aria-pressed')) == 'true', 'Cykling starter som inde, 20 °C', await p.textContent('#cond'));
+      await p.click('[data-wx="out"]'); await p.waitForTimeout(150);
+      ok(!calls.length && /antaget/.test(await p.textContent('#cond')) && /Vælg et sted/.test(await p.textContent('#wx')), 'Ude uden sted: antagelse, intet kald');
+      await p.selectOption('#wx select', 'Aarhus'); await p.waitForTimeout(400);
+      ok(/latitude=56\.16&longitude=10\.2&/.test(calls[0]) && /20 °C i dag, Aarhus/.test(await p.textContent('#cond')) && /Open-Meteo/.test(await p.textContent('#wx')), 'By: dagens temperatur bruges', await p.textContent('#cond'));
+      await p.click('[data-wx="geo"]'); await p.waitForTimeout(500);
+      ok(calls.length == 2 && /latitude=55\.7&longitude=9\.5&/.test(calls[1]) && /din position/.test(await p.textContent('#cond')), 'Position afrundes og bruges', calls[1]);
+      await p.reload(); await p.waitForTimeout(900);
+      ok(calls.length == 2 && /din position/.test(await p.textContent('#cond')), 'Valg og prognose huskes');
+      ok(await p.evaluate(() => document.documentElement.scrollWidth) <= 360 && !errs.length, 'Vejrvalg passer på 360 px, ingen JS-fejl', errs.join(' | '));
+      await c.close();
+    }
+    {
+      const { p, c, errs, calls } = await start({ fail: true });
+      await p.click('[data-wx="out"]'); await p.waitForTimeout(100); await p.selectOption('#wx select', 'Odense'); await p.waitForTimeout(400);
+      const exp = [3, 4, 7, 12, 16, 19, 21, 21, 17, 12, 7, 4][new Date().getMonth()];
+      ok(new RegExp(`kunne ikke hentes. Planen regner med ${exp} °C`).test(await p.textContent('#wx')) && new RegExp(`${exp} °C antaget`).test(await p.textContent('#cond')), 'Vejr-fejl: tilbage til antagelsen med besked', await p.textContent('#wx'));
+      ok(calls.length == 1, 'Fejl giver ikke gentagne kald', calls.length);
+      await p.click('[data-wx="retry"]'); await p.waitForTimeout(300);
+      ok(calls.length == 2, 'Prøv igen henter igen', calls.length);
+      await p.click('#wx [data-wx="geo"]'); await p.waitForTimeout(500);
+      ok(/Vælg en by i stedet/.test(await p.textContent('#wx')), 'Nægtet position: vælg by i stedet', await p.textContent('#wx'));
+      ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+      await c.close();
+    }
+    {
+      const { p, c, calls } = await start({ race: 3, place: 'Vejle, Danmark', trip: 'r:w1' });
+      ok(/latitude=55\.71&longitude=9\.54&/.test(calls[0] || '') && /23 °C prognose, Vejle/.test(await p.textContent('#cond')) && /23 °C/.test(await p.textContent('#racePrep')), 'Løb om 3 dage bruger prognosen', await p.textContent('#cond'));
+      await c.close();
+      const f = await start({ race: 20, place: 'Vejle', trip: 'r:w1' });
+      ok(!f.calls.length && /normal for måneden/.test(await f.p.textContent('#cond')) && await f.p.isHidden('#wx'), 'Løb om 20 dage bruger normalen');
+      await f.c.close();
+      const u = await start({ race: 2, place: '', trip: 'r:w1' });
+      ok(!u.calls.length && /normal for måneden/.test(await u.p.textContent('#cond')), 'Løb uden kendt by: normalen');
+      await u.p.selectOption('#wx select', 'Viborg'); await u.p.waitForTimeout(400);
+      ok(/22 °C prognose, Viborg/.test(await u.p.textContent('#cond')), 'By kan vælges for løbet', await u.p.textContent('#cond'));
+      await u.c.close();
+    }
+  }
+
   console.log('3d. Denne uge');
   {
     const { p, errs } = await open(b, { acts: 'bike' });
