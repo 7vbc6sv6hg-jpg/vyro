@@ -272,7 +272,7 @@
     if (icuOauth) b.querySelector('#stAlt').href = '/api/icu/login';
     b.querySelector('#stAlt').addEventListener('click', () => icuOauth || setTimeout(() => { const c = document.querySelector('[data-jconn]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80));
     const st = document.createElement('style');
-    st.textContent = '#stConnect{position:sticky;top:0;z-index:60;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#1a232b;border-bottom:1px solid #26313b;padding:12px 16px;color:#eef2f5;font:15px/1.4 Inter,system-ui,sans-serif}#stConnect span{display:block;color:#93a1ad;font-size:13px}#stConnect a{background:#fc5200;color:#fff;font-weight:700;text-decoration:none;border-radius:10px;padding:10px 16px;min-height:24px;white-space:nowrap}#stConnect .stc{display:flex;gap:8px;flex-wrap:wrap}#stConnect a.alt{background:transparent;border:1px solid #3a4651;color:#eef2f5}';
+    st.textContent = '#stConnect{position:sticky;top:0;z-index:60;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#1a232b;border-bottom:1px solid #26313b;padding:12px 16px;color:#eee8dd;font:15px/1.4 Inter,system-ui,sans-serif}#stConnect span{display:block;color:#939ca1;font-size:13px}#stConnect a{background:#fc5200;color:#fff;font-weight:700;text-decoration:none;border-radius:10px;padding:10px 16px;min-height:24px;white-space:nowrap}#stConnect .stc{display:flex;gap:8px;flex-wrap:wrap}#stConnect a.alt{background:transparent;border:1px solid #3a4651;color:#eee8dd}';
     document.head.appendChild(st);
     document.body.prepend(b);
     return b;
@@ -327,12 +327,12 @@
     if (applied && !sessionStorage.getItem('vyro.syncReload')) { sessionStorage.setItem('vyro.syncReload', '1'); location.reload(); }
   }
 
-  const CSS = '.vco{position:fixed;inset:0;z-index:95;background:rgba(5,8,11,.9);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:max(20px,env(safe-area-inset-top)) 14px 20px;font:15px/1.5 Inter,system-ui,sans-serif;color:#eef2f5}'
-    + '.vcb{width:100%;max-width:460px;background:#131a20;border:1px solid #26313b;border-radius:22px;padding:22px}.vcb h2{font:800 28px/1.1 "Barlow Condensed",sans-serif;margin:0 0 8px}.vcb p{color:#93a1ad;margin:0 0 14px;font-size:14px}'
-    + '.vcb label{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;padding:12px 0;border-top:1px solid #26313b;cursor:pointer;font-size:14px}.vcb label small{display:block;color:#93a1ad;margin-top:3px}'
-    + '.vcb input{width:22px;height:22px;margin:1px 0 0;accent-color:#3ddc97}.vcb a{color:#eef2f5}.vcb .req{color:#ffc542;font-size:12px;font-weight:600}'
-    + '.vcb button{width:100%;min-height:50px;border-radius:14px;border:0;font:700 16px Inter,sans-serif;cursor:pointer;margin-top:12px;background:#eef2f5;color:#0b0f13}.vcb button:disabled{opacity:.4;cursor:default}'
-    + '.vcb .sec{background:transparent;color:#93a1ad;border:1px solid #26313b;font-weight:600}.vcb .dng{background:transparent;color:#ff5d6c;border:1px solid #4a2329;font-weight:600}.vcb .msg{color:#ffc542;font-size:13px;min-height:1em;margin:8px 0 0}';
+  const CSS = '.vco{position:fixed;inset:0;z-index:95;background:rgba(5,8,11,.9);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:max(20px,env(safe-area-inset-top)) 14px 20px;font:15px/1.5 Inter,system-ui,sans-serif;color:#eee8dd}'
+    + '.vcb{width:100%;max-width:460px;background:#131a20;border:1px solid #26313b;border-radius:22px;padding:22px}.vcb h2{font:800 28px/1.1 "Barlow Condensed",sans-serif;margin:0 0 8px}.vcb p{color:#939ca1;margin:0 0 14px;font-size:14px}'
+    + '.vcb label{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;padding:12px 0;border-top:1px solid #26313b;cursor:pointer;font-size:14px}.vcb label small{display:block;color:#939ca1;margin-top:3px}'
+    + '.vcb input{width:22px;height:22px;margin:1px 0 0;accent-color:#c27a48}.vcb a{color:#eee8dd}.vcb .req{color:#d4a373;font-size:12px;font-weight:600}'
+    + '.vcb button{width:100%;min-height:50px;border-radius:14px;border:0;font:700 16px Inter,sans-serif;cursor:pointer;margin-top:12px;background:#eee8dd;color:#0e1012}.vcb button:disabled{opacity:.4;cursor:default}'
+    + '.vcb .sec{background:transparent;color:#939ca1;border:1px solid #26313b;font-weight:600}.vcb .dng{background:transparent;color:#c98a8a;border:1px solid #4a2329;font-weight:600}.vcb .msg{color:#d4a373;font-size:13px;min-height:1em;margin:8px 0 0}';
   // Fjerner brugerens data fra denne telefon (ved log ud / slet), så en anden bruger ikke ser dem
   const wipe = () => SYNC.concat(['vyro.syncMeta', 'vyro.pb', 'vyro.yl', 'vyro.pw', 'klar.prof', 'vyro.chat', 'vyro.rewind', 'vyro.fb', 'vyro.imp']).forEach(k => rawDel.call(localStorage, k));
   function modal(manage) {
@@ -374,9 +374,9 @@
   /* ---------- FORBINDELSER: Intervals.icu og import af filer (Profil) ---------- */
   const CCSS = '[data-jconn]{scroll-margin-top:190px}.vcx{display:grid;gap:10px;margin-top:8px;background:var(--p2);border-radius:14px;padding:14px}.vcx p{font-size:13px;color:var(--mute);margin:0}.vcx a{color:var(--ink)}'
     + '.vcx input[type=text],.vcx input[type=password]{min-height:46px;border-radius:12px;border:1px solid var(--line);background:#0d1217;color:var(--ink);font:16px Inter,sans-serif;padding:0 12px;width:100%;box-sizing:border-box}'
-    + '.vcx label{display:grid;gap:4px;font-size:13px;color:var(--mute)}.vcx .row{display:flex;gap:8px;flex-wrap:wrap}.vcx button{background:var(--ink);color:#0b0f13}.vcx button.ghost{background:transparent;color:var(--mute)}'
-    + '.vcx .msg{color:var(--easy);min-height:1em}.vcx .msg.ok{color:var(--go)}.vcx summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}.vcfile{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:var(--ink);color:#0b0f13;border-radius:14px;min-height:46px;padding:0 18px;font-weight:600;cursor:pointer}'
-    + '.vcgo{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;background:var(--go);color:#0b0f13!important;font-weight:700;text-decoration:none;text-align:center;padding:0 16px}.vcx details summary{font-weight:500;color:var(--mute);font-size:14px}'
+    + '.vcx label{display:grid;gap:4px;font-size:13px;color:var(--mute)}.vcx .row{display:flex;gap:8px;flex-wrap:wrap}.vcx button{background:var(--ink);color:#0e1012}.vcx button.ghost{background:transparent;color:var(--mute)}'
+    + '.vcx .msg{color:var(--easy);min-height:1em}.vcx .msg.ok{color:var(--go)}.vcx summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}.vcfile{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:var(--ink);color:#0e1012;border-radius:14px;min-height:46px;padding:0 18px;font-weight:600;cursor:pointer}'
+    + '.vcgo{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;background:var(--go);color:#0e1012!important;font-weight:700;text-decoration:none;text-align:center;padding:0 16px}.vcx details summary{font-weight:500;color:var(--mute);font-size:14px}'
     + '.vcfile input{position:absolute;inset:0;opacity:0;cursor:pointer}.vcfile:focus-within{outline:2px solid var(--go);outline-offset:2px}';
   const ICON = { icu: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 17l4-6 4 3 4-8 6 9"/></svg>',
     file: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>' };
@@ -469,6 +469,6 @@
   // Konto-link i Profil
   addEventListener('DOMContentLoaded', () => {
     const cn = document.getElementById('cnNote');
-    if (cn) { const a = document.createElement('a'); a.href = '#profil'; a.id = 'vcLink'; a.textContent = 'Konto og samtykke'; a.style.cssText = 'display:inline-block;margin-top:10px;color:#93a1ad'; a.addEventListener('click', e => { e.preventDefault(); if (consent) modal(true); }); cn.after(a); }
+    if (cn) { const a = document.createElement('a'); a.href = '#profil'; a.id = 'vcLink'; a.textContent = 'Konto og samtykke'; a.style.cssText = 'display:inline-block;margin-top:10px;color:#939ca1'; a.addEventListener('click', e => { e.preventDefault(); if (consent) modal(true); }); cn.after(a); }
   });
 })();

@@ -42,8 +42,8 @@ function plan(f,list){
   return{mins,carb,fl,na,ev,pack:Object.values(pack),drink,dServTotal:Math.ceil(dServ*nEv*2)/2,generic,
     gotC:nEv?Math.round(sum('c')/h):0,gotNa:nEv?r10(sum('na')/h):0,caf:Math.round(sum('caf')),totalF:r50(flEv*nEv),nEv};
 }
-const gelIc='<svg width="18" height="34" viewBox="0 0 18 34" aria-hidden="true"><path d="M6 1h6v5l4 4v20a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V10l4-4z" fill="#ff8a3d"/><path d="M4 14h10v8H4z" fill="#1a0d03" opacity=".35"/></svg>';
-const dropIc='<svg width="16" height="22" viewBox="0 0 16 22" aria-hidden="true"><path d="M8 1C5 7 1 10.5 1 14.5a7 7 0 0 0 14 0C15 10.5 11 7 8 1z" fill="#4fb3ff"/></svg>';
+const gelIc='<svg width="18" height="34" viewBox="0 0 18 34" aria-hidden="true"><path d="M6 1h6v5l4 4v20a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V10l4-4z" fill="#c27a48"/><path d="M4 14h10v8H4z" fill="#1a0d03" opacity=".35"/></svg>';
+const dropIc='<svg width="16" height="22" viewBox="0 0 16 22" aria-hidden="true"><path d="M8 1C5 7 1 10.5 1 14.5a7 7 0 0 0 14 0C15 10.5 11 7 8 1z" fill="#7f9bb0"/></svg>';
 const saltIc='<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="5" width="16" height="10" rx="5" fill="#e9eef2"/><path d="M10 5v10" stroke="#9aa7b2"/></svg>';
 const barIc='<svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true"><rect x="1" y="2" width="28" height="12" rx="3" fill="#c98a52"/><path d="M8 2v12M15 2v12M22 2v12" stroke="#1a0d03" opacity=".3"/></svg>';
 const icFor=t=>t=='drink'?dropIc:t=='salt'?saltIc:t=='bar'?barIc:gelIc;

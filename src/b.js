@@ -16,7 +16,7 @@ const N=v=>Math.max(0,Number(v)||0);
 const hm=m=>{m=Math.round(m);return Math.floor(m/60)+":"+pad(m%60)};
 const dec=(v,d=1)=>Number(v).toFixed(d).replace('.',',');
 const timeOf=ms=>new Date(ms).toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit'});
-const HEX={go:'#3ddc97',easy:'#ffc542',rest:'#ff5d6c'};
+const HEX={go:'#c27a48',easy:'#d4a373',rest:'#c98a8a'};
 const colOf=s=>s>=67?HEX.go:s>=45?HEX.easy:HEX.rest;
 const r5=v=>Math.round(v/5)*5,r10=v=>Math.round(v/10)*10,r50=v=>Math.round(v/50)*50;
 /* sportsikoner */
@@ -25,7 +25,7 @@ const IC={
  run:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14.5" cy="4.5" r="2"/><path d="m8 21 3-5.5 3 2.5v4M6 11l3-3 4 1 2 3.5 3 1M11 15.5 9.5 12"/></svg>',
  other:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>'};
 const kindOf=s=>/Ride|Bike|Cycl|Velo/.test(s)?'bike':/Run|Walk|Hike/.test(s)?'run':'other';
-const KCOL={bike:'#fc5200',run:'#4fb3ff',other:'#b18cff'};
+const KCOL={bike:'#c27a48',run:'#7f9bb0',other:'#6f7880'};
 
 /* ---------- DATA ---------- */
 let acts=[],loads={},garmin={},planned=[],stOk=false,gaState='loading';
@@ -91,11 +91,11 @@ const LIB={
  rest:[
   {n:'Restitution',why:'Helst hviledag – ellers maks. 30 min meget let.',s:[[30,40,55,'Meget let']]},
   {n:'Hviledag',why:'Fuld hvile i dag giver mest. Gå en tur og sov godt.',s:[]}]};
-const ZONES=[[56,'Z1 Restitution','#6b7d8c'],[76,'Z2 Udholdenhed','#4fb3ff'],[91,'Z3 Tempo','#3ddc97'],[106,'Z4 Tærskel','#ffc542'],[121,'Z5 VO2max','#ff8a3d'],[151,'Z6 Anaerob','#ff5d6c'],[9999,'Z7 Sprint','#b18cff']];
+const ZONES=[[56,'Z1 Restitution','#4a5157'],[76,'Z2 Udholdenhed','#6f7880'],[91,'Z3 Tempo','#9a7556'],[106,'Z4 Tærskel','#c27a48'],[121,'Z5 VO2max','#d99a68'],[151,'Z6 Anaerob','#e8bf95'],[9999,'Z7 Sprint','#eee8dd']];
 const zoneOf=p=>ZONES.find(z=>p<z[0]);
 function mainSport(){let b=0,r=0;acts.forEach(a=>{const k=kindOf(a.sport);if(k=='bike')b+=a.mins;else if(k=='run')r+=a.mins});return r>b*1.2?'run':'bike'}
 function typical(){const s=mainSport(),m=acts.filter(a=>kindOf(a.sport)==s&&a.mins>=20).map(a=>a.mins).sort((a,b)=>a-b);return m.length?clamp(r5(m[Math.floor(m.length/2)]),45,120):60}
-let woPick=null,woKey='',woToday=null,woCur=null;
+let woPick=0,woKey='',woToday=null,woCur=null;
 function flat(w,T){
   const out=[];
   w.s.forEach(x=>{if(Array.isArray(x)){let m=x[0];if(w.fill&&x[3]=='Zone 2')m=Math.max(15,T-18);out.push({min:m,lo:x[1],hi:x[2],n:x[3]})}
@@ -109,20 +109,22 @@ function raceCtx(day=today){
     if(d>=-1&&d<=2&&(!best||Math.abs(d)<Math.abs(best.d)||(d==best.d&&PRN[prio(rc)]<PRN[prio(best.rc)])))best={d,rc}});
   return best;
 }
+// Dagens pas tager udgangspunkt i kalenderens pas for i dag (rolle, langtur, let uge, flyttede pas, løb, timeloft).
+// Formen (readiness) må kun gøre det lettere – aldrig skifte et roligt pas ud med intervaller.
+const HARDN=n=>LIB.go.some(w=>w.n==n&&!w.n.startsWith('Åbnere'));
 function woFor(v){
   if(skip&&skip.d==today)return{...LIB.rest[1],why:skip.to?`Dagens pas er flyttet til ${fmtLong(skip.to)}. Hvil i dag med god samvittighed.`:'Dagens pas er droppet. Ugen fortsætter som planlagt.'};
-  const c=raceCtx();
-  if(c){const rc=c.rc,P=prio(rc);
-    if(c.d==0)return{n:'Løbsdag: '+rc.name,why:'I dag gælder det. Følg fuelplanen, start roligt og kør dit eget løb.',s:[],race:rc};
-    if(c.d==1&&P!='C'&&v!='rest')return{...LIB.go.find(w=>w.n.startsWith('Åbnere')),why:`${rc.name} er i morgen. Korte, skarpe intervaller holder benene friske – ikke mere end det.`};
-    if(c.d==2&&P=='A'&&v!='rest')return{...LIB.easy.find(w=>w.n=='Kadence og teknik'),why:`2 dage til ${rc.name}. Kort og roligt – gem kræfterne.`};
-    if(c.d==-1&&P!='C')return{...LIB.rest[0],why:`Dagen efter ${rc.name}: restitution. Spis og drik godt, og lad kroppen komme sig.`};
-  }
-  const ok=v=='go'?season().cur.go:null,f=ok?LIB[v].filter(w=>ok.includes(w.n)):[],list=f.length?f:LIB[v],d=parseKey(today),doy=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
-  const k=v+today;if(woKey!=k){woKey=k;woPick=doy%list.length}
-  const w0=list[woPick%list.length];
-  if(v!='rest'&&weekRoles()[(d.getDay()+6)%7]=='off')return{...LIB.rest[1],why:'I dag er ikke en af dine træningsdage. Hvil, eller gå en tur – næste pas ligger på din næste træningsdag.'};
-  return fitW(w0,dayMax(today));
+  const base=skip&&skip.to==today?{...skip.w,why:`Flyttet hertil fra ${fmtLong(skip.d)}. `+(skip.w.why||'')}:calPlan(calSrc(today));
+  if(base.race||!base.s||!base.s.length)return base;
+  const hard=HARDN(base.n),long=base.n=='Langtur';
+  let w=base;
+  if(v=='rest'&&(hard||long))w={...LIB.rest[0],why:'Kroppen beder om ro i dag. Vi har byttet passet ud med restitution – planen fortsætter i morgen.'};
+  else if(v=='easy'&&hard)w={...LIB.easy[0],why:'Din form er lidt nede i dag, så intervallerne er skiftet ud med en rolig tur.'};
+  else if(v=='easy'&&long)w={...fitW(base,Math.max(60,Math.round(flat(base,typical()).reduce((a,x)=>a+x.min,0)*.7/5)*5)),why:'Langtur, men lidt kortere end planlagt – din form er lidt nede i dag. Hold det helt roligt.'};
+  // "Andet forslag": skift til et andet pas af samme slags
+  if(woPick){const L=hard&&w===base?LIB.go.filter(x=>!x.n.startsWith('Åbnere')):w.s.length&&!long?LIB.easy:null;
+    if(L){const k=L.findIndex(x=>x.n==w.n),x=L[((k<0?0:k)+woPick)%L.length];w={...x,why:x.why}}}
+  return w===base?w:fitW(w,dayMax(today));
 }
 const runZ=p=>p<56?1:p<76?2:p<91?3:p<106?4:5;
 function hrRange(z){const h=(prof.hr||[]).find(x=>x.zone==z);return h?`${h.min||'<'}${h.max?'–'+h.max:'+'} bpm`:`zone ${z}`}
@@ -137,7 +139,7 @@ function renderWorkout(r){
   // Forbrænding: mekanisk arbejde (kJ) / 4,184 kJ pr. kcal / ca. 24 % effektivitet i kroppen ≈ samme tal i kcal.
   const kcal=Math.round(avgW*T*60/1000/4.184/0.24/10)*10;
   $('woTitle').textContent=(bike?'':'Løb · ')+w.n;$('woWhy').textContent=w.why+(!st.length?'':bike?` Mål sat ud fra din FTP på ${ftp} W.`:' Mål er dine pulszoner fra Strava.');$('woNext').hidden=!!(skip&&skip.d==today);
-  $('woBadge').textContent='Dagens træningspas · '+TXT[r.v][0];$('woBadge').style.cssText=`background:${HEX[r.v]};color:#0b0f13;border-color:${HEX[r.v]}`;
+  $('woBadge').textContent='Dagens træningspas · '+TXT[r.v][0];$('woBadge').style.cssText=`background:${HEX[r.v]};color:#0e1012;border-color:${HEX[r.v]}`;
   if(!st.length){if(w.race){$('woBadge').textContent='Løbsdag 🏁';$('woWhy').textContent=w.why}
     $('woProf').innerHTML=`<div class="empty" style="width:100%;align-self:center"><p>${w.race?'Ingen træning i dag – kun 10–15 min opvarmning før start. Fuelplanen til løbet ligger under Fuel.':'Ingen træning i dag. Gå en tur på 20–30 min, spis godt og gå tidligt i seng.'}</p></div>`;['woStats','woSteps','woLeg','woAxis'].forEach(i=>$(i).innerHTML='');$('woActs').hidden=true;$('woMsg').textContent='';return}
   $('woActs').hidden=false;
@@ -154,7 +156,7 @@ function renderWorkout(r){
     return`<div class="step" style="--c:${z[2]}"><span class="t">${x.t}</span><div><strong>${esc(x.n)}</strong><p>${esc(z[1])}${x.sub&&bike?' · '+esc(x.sub):x.sub?' · '+esc(x.sub.replace(/ ved .*/,'')):''}</p></div>${tg}</div>`}).join('');
   $('woFuel').dataset.mins=T;$('woFuel').dataset.int=r.v=='go'?2:r.v=='easy'?1:0;
 }
-$('woNext').addEventListener('click',()=>{const r=readiness(today,pmc());if(!r)return;woPick++;$('woMsg').textContent='';renderWorkout(r)});
+$('woNext').addEventListener('click',()=>{const r=readiness(today,pmc());if(!r)return;woPick=(woPick||0)+1;$('woMsg').textContent='';renderWorkout(r)});
 $('woFuel').addEventListener('click',()=>{trip='wo';ls.set('klar.trip',trip);renderFuel();location.hash='fuel'});
 function blocksFor(w,bike){
   const leaf=(x,kind)=>{const b={kind,durationSec:Math.round(x[0]*60)};if(x[3])b.label=String(x[3]).slice(0,60);if(bike)b.targetFtpPct=[x[1],x[2]];else b.targetHrZone=runZ((x[1]+x[2])/2);return b};
@@ -231,7 +233,7 @@ function renderToday(){
     const c=HEX[r.v];
     $('score').textContent=r.total;$('verdict').textContent=TXT[r.v][0];$('verdict').style.color=c;
     $('rec').textContent=TXT[r.v][1]+(r.g?'':' Beregnet ud fra din træning – søvn og HRV kommer med, når Garmin-data er aktive.');
-    $('rg0').setAttribute('stop-color',c);$('rg1').setAttribute('stop-color',r.v=='go'?'#4fb3ff':r.v=='easy'?'#ff8a3d':'#b18cff');
+    $('rg0').setAttribute('stop-color',c);$('rg1').setAttribute('stop-color',r.v=='go'?'#7f9bb0':r.v=='easy'?'#c27a48':'#a9553a');
     arc.style.strokeDashoffset=540.35*(1-r.total/100);$('hl').style.setProperty('--glow',c);
     $('factors').innerHTML=r.parts.map(x=>`<div class="f"><span>${x.k}</span><div class="bar"><i style="width:${Math.round(x.s)}%;background:${colOf(x.s)}"></i></div><span>${Math.round(x.s)}</span></div>`).join('');
   }
@@ -282,7 +284,7 @@ function renderTrend(){
 function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y)/864e5+1)/7)}
 function drawPmc(P){
   const svg=$('pmcsvg'),W=svg.clientWidth||700,H=260,L=34,R=86,T=16,B=26;
-  if(!stOk){svg.innerHTML=`<text x="${W/2}" y="${H/2}" fill="#93a1ad" text-anchor="middle" font-size="14">Grafen vises, når Strava er forbundet</text>`;return}
+  if(!stOk){svg.innerHTML=`<text x="${W/2}" y="${H/2}" fill="#939ca1" text-anchor="middle" font-size="14">Grafen vises, når Strava er forbundet</text>`;return}
   const days=[];for(let i=83;i>=0;i--)days.push(dkey(ago(i)));
   const v=days.map(k=>P[k]);
   const mx=Math.max(20,...v.map(x=>x.ctl))*1.1;
@@ -292,17 +294,17 @@ function drawPmc(P){
   const bw=Math.max(2,(W-L-R)/days.length*.6);
   const line=(f,c)=>`<path d="${v.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p[f]).toFixed(1)).join(' ')}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>`;
   const area=`<path d="${v.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p.ctl).toFixed(1)).join(' ')} L${x(days.length-1)} ${y(0)} L${x(0)} ${y(0)}Z" fill="url(#pg)"/>`;
-  const grid=[0,.5,1].map(f=>{const val=Math.round(mx*f/1.1);return`<line x1="${L}" x2="${W-R}" y1="${y(val)}" y2="${y(val)}" stroke="#1f2a33"/><text x="${L-6}" y="${y(val)+4}" fill="#93a1ad" font-size="12" text-anchor="end">${val}</text>`}).join('');
-  const bars=v.map((p,i)=>{const t=p.tsb,c=t<-20?'#ff5d6c':t<-5?'#ffc542':'#3ddc97';return`<rect x="${x(i)-bw/2}" y="${Math.min(ty(t),y0)}" width="${bw}" height="${Math.max(1,Math.abs(ty(t)-y0))}" rx="1.5" fill="${c}" opacity=".85"/>`}).join('');
-  const ticks=(W<520?[0,42,83]:[0,28,56,83]).map(i=>`<text x="${x(i)}" y="${H-6}" fill="#93a1ad" font-size="12" text-anchor="${i==0?'start':i==83?'end':'middle'}">${i==83?'i dag':esc(fmtShort(days[i]))}</text>`).join('');
+  const grid=[0,.5,1].map(f=>{const val=Math.round(mx*f/1.1);return`<line x1="${L}" x2="${W-R}" y1="${y(val)}" y2="${y(val)}" stroke="#1f2a33"/><text x="${L-6}" y="${y(val)+4}" fill="#939ca1" font-size="12" text-anchor="end">${val}</text>`}).join('');
+  const bars=v.map((p,i)=>{const t=p.tsb,c=t<-20?'#c98a8a':t<-5?'#d4a373':'#c27a48';return`<rect x="${x(i)-bw/2}" y="${Math.min(ty(t),y0)}" width="${bw}" height="${Math.max(1,Math.abs(ty(t)-y0))}" rx="1.5" fill="${c}" opacity=".85"/>`}).join('');
+  const ticks=(W<520?[0,42,83]:[0,28,56,83]).map(i=>`<text x="${x(i)}" y="${H-6}" fill="#939ca1" font-size="12" text-anchor="${i==0?'start':i==83?'end':'middle'}">${i==83?'i dag':esc(fmtShort(days[i]))}</text>`).join('');
   const last=v[v.length-1],lx=x(days.length-1)+8;
   let ya=y(last.ctl);
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  svg.innerHTML=`<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4fb3ff" stop-opacity=".28"/><stop offset="1" stop-color="#4fb3ff" stop-opacity="0"/></linearGradient></defs>
-   ${grid}${area}${line('ctl','#4fb3ff')}
+  svg.innerHTML=`<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f9bb0" stop-opacity=".28"/><stop offset="1" stop-color="#7f9bb0" stop-opacity="0"/></linearGradient></defs>
+   ${grid}${area}${line('ctl','#7f9bb0')}
    <line x1="${L}" x2="${W-R}" y1="${y0}" y2="${y0}" stroke="#26313b"/>${bars}
-   <text x="${lx}" y="${ya+4}" fill="#4fb3ff" font-size="13" font-weight="600">Fitness ${Math.round(last.ctl)}</text>
-   <text x="${lx}" y="${y0+4}" fill="#eef2f5" font-size="13" font-weight="600">Form ${last.tsb>0?'+':''}${Math.round(last.tsb)}</text>${ticks}`;
+   <text x="${lx}" y="${ya+4}" fill="#7f9bb0" font-size="13" font-weight="600">Fitness ${Math.round(last.ctl)}</text>
+   <text x="${lx}" y="${y0+4}" fill="#eee8dd" font-size="13" font-weight="600">Form ${last.tsb>0?'+':''}${Math.round(last.tsb)}</text>${ticks}`;
 }
 function drawHrv(){
   const svg=$('hrvsvg'),W=svg.clientWidth||600,H=180,P=28,days=hrvDays;
@@ -315,10 +317,10 @@ function drawHrv(){
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   svg.innerHTML=`<defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eee8dd" stop-opacity=".08"/><stop offset="1" stop-color="#eee8dd" stop-opacity="0"/></linearGradient></defs>
   <line x1="${P}" x2="${W-P}" y1="${y(avg)}" y2="${y(avg)}" stroke="#26313b" stroke-dasharray="4 5"/>
-  <text x="${P}" y="${H-6}" fill="#93a1ad" font-size="13">stiplet linje = snit ${Math.round(avg)} ms</text>
+  <text x="${P}" y="${H-6}" fill="#939ca1" font-size="13">stiplet linje = snit ${Math.round(avg)} ms</text>
   <path d="${line} L${x(last.i)} ${H-P} L${x(pts[0].i)} ${H-P}Z" fill="url(#hg)"/><path d="${line}" fill="none" stroke="#eee8dd" stroke-width="2"/>
-  ${pts.map(p=>`<circle cx="${x(p.i)}" cy="${y(p.v)}" r="3" fill="#0b0f13" stroke="#eee8dd" stroke-width="1.5"/>`).join('')}
-  <text x="${Math.min(x(last.i),W-P)}" y="${y(last.v)-12}" fill="#eef2f5" font-size="14" font-weight="600" text-anchor="end">${Math.round(last.v)} ms</text>`;
+  ${pts.map(p=>`<circle cx="${x(p.i)}" cy="${y(p.v)}" r="3" fill="#0e1012" stroke="#eee8dd" stroke-width="1.5"/>`).join('')}
+  <text x="${Math.min(x(last.i),W-P)}" y="${y(last.v)-12}" fill="#eee8dd" font-size="14" font-weight="600" text-anchor="end">${Math.round(last.v)} ms</text>`;
 }
 const chartRO=new ResizeObserver(()=>{if($('v-udvikling').classList.contains('on'))renderTrend()});chartRO.observe($('pmcsvg'));
 

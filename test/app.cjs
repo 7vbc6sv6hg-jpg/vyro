@@ -110,7 +110,7 @@ async function open(b, sc, width = 390, hash = 'i-dag') {
     ok(/^120g/.test(await p.textContent('#kpis')), 'Loft 120 slår igennem', await p.textContent('#kpis'));
     await p.reload(); await p.waitForTimeout(800);
     ok((await p.getAttribute('[data-cmx="120"]', 'aria-pressed')) == 'true', 'Loft huskes efter genindlæsning');
-    await p.click('#fbFab'); await p.fill('#fbT', 'Test af feedback'); await p.click('#fbS'); await p.waitForTimeout(200);
+    await p.click('#fbOpen'); await p.fill('#fbT', 'Test af feedback'); await p.click('#fbS'); await p.waitForTimeout(200);
     ok(/Tak/.test(await p.textContent('#fbMsg')), 'Feedback gemmes');
     ok(await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.fb') || '[]').some(f => f.view == 'fuel' && f.text == 'Test af feedback')), 'Feedback har side og tekst');
     await p.keyboard.press('Escape');

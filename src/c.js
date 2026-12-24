@@ -33,7 +33,7 @@ function renderFuel(){
   $('fSub').textContent=`${sp} · ${hm(p.mins)} · ${INT[f.intens].toLowerCase()} · ${t.src}`;
   const gotC=p.carb&&!p.generic?`<p class="hit">dine produkter: ${p.gotC} g/t</p>`:'';
   $('kpis').innerHTML=[[p.carb,'g','kulhydrat i timen',gotC],[p.mins<45?'–':p.fl,'ml','væske i timen',''],[p.mins<45?'–':p.na,'mg','natrium i timen',p.mins>=45&&!p.generic?`<p class="hit">dine produkter: ${p.gotNa} mg/t</p>`:''],[r10(p.totalC||p.carb*p.mins/60),'g','kulhydrat i alt','']]
-    .map(([n,u,l,x])=>`<div class="kpi"><div class="num">${n}<small>${n==='–'?'':u}</small></div><p>${l}</p>${x}</div>`).join('');
+    .filter((k,i)=>p.carb||i!=3).map(([n,u,l,x],i)=>!p.carb&&i==0?`<div class="kpi k0"><div class="k0t">Ingen energi nødvendig</div><p>${p.mins<45?'under 45 min':'ved dette pas'} – fokus på væske</p></div>`:`<div class="kpi"><div class="num">${n}<small>${n==='–'?'':u}</small></div><p>${l}</p>${x}</div>`).join('');
   $('cond').innerHTML=[`<span><b>${dec(f.kg,0)} kg</b> ${kgOwn?'din vægt':prof.weight?'fra '+(window.VYRO_SRC||'Strava'):'antaget'}</span>`,`<span><b>${Math.round(f.temp)} °C</b> ${t.indoor?'indendørs':t.race?(t.race.date?'normal for måneden':'antaget'):t.src=='skabelon'?'antaget':'fra turen'}</span>`,`<span>Svedtab <b>${['lavt','normalt','højt'][sweat]}</b>${t.indoor?' – indendørs':''}</span>`,(f.cmax?`<span>Loft <b>${f.cmax} g/t</b> · dit valg</span>`:`<span>Niveau <b>${LVN[L.l]}</b> · ${dec(L.wk)} t/uge${L.wkg?' · '+dec(L.wkg,2)+' W/kg':''}</span>`)].join('');
   const packTxt=[...p.pack.map(({p:q,n})=>`${n}× ${esc(q.name)}`),p.drink&&p.dServTotal?`${dec(p.dServTotal,1).replace(',0','')} portion${p.dServTotal>1?'er':''} ${esc(p.drink.name)} (${dec(p.totalF/1000)} l)`:p.nEv?`${dec(p.totalF/1000)} l væske`:''].filter(Boolean);
   $('pack').innerHTML=packTxt.length?`<b>Pakkeliste</b>${packTxt.map(x=>`<span>${x}</span>`).join('')}`:'';
@@ -132,21 +132,21 @@ $('stkPrint').addEventListener('click',async()=>{
 });
 function stkCanvas(){
   const D=stkData(),W=1170,H=2532,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
-  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0b0f13');g.addColorStop(1,'#141d25');x.fillStyle=g;x.fillRect(0,0,W,H);
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0e1012');g.addColorStop(1,'#141d25');x.fillStyle=g;x.fillRect(0,0,W,H);
   const F=(w,s)=>`${w} ${s}px "Barlow Condensed", Inter, system-ui, sans-serif`,I=(w,s)=>`${w} ${s}px Inter, system-ui, sans-serif`;
   const fit=(txt,max)=>{if(x.measureText(txt).width<=max)return txt;while(txt.length>3&&x.measureText(txt+'…').width>max)txt=txt.slice(0,-1);return txt+'…'};
-  let y=820;x.fillStyle='#ff8a3d';x.font=F('700',40);x.fillText('FUELPLAN',90,y);
-  y+=88;x.fillStyle='#eef2f5';x.font=F('800',84);x.fillText(fit(D.title.toUpperCase(),W-180),90,y);
-  y+=60;x.fillStyle='#93a1ad';x.font=I('500',36);x.fillText(fit(D.sub,W-180),90,y);
+  let y=820;x.fillStyle='#c27a48';x.font=F('700',40);x.fillText('FUELPLAN',90,y);
+  y+=88;x.fillStyle='#eee8dd';x.font=F('800',84);x.fillText(fit(D.title.toUpperCase(),W-180),90,y);
+  y+=60;x.fillStyle='#939ca1';x.font=I('500',36);x.fillText(fit(D.sub,W-180),90,y);
   const top=y+50,bottom=H-330,rh=Math.min(104,Math.max(58,(bottom-top)/Math.max(1,D.rows.length)));
   const n=Math.min(D.rows.length,Math.floor((bottom-top)/rh));
   D.rows.slice(0,n).forEach((r,i)=>{const ry=top+i*rh;
     x.fillStyle='#26313b';x.fillRect(90,ry,W-180,2);
-    x.fillStyle='#ff8a3d';x.font=F('800',rh*.55);x.fillText(r.t,90,ry+rh*.66);
-    x.fillStyle='#eef2f5';x.font=I('600',rh*.34);x.fillText(fit(r.what,W-420),300,ry+rh*.46);
-    x.fillStyle='#4fb3ff';x.font=I('500',rh*.26);x.fillText(fit(r.ml,W-420),300,ry+rh*.82)});
-  if(n<D.rows.length){x.fillStyle='#93a1ad';x.font=I('500',30);x.fillText(`+ ${D.rows.length-n} mere i appen`,300,top+n*rh+44)}
-  x.fillStyle='#eef2f5';x.font=I('700',38);x.fillText(fit(D.tot,W-180),90,H-250);
+    x.fillStyle='#c27a48';x.font=F('800',rh*.55);x.fillText(r.t,90,ry+rh*.66);
+    x.fillStyle='#eee8dd';x.font=I('600',rh*.34);x.fillText(fit(r.what,W-420),300,ry+rh*.46);
+    x.fillStyle='#7f9bb0';x.font=I('500',rh*.26);x.fillText(fit(r.ml,W-420),300,ry+rh*.82)});
+  if(n<D.rows.length){x.fillStyle='#939ca1';x.font=I('500',30);x.fillText(`+ ${D.rows.length-n} mere i appen`,300,top+n*rh+44)}
+  x.fillStyle='#eee8dd';x.font=I('700',38);x.fillText(fit(D.tot,W-180),90,H-250);
   {const m=new Path2D('M39.47 25.76Q40.41 24.29 40.48 23.46Q40.55 22.64 39.94 22.28Q39.33 21.92 38.09 21.86L38.24 21.26Q38.7 21.29 39.37 21.3Q40.05 21.32 40.77 21.34Q41.48 21.35 41.99 21.35Q42.72 21.35 43.26 21.32Q43.8 21.29 44.27 21.26L44.12 21.86Q43.58 22.01 43.06 22.31Q42.53 22.61 41.95 23.21Q41.36 23.81 40.7 24.86L29.16 42.65Q28.86 42.62 28.57 42.62Q28.29 42.62 27.98 42.65L25.61 23.78Q25.49 22.7 24.98 22.3Q24.47 21.89 24.05 21.86L24.2 21.26Q24.89 21.29 25.99 21.32Q27.09 21.35 28.16 21.35Q29.52 21.35 30.58 21.32Q31.64 21.29 32.39 21.26L32.24 21.86Q31.31 21.89 30.73 22.07Q30.14 22.25 29.95 22.77Q29.75 23.3 29.84 24.38L31.46 38.51L30.84 38.99Z');x.save();x.translate(90,H-215);x.scale(1.6,1.6);x.translate(-10,-10);x.fillStyle='#c27a48';x.beginPath();x.arc(32,32,22,0,7);x.fill();x.fillStyle='#0e1012';x.fill(m);x.beginPath();x.arc(42.2,41.3,2.1,0,7);x.fill();x.restore();
    x.fillStyle='#eee8dd';x.font='italic 600 46px "Playfair Display", Georgia, serif';x.fillText('VeloFeed',176,H-162);const ww=x.measureText('VeloFeed').width;x.fillStyle='#c27a48';x.fillText('.',176+ww,H-162)}
   return c;
