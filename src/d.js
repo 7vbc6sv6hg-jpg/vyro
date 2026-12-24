@@ -46,13 +46,13 @@ function season(){
 }
 const FLAG='<svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" fill="#2a1a0c" stroke="#c27a48" stroke-width="2"/><path d="M16 31V13m0 0h11l-2 4 2 4H16" fill="none" stroke="#c27a48" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function renderPlan(){
-  const s=season(),d=s.d,dl=x=>Math.round((x-d)/864e5),nP=s.ph.filter(p=>!p.race).length;
-  $('plan').innerHTML=`<div class="ch"><div><h2>${esc(s.title)}</h2><p class="note" style="margin-top:2px">${s.A?`${dl(parseKey(s.A.date))} dage til start · `:''}${nP} faser · dagens pas følger fasen</p></div></div>`+s.ph.map(p=>{
+  const s=season(),d=s.d,dl=x=>Math.round((x-d)/864e5),open=!!$('plan').querySelector('details[open]');
+  $('plan').innerHTML=`<div class="ch"><div><h2>${esc(s.title)}</h2>${s.A?`<p class="note" style="margin-top:2px">${dl(parseKey(s.A.date))} dage til start</p>`:''}</div></div>`+s.ph.map(p=>{
     if(p.race){const n=dl(p.from),P=prio(p.race);return`<div class="ph rc${p.race===s.A?' main':''}"><div class="dot">${FLAG}</div><div><div class="pt"><b>${esc(p.n)}</b><span class="pd">${fmtD(p.from)} · ${n==0?'i dag':'om '+n+' dage'}</span></div><p class="px2"><span class="pri p${P}">${P}</span>${esc(p.race.route&&p.race.route.label||'')}${P=='A'?' · hovedmål':P=='B'?' · kort nedtrapning før':' · træningsløb'}</p></div></div>`}
     const st=d>p.to?'done':p===s.cur?'cur':'next',tot=(p.to-p.from)/864e5+1,gone=clamp((d-p.from)/864e5+1,0,tot),left=Math.round(tot-gone);
     const C=2*Math.PI*18,dot=st=='done'?`<svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="var(--go)"/><path d="M14 22l6 6 10-12" fill="none" stroke="#062015" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
       :`<svg width="44" height="44" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="var(--line)" stroke-width="4"/>${st=='cur'?`<circle cx="22" cy="22" r="18" fill="none" stroke="var(--go)" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-gone/tot)}" transform="rotate(-90 22 22)"/>`:''}</svg>`;
-    return`<div class="ph ${st}"><div class="dot">${dot}</div><div><div class="pt"><b>${esc(p.n)}</b><span class="pd">${fmtD(p.from)} – ${fmtD(p.to)}</span></div>${st=='cur'?`<p class="px">${esc(p.txt)}</p><p class="left">${left} ${left==1?'dag':'dage'} tilbage</p>`:''}</div></div>`}).join('');
+    return`<div class="ph ${st}"><div class="dot">${dot}</div><div><div class="pt"><b>${esc(p.n)}</b><span class="pd">${fmtD(p.from)} – ${fmtD(p.to)}</span></div>${st=='cur'?`<p class="left">${left} ${left==1?'dag':'dage'} tilbage</p><details class="fold"${open?' open':''}><summary>Om fasen</summary><p class="px">${esc(p.txt)}</p></details>`:''}</div></div>`}).join('');
 }
 
 /* ---------- KALENDER ---------- */
@@ -130,7 +130,7 @@ function skipUndo(){skip=null;ls.set('vyro.skip',null);renderToday()}
 function renderSkip(){
   const el=$('woSkip');if(!el)return;
   if(skip&&skip.d==today){el.innerHTML=`<p class="note">${skip.to?`"${esc(skip.w.n)}" er flyttet til ${esc(fmtLong(skip.to))}.`:`"${esc(skip.w.n)}" er droppet i dag.`}</p><button type="button" class="ghost sm" data-skip="undo">Fortryd</button>`;return}
-  el.innerHTML=woCur&&woCur.s&&woCur.s.length&&!woCur.race?'<button type="button" class="ghost sm" data-skip="go">Der kom noget i vejen</button>':'';
+  el.innerHTML=woCur&&woCur.s&&woCur.s.length&&!woCur.race?'<button type="button" class="txt" data-skip="go">Der kom noget i vejen</button>':'';
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-skip]');if(!b)return;
   if(b.dataset.skip=='undo')skipUndo();else{const m=skipToday();const n=$('woSkip').querySelector('.note');if(n)n.textContent=m}});
@@ -148,15 +148,14 @@ function renderWeekGoal(){
   const planM=pl.reduce((a,x)=>a+x.m,0),planS=pl.reduce((a,x)=>a+x.s,0);
   const wa=acts.filter(a=>a.date>=days[0]&&a.date<=days[6]),doneM=wa.reduce((a,x)=>a+x.mins,0),doneS=new Set(wa.filter(a=>a.mins>=20).map(a=>a.date)).size;
   const expM=pl.filter(x=>x.k<today).reduce((a,x)=>a+x.m,0),left=days.filter(k=>k>today).length;
-  const P=pmc(),now=Math.round(P[today].ctl),old=Math.round(P[dkey(ago(28))].ctl),h=new Date().getHours();
-  const first=(prof.name||'').split(' ')[0],hi=(h<10?'Godmorgen':h<18?'Hej':'Godaften')+(first?', '+first:'')+'.';
+  const P=pmc(),now=Math.round(P[today].ctl),old=Math.round(P[dkey(ago(28))].ctl);
   const fit=now-old>=2?`Din fitness er ${now} – højere end for 4 uger siden (${old}). Bliv ved.`:now-old<=-3?`Din fitness er ${now} – lidt lavere end for 4 uger siden (${old}). Det er normalt efter en rolig periode; et par faste pas om ugen vender det.`:`Din fitness er stabil på ${now}.`;
   const trk=!expM?'':doneM>=expM*.9?' Du er på sporet denne uge.':` Du er ca. ${hm(expM-doneM)} bagud i forhold til planen – der er stadig tid i resten af ugen.`;
   const nr=races.filter(r=>r.date&&r.date>=today).sort((a,b)=>a.date<b.date?-1:1)[0],nd=nr?Math.round((parseKey(nr.date)-parseKey(today))/864e5):0;
   const rc=nr&&nd>0&&nd<=60?` ${nd} ${nd==1?'dag':'dage'} til ${esc(nr.name)}.`:'';
   const pct=planM?Math.min(100,Math.round(doneM/planM*100)):0;
   el.hidden=false;
-  el.innerHTML=`<p class="wkm">${esc(hi)} ${esc(fit)}${trk}${rc}</p>
+  el.innerHTML=`<p class="wkm">${esc(fit)}${trk}${rc}</p>
     <div class="wkr"><span class="eyebrow">Denne uge</span><b>${hm(doneM)}<small> af ${hm(planM)}</small></b></div>
     <div class="wkb" role="progressbar" aria-label="Ugens træning" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
     <p class="note">${doneS} af ${planS} pas${left?` · ${left} ${left==1?'dag':'dage'} tilbage`:' · sidste dag i ugen'}</p>`;
@@ -195,10 +194,13 @@ function calBase(k){
   if(role=='go'){if(light)return{...end,why:'Let uge: ingen intervaller, så kroppen kan nå at bygge sig op.'};const gi=weekRoles().slice(0,wd).filter(r=>r=='go').length,w=go[gi%go.length];return{...w,why:w.why}}
   return{...end,why:end.why};
 }
+// Pastyper i kalenderen: farve + antal streger (1 rolig … 4 VO2max), så de også kan skelnes uden farvesyn. Langtur er én lang streg.
+const CALT=[['Rolig','#b4babd'],['Tempo','#9c7150'],['Tærskel','#c27a48'],['VO2max','#efcda8']],CALL='#7f9bb0';
+const calMk=(lv,col)=>`<span class="cmk${lv=='l'?' l':''}" style="--c:${col}" aria-hidden="true">${'<i></i>'.repeat(lv=='l'?1:lv)}</span>`;
 function calInfo(w){
   const st=flat(w,typical()),mins=st.reduce((a,x)=>a+x.min,0),hard=st.filter(x=>x.n!='Pause').reduce((m,x)=>Math.max(m,(x.lo+x.hi)/2),0);
-  const col=w.race?'var(--fuel)':!mins?'#3a4651':w.n=='Langtur'?'#7f9bb0':zoneOf(hard)[2];
-  return{mins,col,tss:tssOf(st)};
+  const lv=w.race||!mins?0:w.n=='Langtur'?'l':Math.max(1,Math.min(4,ZONES.indexOf(zoneOf(hard)))),col=w.race?'var(--fuel)':!lv?'#3a4651':lv=='l'?CALL:CALT[lv-1][1];
+  return{mins,lv,col,tss:tssOf(st)};
 }
 function calDay(k){
   const done=acts.filter(a=>a.date==k);
@@ -217,7 +219,7 @@ function renderCal(){
   let cells='';for(let i=0;i<off;i++)cells+='<div class="cd e"></div>';
   for(let d=1;d<=n;d++){
     const k=dkey(new Date(y,m,d)),D=calDay(k),inf=D.w?calInfo(D.w):null,past=k<today;
-    const mark=D.w&&D.w.race?`<span class="cf" aria-hidden="true">🏁</span>`:inf?`<i style="background:${inf.col};width:${inf.mins?Math.max(30,Math.min(100,inf.mins/2)):30}%"></i>`:'';
+    const mark=D.w&&D.w.race?`<span class="cf" aria-hidden="true">🏁</span>`:inf&&inf.lv?calMk(inf.lv,inf.col):'';
     const dn=D.done.length?`<b class="ck" aria-hidden="true"></b>`:'';
     const lbl=`${fmtLong(k)}${D.w?': '+D.w.n:''}${D.done.length?', '+D.done.length+' gennemført':''}`;
     cells+=`<button type="button" class="cd${k==today?' td':''}${k==calSel?' sel':''}${past?' pst':''}${D.w&&D.w.race?' rc':''}" data-cal="${k}" aria-label="${esc(lbl)}" aria-pressed="${k==calSel}"><span>${d}</span>${dn}${mark}</button>`;
@@ -236,7 +238,7 @@ function renderCal(){
   el.innerHTML=`<div class="ch"><div><h2>Kalender</h2><p class="note" style="margin-top:2px">Kommende pas og løb</p></div>
     <div class="cnav"><button type="button" class="ghost sm" data-calm="-1" aria-label="Forrige måned"${calM<=minM?' disabled':''}>‹</button><b>${MONTHS[m]} ${y}</b><button type="button" class="ghost sm" data-calm="1" aria-label="Næste måned"${calM>=maxM?' disabled':''}>›</button></div></div>
     <div class="cgrid" role="group" aria-label="${MONTHS[m]} ${y}">${['ma','ti','on','to','fr','lø','sø'].map(x=>`<div class="cw">${x}</div>`).join('')}${cells}</div>
-    <div class="cleg"><span><i style="background:#7f9bb0"></i>Langtur</span><span><i style="background:#6f7880"></i>Rolig</span><span><i style="background:#9a7556"></i>Tempo</span><span><i style="background:#c27a48"></i>Tærskel</span><span><i style="background:#d99a68"></i>VO2max</span><span><b class="ck"></b>Kørt</span><span>🏁 Løb</span></div>${det}`;
+    <div class="cleg"><span>${calMk('l',CALL)}Langtur</span>${CALT.map((t,i)=>`<span>${calMk(i+1,t[1])}${t[0]}</span>`).join('')}<span><b class="ck"></b>Kørt</span><span>🏁 Løb</span></div>${det}`;
 }
 document.addEventListener('click',e=>{
   const c=e.target.closest('#cal [data-cal],#cal [data-calm],#cal [data-calfuel],#cal [data-calmv],#cal [data-calmvo],#cal [data-calrst]');if(!c)return;
@@ -438,7 +440,7 @@ async function loadPower(refresh){
     if(e.unit!='watts'||!(v>0)||!/^\d{4}-\d{2}-\d{2}$/.test(d)||!/GreatestPower(20min|1hr)/.test(e.best_effort_type))return;const k=e.best_effort_type+d+v;if(seen.has(k))return;seen.add(k);ef.push({t:e.best_effort_type,v,d})}));
   pw={at:Date.now(),yrs,res,ef};ls.set('vyro.pw',pw);setBadge(['pwStat'],SRC()+' '+timeOf(pw.at),'ok');renderPower();ensureYtd();
 }
-const YC=['#5f6870','#a49d92','#c27a48'],YG=['#2c343b','#4a4f52','#c27a48'],YD=['2 6','10 6',''];
+const YC=['#6b757d','#a4abaf','#c27a48'],YD=['3 4','',''];
 const PRC={GreatestPower5s:['#c27a48','Sprint'],GreatestPower1min:['#c27a48','Anaerob'],GreatestPower5min:['#c27a48','VO2max'],GreatestPower20min:['#c27a48','Tærskel'],GreatestPower1hr:['#c27a48','Udholdenhed']};
 function renderPower(){
   const svg=$('pcSvg');
@@ -452,14 +454,11 @@ function renderPower(){
   $('ftpDelta').textContent=dd!=null?`${dd>=0?'▲ +':'▼ '}${dd} W · ${dd>=0?'+':''}${Math.round(dd/l*100)} % siden ${y1}`:'';
   $('ftpWkg').textContent=[c&&prof.weight?`${dec(c/prof.weight,2)} W/kg ved ${dec(prof.weight,1).replace(',0','')} kg`:'',prof.ftp?`FTP i Strava: ${prof.ftp} W`:''].filter(Boolean).join(' · ');
   $('ftpNow').textContent='';
-  const emx=Math.max(1,...E.filter(Boolean));
   document.querySelectorAll('#ftpPer button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.per==ftpPer));
-  if(ftpPer=='y'){$('ftpBars').className='fcols';$('ftpPerN').textContent='';
-    $('ftpBars').innerHTML=pw.yrs.map((y,i)=>`<div class="${y==cy?'cur':''}">${E[i]?`<i style="height:${E[i]/emx*100}%;background:${YG[i]};animation-delay:${i*.12}s"><b>${E[i]}</b></i>`:'<i style="height:2px;background:#26313b"><b style="color:var(--mute)">–</b></i>'}<span>${y}</span></div>`).join('')}
-  else renderFtpPer();
+  renderFtpPer(E);
   // kraftkurve
   const yrs=pw.yrs.filter(y=>PWT.some(t=>g(y,t[0])));
-  $('pcLeg').innerHTML=yrs.slice().reverse().map(y=>{const i=pw.yrs.indexOf(y);return`<span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;color:${y==cy?'#eee8dd':YC[i]}"><svg width="26" height="8" aria-hidden="true"><line x1="2" y1="4" x2="24" y2="4" stroke="${YC[i]}" stroke-width="${y==cy?3:2}" stroke-linecap="round" ${YD[i]?`stroke-dasharray="${YD[i]}"`:''}/></svg>${y}</span>`}).join('');
+  $('pcLeg').innerHTML=yrs.slice().reverse().map(y=>{const i=pw.yrs.indexOf(y);return`<span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;color:${y==cy?'#eee8dd':'#939ca1'}"><svg width="26" height="8" aria-hidden="true"><line x1="2" y1="4" x2="24" y2="4" stroke="${YC[i]}" stroke-width="${y==cy?3:1}" stroke-linecap="round" ${YD[i]?`stroke-dasharray="${YD[i]}"`:''}/></svg>${y}</span>`}).join('');
   if(!yrs.length){svg.innerHTML='';$('prK').innerHTML='<div class="empty"><p>Ingen wattdata på Strava endnu – kræver powermeter eller Zwift.</p></div>';renderYtd();return}
   const W=svg.clientWidth||700,H=270,L=40,R=16,T=26,B=28,lx=s=>Math.log(s),x0=lx(5),x1=lx(3600),sm=W<520;
   const X=s=>L+(lx(s)-x0)/(x1-x0)*(W-L-R),mx=Math.max(...yrs.flatMap(y=>PWT.map(t=>g(y,t[0])?.v||0)))*1.1,Y=v=>T+(1-v/mx)*(H-T-B);
@@ -471,9 +470,9 @@ function renderPower(){
   yrs.slice().sort((a,b)=>a==cy?1:b==cy?-1:a-b).forEach(y=>{const ci=pw.yrs.indexOf(y),cur=y==cy,col=YC[ci],pts=PWT.filter(t=>g(y,t[0])).map(t=>[X(t[2]),Y(g(y,t[0]).v),g(y,t[0]).v,t[1]]);
     if(!pts.length)return;const d=pts.map((p,i)=>`${i?'L':'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('');
     if(cur){h+=`<path d="${d}L${pts[pts.length-1][0]} ${H-B}L${pts[0][0]} ${H-B}Z" fill="url(#pca)"/><path d="${d}" fill="none" stroke="url(#pcg)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`}
-    else h+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="${YD[ci]}"/><text x="${pts[0][0]+10}" y="${pts[0][1]+18}" font-size="12" font-weight="700" fill="${col}">${y}</text>`;
-    pts.forEach(p=>{h+=cur?`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#0e1012" stroke="#c27a48" stroke-width="2"/>`:`<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="${col}"/>`;
-      if(cur&&(!sm||KEY.includes(p[3])))h+=`<text x="${p[0]}" y="${p[1]-12}" text-anchor="middle" font-size="13" font-weight="700" fill="#eee8dd">${p[2]}</text>`});
+    else{h+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="1" stroke-linejoin="round"${YD[ci]?` stroke-dasharray="${YD[ci]}"`:''}/>`;return}
+    pts.forEach(p=>{h+=`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#0e1012" stroke="#c27a48" stroke-width="2"/>`;
+      if(!sm||KEY.includes(p[3]))h+=`<text x="${p[0]}" y="${p[1]-12}" text-anchor="middle" font-size="13" font-weight="700" fill="#eee8dd">${p[2]}</text>`});
   });
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=h;
   // rekorder
@@ -490,14 +489,24 @@ function ftpPeriods(kind){const now=new Date(),out=[],n=kind=='m'?12:8;
     const t20=Math.max(0,...inn.filter(e=>/20min/.test(e.t)).map(e=>e.v)),t60=Math.max(0,...inn.filter(e=>/1hr/.test(e.t)).map(e=>e.v));
     const v=Math.round(Math.max(t20*.95,t60))||null;out.push({lab,full,v,yr:a.getFullYear(),newY:kind=='m'?a.getMonth()==0:a.getMonth()==0})}
   return out}
-function renderFtpPer(){
-  const P=ftpPeriods(ftpPer),vs=P.filter(p=>p.v),mx=Math.max(1,...vs.map(p=>p.v)),mn=Math.min(...vs.map(p=>p.v),mx)*.8,last=P.length-1;
-  const peak=vs.length?vs.reduce((a,b)=>b.v>a.v?b:a):null,lastV=[...P].reverse().find(p=>p.v);
-  $('ftpBars').className='fcols many'+(ftpPer=='m'?' m12':'');
-  $('ftpBars').innerHTML=P.map((p,i)=>{const show=ftpPer=='q'||p===lastV||p===peak;
-    return`<div class="${i==last?'cur':''}${p.newY&&i?' ny':''}" title="${p.full}: ${p.v?p.v+' W':'ingen data'}">${p.v?`<i style="height:${Math.max(6,(p.v-mn)/(mx-mn||1)*100)}%;background:${p===lastV?YG[2]:'#3a4045'};animation-delay:${i*.04}s">${show?`<b>${p.v}</b>`:''}</i>`:'<i class="nd" style="height:2px;background:#26313b"></i>'}<span>${p.lab}</span></div>`}).join('');
-  const cur=P[last];
-  $('ftpPerN').textContent=`Søjlerne viser din hårdeste 20/60-min-indsats i ${ftpPer=='m'?'hver måned':'hvert kvartal'} omregnet til FTP – ikke din FTP. En lav søjle betyder som regel bare, at du ikke har kørt 20 min helt til grænsen i perioden${cur&&cur.v?'':' (det gælder også den igangværende periode)'}. Din FTP falder ikke så hurtigt: det tager flere ugers pause at miste 5–10 %. Kun årets 10 bedste indsatser er med.`;
+// Linje med punkter. Perioder uden data er tynd, stiplet grå; kun den seneste værdi har tal.
+function renderFtpPer(E){
+  const P=ftpPer=='y'?pw.yrs.map((y,i)=>({lab:String(y),full:String(y),v:E[i]})):ftpPeriods(ftpPer),pts=P.map((p,i)=>({...p,i})).filter(p=>p.v),el=$('ftpBars'),n=P.length-1;
+  $('ftpPerN').textContent=pts.length?`Bedste indsats pr. ${{m:'måned',q:'kvartal',y:'år'}[ftpPer]}${pts.length<P.length?' · stiplet = ingen data':''}`:'Ingen indsatser over 20 min endnu.';
+  $('ftpPerH').textContent='Punkterne er din hårdeste 20/60-min-indsats i perioden omregnet til FTP – ikke din FTP. Et lavt punkt betyder som regel bare, at du ikke har kørt 20 min helt til grænsen. Din FTP falder ikke så hurtigt: det tager flere ugers pause at miste 5–10 %.'+(ftpPer=='y'?'':' Kun årets 10 bedste indsatser er med.');
+  if(!pts.length){el.innerHTML='';return}
+  const W=el.clientWidth||320,H=170,L=12,R=12,T=34,B=36,vs=pts.map(p=>p.v),mx=Math.max(...vs),mn=Math.min(...vs),pad=Math.max(10,(mx-mn)*.4);
+  const X=i=>(L+i*(W-L-R)/n).toFixed(1),Y=v=>(T+(mx+pad-v)/(mx-mn+2*pad)*(H-T-B)).toFixed(1),f=pts[0],l=pts[pts.length-1];
+  const seg=(a,b,va,vb,gap)=>`<line x1="${X(a)}" y1="${Y(va)}" x2="${X(b)}" y2="${Y(vb)}" ${gap?'stroke="#66717a" stroke-width="1" stroke-dasharray="3 5"':'stroke="#c27a48" stroke-width="2.5" stroke-linecap="round"'}/>`;
+  let h=`<line x1="0" x2="${W}" y1="${H-B+4}" y2="${H-B+4}" stroke="#262d33"/>`;
+  if(f.i>0)h+=seg(0,f.i,f.v,f.v,true);
+  pts.slice(1).forEach((p,j)=>{const a=pts[j];h+=seg(a.i,p.i,a.v,p.v,p.i-a.i>1)});
+  if(l.i<n)h+=seg(l.i,n,l.v,l.v,true);
+  h+=pts.map(p=>`<circle cx="${X(p.i)}" cy="${Y(p.v)}" r="${p===l?5:3.5}" fill="${p===l?'#c27a48':'#13181c'}" stroke="#c27a48" stroke-width="2"><title>${p.full}: ${p.v} W</title></circle>`).join('');
+  const an=l.i==n?'end':l.i==0?'start':'middle',lx=l.i==n?W-2:l.i==0?2:X(l.i),pv=pts[pts.length-2],ly=+Y(l.v)+(pv&&pv.v>l.v?23:-14);
+  h+=`<text x="${lx}" y="${ly}" text-anchor="${an}" font-size="17" font-weight="700" fill="#eee8dd">${l.v} W</text>`;
+  h+=P.map((p,i)=>`<text x="${X(i)}" y="${H-8}" text-anchor="${p.lab.length<3?'middle':i==0?'start':i==n?'end':'middle'}" font-size="12" fill="${i==n?'#eee8dd':'#939ca1'}"${i==n?' font-weight="700"':''}>${p.lab}</text>`).join('');
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc('FTP ud fra bedste indsats: '+pts.map(p=>p.full+' '+p.v+' W').join(', '))}">${h}</svg>`;
 }
 $('ftpPer').addEventListener('click',e=>{const b=e.target.closest('[data-per]');if(!b)return;ftpPer=b.dataset.per;ls.set('vyro.ftpPer',ftpPer);renderPower()});
 function renderYtd(){
@@ -633,7 +642,7 @@ function renderRacePrep(t,f,p){
   if(feeds.length)items.push(['Undervejs',`Fyld flasker op ved depoterne (km ${feeds.join(', ')}).`]);
   items.push(['Efter',`${r5(kg)}–${r5(kg*1.2)} g kulhydrat + ${r5(kg*.3)} g protein inden for 1 time.`]);
   const why=`Estimeret ud fra din snitfart på ${dec(E.v)} km/t${E.n?` (${E.n} udendørs ture)`:' (antaget)'}${E.el?` og ${n0(E.el)} højdemeter`:''}. Temperatur: ${E.tempSrc}.${rc.web?'':rc.manual?' Løbsdata er indtastet af dig.':' Løbsdata er ikke verificeret med websøgning.'}`;
-  el.innerHTML=`<div class="ch"><div><h2>Forberedelse: ${esc(rc.name)}</h2><p class="note" style="margin-top:2px">${rc.date?esc(fmtLong(rc.date)):'Dato ukendt'}${rc.place?' · '+esc(rc.place):''}${rc.start?' · start '+esc(rc.start):''}</p></div>${E.days!=null&&E.days>=0?`<span class="cd">${E.days}<small style="font-size:16px">dage</small></span>`:''}</div>
+  el.innerHTML=`<div class="ch"><div><h2>Forberedelse: ${esc(rc.name)}</h2><p class="note" style="margin-top:2px">${rc.date?esc(fmtLong(rc.date)):'Dato ukendt'}${rc.place?' · '+esc(rc.place):''}${rc.start?' · start '+esc(rc.start):''}</p></div>${E.days!=null&&E.days>=0?`<span class="rcd">${E.days}<small>dage</small></span>`:''}</div>
     <p class="note" title="${esc(why)}">Forventet tid <b style="color:var(--ink)">${hm(t.mins)}</b> · ${Math.round(t.temp)} °C</p>
     <ol class="tl">${items.map(([w,x])=>`<li class="ti"><b>${w}</b><p>${x}</p></li>`).join('')}</ol>
     ${rc.sources&&rc.sources.length?`<p class="note" style="margin-top:10px">Kilder: ${rc.sources.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`).join(' · ')}</p>`:''}

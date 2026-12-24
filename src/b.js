@@ -138,10 +138,10 @@ function renderWorkout(r){
   const avgW=T?Math.round(st.reduce((a,x)=>a+x.min*(x.lo+x.hi)/2,0)/T*ftp/100):0;
   // Forbrænding: mekanisk arbejde (kJ) / 4,184 kJ pr. kcal / ca. 24 % effektivitet i kroppen ≈ samme tal i kcal.
   const kcal=Math.round(avgW*T*60/1000/4.184/0.24/10)*10;
-  $('woTitle').textContent=(bike?'':'Løb · ')+w.n;$('woWhy').textContent=w.why+(!st.length?'':bike?` Mål sat ud fra din FTP på ${ftp} W.`:' Mål er dine pulszoner fra Strava.');$('woNext').hidden=!!(skip&&skip.d==today);
-  $('woBadge').textContent='Dagens træningspas · '+TXT[r.v][0];$('woBadge').style.cssText=`background:${HEX[r.v]};color:#0e1012;border-color:${HEX[r.v]}`;
+  $('woTitle').textContent=(bike?'':'Løb · ')+w.n;$('woWhy').textContent=w.why;$('woNote').textContent=bike?`Målene er sat ud fra din FTP på ${ftp} W.`:'Målene er dine pulszoner fra Strava.';$('woMore').hidden=!st.length;$('woNext').hidden=!!(skip&&skip.d==today);
+  $('woBadge').textContent='Dagens pas · '+TXT[r.v][0];$('woBadge').style.setProperty('--c',HEX[r.v]);
   if(!st.length){if(w.race){$('woBadge').textContent='Løbsdag 🏁';$('woWhy').textContent=w.why}
-    $('woProf').innerHTML=`<div class="empty" style="width:100%;align-self:center"><p>${w.race?'Ingen træning i dag – kun 10–15 min opvarmning før start. Fuelplanen til løbet ligger under Fuel.':'Ingen træning i dag. Gå en tur på 20–30 min, spis godt og gå tidligt i seng.'}</p></div>`;['woStats','woSteps','woLeg','woAxis'].forEach(i=>$(i).innerHTML='');$('woActs').hidden=true;$('woMsg').textContent='';return}
+    $('woProf').innerHTML=`<div class="empty" style="width:100%;align-self:center"><p>${w.race?'Ingen træning i dag – kun 10–15 min opvarmning før start. Fuelplanen til løbet ligger under Fuel.':'Ingen træning i dag. Gå en tur på 20–30 min, spis godt og gå tidligt i seng.'}</p></div>`;['woStats','woStats2','woSteps','woLeg','woAxis'].forEach(i=>$(i).innerHTML='');$('woActs').hidden=true;$('woMsg').textContent='';return}
   $('woActs').hidden=false;
   const top=Math.max(130,...st.map(x=>x.hi+8));
   $('woProf').innerHTML=`<div class="ftp" style="bottom:${100/top*100}%"><span>${bike?'FTP '+ftp+' W':'Tærskel'}</span></div>`+st.map(x=>{const m=(x.lo+x.hi)/2,z=zoneOf(m);return`<i title="${esc(x.n)} · ${x.min} min" style="flex:${x.min} 1 0;height:${Math.round(m/top*100)}%;--c:${z[2]}"></i>`}).join('');
@@ -149,7 +149,8 @@ function renderWorkout(r){
   const used=[...new Set(st.map(x=>zoneOf((x.lo+x.hi)/2)))].sort((a,b)=>a[0]-b[0]);
   $('woLeg').innerHTML=used.map(z=>{const mins=st.filter(x=>zoneOf((x.lo+x.hi)/2)===z).reduce((a,x)=>a+x.min,0);return`<span><i style="background:${z[2]}"></i>${z[1]} · ${mins} min</span>`}).join('');
   const k=(n,u,l)=>`<div class="k"><div class="num">${n}${u?`<small>${u}</small>`:''}</div><p>${l}</p></div>`;
-  $('woStats').innerHTML=[k(hm(T),'','Varighed'),k(tss,'','Hårdhed (TSS)'),bike?k(avgW,'W','Gns. watt'):k('Z'+runZ(Math.max(...st.map(x=>x.hi))),'','Højeste pulszone'),bike?k('~'+kcal,'kcal','Forbrænding'):k(st.filter(x=>x.lo>=76&&x.n!='Pause').reduce((a,x)=>a+x.min,0),'min','Kvalitetstid')].join('');
+  $('woStats').innerHTML=[k(hm(T),'','Varighed'),k(tss,'','Hårdhed (TSS)')].join('');
+  $('woStats2').innerHTML=[bike?k(avgW,'W','Gns. watt'):k('Z'+runZ(Math.max(...st.map(x=>x.hi))),'','Højeste pulszone'),bike?k('~'+kcal,'kcal','Forbrænding'):k(st.filter(x=>x.lo>=76&&x.n!='Pause').reduce((a,x)=>a+x.min,0),'min','Kvalitetstid')].join('');
   const rows=[];w.s.forEach(x=>{if(Array.isArray(x)){const m=w.fill&&x[3]=='Zone 2'?Math.max(15,T0-18):x[0];rows.push({t:hm(m),n:x[3],lo:x[1],hi:x[2],sub:''})}else rows.push({t:`${x.r} ×`,n:`${x.w[0]} min ${x.w[3].toLowerCase()}`,lo:x.w[1],hi:x.w[2],sub:`${x.p[0]} min pause ved ${Math.round(x.p[1]*ftp/100)}–${Math.round(x.p[2]*ftp/100)} W`})});
   $('woSteps').innerHTML=rows.map(x=>{const z=zoneOf((x.lo+x.hi)/2);
     const tg=bike?`<div class="w">${Math.round(x.lo*ftp/100)}–${Math.round(x.hi*ftp/100)}<small>watt · ${x.lo}–${x.hi} %</small></div>`:`<div class="w">Z${runZ((x.lo+x.hi)/2)}<small>${hrRange(runZ((x.lo+x.hi)/2))}</small></div>`;
@@ -212,11 +213,12 @@ function renderRide(){
   const y=dkey(ago(1)),a=acts.find(x=>x.date>=y&&x.mins>=10);
   if(!a){el.hidden=true;return}
   const f=rideFeedback(a),k=(n,u,l)=>`<div class="k"><div class="num">${n}${u?`<small>${u}</small>`:''}</div><p>${l}</p></div>`;
-  el.hidden=false;
+  const open=!!el.querySelector('details[open]');el.hidden=false;
   el.innerHTML=`<div class="ch"><div><p class="eyebrow rdw">${a.date==today?'Din tur i dag':'Din tur i går'}</p><h2 style="margin-top:4px">${esc(a.name)}</h2>
     <p class="note" style="margin-top:2px">${hm(a.mins)}${a.km?' · '+dec(a.km)+' km':''}${a.elev?' · '+Math.round(a.elev).toLocaleString('da-DK')+' hm':''}</p></div><span class="rdt">${esc(f.type)}</span></div>
     <div class="kp" style="margin-top:12px">${[k(f.tss??a.re,'',f.tss!=null?'Hårdhed (TSS)':'Belastning'),a.wa?k(a.wa,'W','Vægtet watt'):a.hr?k(a.hr,'bpm','Snitpuls'):k(hm(a.mins),'','Tid'),f.IF!=null?k(Math.round(f.IF*100),'%','af FTP'):a.aw?k(a.aw,'W','Snitwatt'):a.km?k(dec(a.km),'km','Distance'):'',f.kcal?k('~'+Math.round(f.kcal).toLocaleString('da-DK'),'kcal','Forbrænding'):''].filter(Boolean).join('')}</div>
-    <ul class="rdl"><li><b>Turen:</b> ${esc(f.type)} (${esc(f.why)}). ${f.cmp}</li><li><b>I morgen:</b> ${f.tom}</li><li><b>Spis nu:</b> ${f.eat}${f.dur?' '+f.dur:''}</li></ul>
+    <ul class="rdl"><li><b>Turen:</b> ${esc(f.type)} (${esc(f.why)}). ${f.cmp}</li></ul>
+    <details class="fold" style="margin-top:4px"${open?' open':''}><summary>Mere</summary><ul class="rdl" style="margin-top:4px"><li><b>I morgen:</b> ${f.tom}</li><li><b>Spis nu:</b> ${f.eat}${f.dur?' '+f.dur:''}</li></ul></details>
     <div class="rda"><button type="button" class="ghost sm" id="rideAsk">Spørg coachen om turen</button>${stLink(a)}</div>`;
   $('rideAsk').onclick=()=>{location.hash='coach';setTimeout(()=>ask(`Giv mig feedback på min tur "${a.name}" (${a.date}). Hvad gik godt, hvad kan jeg gøre bedre, og hvad betyder den for de næste dage?`),150)};
 }
@@ -307,20 +309,20 @@ function drawPmc(P){
    <text x="${lx}" y="${y0+4}" fill="#eee8dd" font-size="13" font-weight="600">Form ${last.tsb>0?'+':''}${Math.round(last.tsb)}</text>${ticks}`;
 }
 function drawHrv(){
-  const svg=$('hrvsvg'),W=svg.clientWidth||600,H=180,P=28,days=hrvDays;
+  const svg=$('hrvsvg'),W=svg.clientWidth||600,H=180,P=28,L=6,R=58,days=hrvDays;
   const pts=days.map((k,i)=>({i,v:garmin[k]&&garmin[k].hrv})).filter(p=>p.v!=null);
   if(pts.length<2){svg.innerHTML='';return}
   const vs=pts.map(p=>p.v),mn=Math.min(...vs)-4,mx=Math.max(...vs)+4;
-  const x=i=>P+i*(W-2*P)/13,y=v=>H-P-(v-mn)/(mx-mn)*(H-2*P);
+  const x=i=>L+i*(W-L-R)/13,y=v=>H-P-(v-mn)/(mx-mn)*(H-2*P);
   const line=pts.map((p,j)=>(j?'L':'M')+x(p.i).toFixed(1)+' '+y(p.v).toFixed(1)).join(' ');
   const avg=vs.reduce((a,b)=>a+b,0)/vs.length,last=pts[pts.length-1];
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   svg.innerHTML=`<defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eee8dd" stop-opacity=".08"/><stop offset="1" stop-color="#eee8dd" stop-opacity="0"/></linearGradient></defs>
-  <line x1="${P}" x2="${W-P}" y1="${y(avg)}" y2="${y(avg)}" stroke="#26313b" stroke-dasharray="4 5"/>
-  <text x="${P}" y="${H-6}" fill="#939ca1" font-size="13">stiplet linje = snit ${Math.round(avg)} ms</text>
+  <line x1="${L}" x2="${W-R}" y1="${y(avg)}" y2="${y(avg)}" stroke="#4a545c" stroke-dasharray="4 5"/>
+  <text x="${L}" y="${H-6}" fill="#939ca1" font-size="13">stiplet linje = snit ${Math.round(avg)} ms</text>
   <path d="${line} L${x(last.i)} ${H-P} L${x(pts[0].i)} ${H-P}Z" fill="url(#hg)"/><path d="${line}" fill="none" stroke="#eee8dd" stroke-width="2"/>
-  ${pts.map(p=>`<circle cx="${x(p.i)}" cy="${y(p.v)}" r="3" fill="#0e1012" stroke="#eee8dd" stroke-width="1.5"/>`).join('')}
-  <text x="${Math.min(x(last.i),W-P)}" y="${y(last.v)-12}" fill="#eee8dd" font-size="14" font-weight="600" text-anchor="end">${Math.round(last.v)} ms</text>`;
+  <circle cx="${x(last.i)}" cy="${y(last.v)}" r="4" fill="#c27a48"/>
+  <text x="${x(last.i)+11}" y="${y(last.v)+5}" fill="#eee8dd" font-size="14" font-weight="600">${Math.round(last.v)} ms</text>`;
 }
 const chartRO=new ResizeObserver(()=>{if($('v-udvikling').classList.contains('on'))renderTrend()});chartRO.observe($('pmcsvg'));
 
