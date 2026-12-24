@@ -5,3 +5,4 @@ node_modules
 public/index.html
 public/
 test/sidst.png
+.claude/worktrees/
