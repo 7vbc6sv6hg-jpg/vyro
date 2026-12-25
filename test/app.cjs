@@ -345,23 +345,47 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     await p.close();
   }
 
+  console.log('3a. Løb og fuel som kerne');
+  {
+    const { p, errs } = await open(b, { acts: 'bike' });
+    ok(await p.isVisible('#nxF') && (await p.$eval('#v-i-dag .card', e => e.id)) == 'next', 'Uden løb: forsiden spørger om næste løb først');
+    ok(await p.$eval('.tabbar', e => [...e.children].map(a => a.dataset.v).join()) == 'i-dag,fuel,udvikling,coach,profil', 'Løb & fuel er fane nr. 2');
+    const G = await p.evaluate(() => { const g = window.__vyro.gutPlan; return [g(90, 60, 0), g(90, 21, 0), g(60, 60, 1), g(90, 6, 1), g(90, null, 0)]; });
+    ok(G[0].v.length == 8 && G[0].v[7] == 90 && G[0].ok && G[0].v.every((x, i, a) => !i || x - a[i - 1] <= 10), 'Mavetræning: højst +10 g/t om ugen og i mål til løbet', JSON.stringify(G[0]));
+    ok(!G[1].ok && G[1].reach == 70 && G[2].flat && G[3] === null && G[4] === null, 'Mavetræning: siger til, når der er for kort tid', JSON.stringify(G));
+    const mk = (d, km) => p.evaluate(([d, km]) => { const V = window.__vyro; V.setRaces([{ id: 'q1', name: 'Senere <løb>', date: V.addD(V.today, d + 50), sport: 'bike', prio: 'B', route: { km: 60 } }, { id: 'q2', name: 'Kerneløbet', date: V.addD(V.today, d), sport: 'bike', prio: 'A', route: { km, elev: 900 } }]); }, [d, km]);
+    await mk(60, 150); let t = await p.textContent('#next');
+    ok(/Kerneløbet/.test(t) && /60dage/.test(t) && /g kulhydrat i timen på din længste tur/.test(t) && !/NaN|undefined/.test(t), 'Forsiden viser det nærmeste løb med tal og næste skridt', t);
+    await p.click('#next [data-rfuel]'); await p.waitForTimeout(300);
+    ok(/Kerneløbet/.test(await p.textContent('#fTitle')) && await p.$$eval('#racePrep .gut > span', x => x.length) == 8, 'Knappen åbner løbets fuelplan med mavetræning');
+    ok(await p.evaluate(() => document.getElementById('racePrep').nextElementSibling.id == 'racec' && document.getElementById('trips').firstElementChild.dataset.trip == 'r:q2'), 'Planen står før søgefeltet, og løbet er valgt først');
+    for (const [d, re] of [[4, /Køb og pak/], [2, /I dag og i morgen: ?Carb loading/], [1, /I dag: ?Carb loading/], [0, /I dag: ?Spis \d+ g kulhydrat/]]) { await mk(d, 150); t = (await p.textContent('#next')).replace(/\s+/g, ' '); ok(re.test(t), 'Næste skridt ' + d + ' dage før', t); }
+    await mk(30, 15); t = await p.textContent('#next') + await p.textContent('#racePrep'); ok(!/NaN|undefined|null/.test(t), 'Kort løb uden fejl', t);
+    await p.evaluate(() => { window.__vyro.setRaces([]); location.hash = 'i-dag'; }); await p.waitForTimeout(200);
+    await p.fill('#nxQ', 'Testløbet'); await p.click('#nxF button'); await p.waitForTimeout(700);
+    ok(/fuel/.test(p.url()) && (await p.inputValue('#rmN')) == 'Testløbet' && /Testløbet/.test(await p.textContent('#raceRes')), 'Søgning fra forsiden finder løbet', await p.textContent('#raceMsg'));
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+    await p.close();
+  }
+
   console.log('3b. Start-guide');
   {
     const { p, errs } = await open(b, { acts: 'bike' });
     ok(!(await p.$('#onb:not([hidden])')), 'Ingen start-guide i automatiske tests uden ?onb=1');
     await p.goto(URL + '?onb=1#i-dag'); await p.waitForTimeout(1800);
     ok(await p.isVisible('#onb') && /Trin 1 af 5/.test(await p.textContent('#onb')), 'Start-guide vises første gang');
+    const rd = await p.evaluate(() => window.__vyro.addD(window.__vyro.today, 90));
+    await p.fill('#onbRace [name=n]', 'Guideløbet'); await p.fill('#onbRace [name=d]', rd); await p.fill('#onbRace [name=k]', '120'); await p.click('#onbRace button'); await p.waitForTimeout(150);
+    const or = await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.races')));
+    ok(or.length == 1 && or[0].name == 'Guideløbet' && or[0].date == rd && or[0].route.km == 120 && or[0].prio == 'A' && /Mod Guideløbet/.test(await p.textContent('#plan')), 'Trin 1: næste løb gemmes og styrer planen', JSON.stringify(or));
+    ok(/Forbind din træning/.test(await p.textContent('#onb')), 'Trin 2: forbind');
     await p.click('#onb [data-onb="next"]'); await p.waitForTimeout(100);
-    ok(/Hvornår kan du træne/.test(await p.textContent('#onb')) && await p.$$eval('#onb .onbp i.on', x => x.length) == 2, 'Trin 2: træningsdage, med fremdrift');
+    ok(/Hvornår kan du træne/.test(await p.textContent('#onb')) && await p.$$eval('#onb .onbp i.on', x => x.length) == 3, 'Trin 3: træningsdage, med fremdrift');
     const on0 = await p.$$eval('#onb [data-avd][aria-pressed="true"]', x => x.map(e => +e.dataset.avd));
     await p.click(`#onb [data-avd="${on0[0]}"]`); await p.selectOption('#onbH2', '5');
     const oa = await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.avail')));
     ok(oa && oa.h == 5 && oa.d.join() == on0.slice(1).join() && await p.inputValue('#avH') == '5', 'Dage og timer gemmes og vises også i Profil', JSON.stringify([on0, oa]));
     await p.click('#onb [data-onb="next"]'); await p.waitForTimeout(100);
-    const rd = await p.evaluate(() => window.__vyro.addD(window.__vyro.today, 90));
-    await p.fill('#onbRace [name=n]', 'Guideløbet'); await p.fill('#onbRace [name=d]', rd); await p.fill('#onbRace [name=k]', '120'); await p.click('#onbRace button'); await p.waitForTimeout(150);
-    const or = await p.evaluate(() => JSON.parse(localStorage.getItem('vyro.races')));
-    ok(or.length == 1 && or[0].name == 'Guideløbet' && or[0].date == rd && or[0].route.km == 120 && or[0].prio == 'A' && /Mod Guideløbet/.test(await p.textContent('#plan')), 'Trin 3: næste løb gemmes og styrer planen', JSON.stringify(or));
     ok(/Scan din første gel/.test(await p.textContent('#onb')), 'Trin 4: scan');
     await p.click('#onb [data-onb="next"]'); await p.waitForTimeout(100);
     ok(/Dit første pas/.test(await p.textContent('#onb')), 'Trin 5: dagens pas');
@@ -371,8 +395,8 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     await p.click('#onbRe'); await p.waitForTimeout(100);
     ok(await p.isVisible('#onb'), 'Guiden kan åbnes igen fra Profil');
     await p.keyboard.press('Escape');
-    await p.evaluate(() => sessionStorage.setItem('vyro.onbI', '1')); await p.goto(URL + '?&onb=1#i-dag'); await p.waitForTimeout(1800);
-    ok(/Trin 2 af 5/.test(await p.textContent('#onb')), 'Efter login fortsætter guiden ved trin 2');
+    await p.evaluate(() => sessionStorage.setItem('vyro.onbI', '2')); await p.goto(URL + '?&onb=1#i-dag'); await p.waitForTimeout(1800);
+    ok(/Trin 3 af 5/.test(await p.textContent('#onb')), 'Efter login fortsætter guiden ved trin 3');
     ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
     await p.close();
   }

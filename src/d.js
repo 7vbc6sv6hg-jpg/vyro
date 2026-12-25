@@ -672,7 +672,7 @@ $('raceF').addEventListener('submit',e=>{e.preventDefault();findRace($('raceQ').
 $('raceRes').addEventListener('click',e=>{const i=e.target.closest('[data-rt]')?.dataset.rt;if(i==null||!raceHit)return;
   const rt=raceHit.routes[+i],rc={id:'x'+Date.now().toString(36),prio:races.some(r=>prio(r)=='A'&&(!r.date||r.date>=today))?'B':'A',name:raceHit.name,date:raceHit.date,place:raceHit.place,sport:raceHit.sport,start:raceHit.start,notes:raceHit.notes,web:raceHit.web,sources:raceHit.sources,route:rt,at:Date.now()};
   races=races.filter(x=>!(x.name==rc.name&&x.route.label==rt.label));races.push(rc);ls.set('vyro.races',races);
-  raceHit=null;$('raceRes').innerHTML='';$('raceQ').value='';$('raceMsg').textContent=`${rc.name} er tilføjet – planen står herunder.`;
+  raceHit=null;$('raceRes').innerHTML='';$('raceQ').value='';$('raceMsg').textContent=`${rc.name} er tilføjet – planen er klar.`;
   trip='r:'+rc.id;ls.set('klar.trip',trip);renderAll();
   setTimeout(()=>document.getElementById('fTitle')?.scrollIntoView({behavior:'smooth',block:'start'}),50)});
 /* ---------- MINE LØB ---------- */
@@ -717,7 +717,7 @@ document.addEventListener('click',e=>{
     if(t.dataset.prio=='A')races.forEach(x=>{if(x!==r&&prio(x)=='A'&&x.date&&r.date&&Math.abs(parseKey(x.date)-parseKey(r.date))<21*864e5)x.prio='B'});
     r.prio=t.dataset.prio;racesChanged();return}
   if(t.dataset.rfuel){trip='r:'+t.dataset.rfuel;ls.set('klar.trip',trip);renderFuel();location.hash='fuel';setTimeout(()=>$('fTitle').scrollIntoView({block:'start'}),80);return}
-  if(t.dataset.rdel){const r=races.find(x=>x.id==t.dataset.rdel);if(r&&confirm(`Fjern ${r.name}?`)){races=races.filter(x=>x!==r);if(trip=='r:'+r.id){trip='wo';ls.set('klar.trip',trip)}racesChanged()}}
+  if(t.dataset.rdel){const r=races.find(x=>x.id==t.dataset.rdel);if(r&&confirm(`Fjern ${r.name}?`)){races=races.filter(x=>x!==r);if(trip=='r:'+r.id){trip='';ls.set('klar.trip',trip)}racesChanged()}}
 });
 document.addEventListener('change',e=>{const id=e.target.dataset&&e.target.dataset.date;if(!id)return;const r=races.find(x=>x.id==id);
   if(r&&/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)){r.date=e.target.value;racesChanged()}});
@@ -729,15 +729,55 @@ $('raceMan').addEventListener('submit',e=>{e.preventDefault();
   const nm=$('rmN').value.trim(),km=N($('rmK').value),el=N($('rmH').value),dt=$('rmD').value;
   if(!nm||!(km>0)){$('raceMsg').textContent='Skriv mindst navn og distance.';return}
   const rc=addRace(nm,dt,km,el,$('rmS').value);e.target.reset();e.target.closest('details').open=false;
-  $('raceMsg').textContent=`${rc.name} er tilføjet – planen står herunder.`;trip='r:'+rc.id;ls.set('klar.trip',trip);renderAll()});
+  $('raceMsg').textContent=`${rc.name} er tilføjet – planen er klar.`;trip='r:'+rc.id;ls.set('klar.trip',trip);renderAll()});
+// Mavetræning: øv løbets kulhydratmængde på ugens længste tur og øg med højst 10 g/t om ugen (Cox 2010, Costa 2017).
+// Sidste uge før løbet er ikke med. W = antal uger at øve i, inkl. denne.
+function gutPlan(target,days,level=0){
+  const base=Math.min(target,[50,60,70][level]||50),W=days==null?0:Math.min(8,Math.floor(days/7));
+  if(W<1||target<=30)return null;
+  const need=Math.ceil((target-base)/10),v=Array.from({length:W},(_,i)=>need<=W-1?Math.max(base,target-10*(W-1-i)):Math.min(target,base+10*i));
+  return{v,now:v[0],reach:v[W-1],ok:v[W-1]>=target,flat:v[0]==v[W-1]};
+}
+const upRace=()=>races.filter(r=>r.date&&r.date>=today).sort((a,b)=>a.date.localeCompare(b.date))[0]||races.find(r=>!r.date);
+// Det ene, der er vigtigst at gøre nu
+function raceNow(t,f,p){
+  const n=t.est.days,kg=f.kg,long=t.mins>=90,g=gutPlan(p.carb,n,f.level),pk=p.pack.length?p.pack.map(({p:q,n})=>`${n}× ${esc(q.name)}`).join(', '):'dine gels og sportsdrik';
+  if(n==null)return'<b>Næste skridt:</b> Sæt datoen under Mine løb, så lægger VeloFeed forberedelsen ind.';
+  if(n==0)return`<b>I dag:</b> ${p.carb?`Spis ${p.carb} g kulhydrat i timen fra start`:'Drik efter tørst'} – og brug kun det, du har øvet. God tur!`;
+  if(n==1||(n==2&&long))return`<b>${n==1?'I dag':'I dag og i morgen'}:</b> Carb loading – ${r10(kg*(long?10:7))}–${r10(kg*(long?12:10))} g kulhydrat om dagen.`;
+  if(n<7)return`<b>Denne uge:</b> Køb og pak ${pk} + lidt ekstra. Prøv ikke nyt på dagen.`;
+  if(g&&p.carb)return`<b>Denne uge:</b> Øv ${g.now} g kulhydrat i timen på din længste tur${!g.ok?` – og sigt efter ca. ${g.reach} g/t på dagen, for der er kort tid til at vænne maven`:g.flat?'':` – målet er ${p.carb} g/t til løbet`}.`;
+  return'<b>Denne uge:</b> Kør dagens pas – planen peger frem mod løbet.';
+}
+function renderNext(){
+  const el=$('next');if(!el)return;const rc=upRace();
+  if(!rc){if(el.contains(document.activeElement))return;
+    el.innerHTML=`<p class="eyebrow">Hvad er dit næste løb?</p><p class="note" style="margin-top:4px">Så får du en fuelplan, en pakkeliste og træning, der passer til dagen.</p>
+    <form class="ask" id="nxF" style="margin-top:14px"><input id="nxQ" type="search" placeholder="Fx Grejsdalsløbet" aria-label="Løbets navn" autocomplete="off" maxlength="80"><button class="primary" type="submit">Lav plan</button></form>`;return}
+  const t=wxRace(raceTrip(rc)),f=fuelIn(t),p=plan(f,prods),n=t.est.days,rt=rc.route||{};
+  const k=(v,u,l)=>`<div><div class="num">${v}<small>${u}</small></div><p>${l}</p></div>`;
+  el.innerHTML=`<div class="nxh"><div><p class="eyebrow">Dit næste løb</p><h2>${esc(rc.name)}</h2><p class="note" style="margin-top:2px">${[rc.date?esc(fmtLong(rc.date)):'Dato mangler',rt.km?n0(rt.km)+' km':'',rt.elev?n0(rt.elev)+' hm':''].filter(Boolean).join(' · ')}</p></div>${n!=null?`<span class="rcd">${n==0?'I dag':`${n}<small>${n==1?'dag':'dage'}</small>`}</span>`:''}</div>
+    <div class="nxk">${k(p.carb||'–',p.carb?'g':'','kulhydrat i timen')}${k(p.mins<45?'–':p.fl,p.mins<45?'':'ml','væske i timen')}${k(hm(t.mins),'','forventet tid')}</div>
+    <p class="nxn">${raceNow(t,f,p)}</p><button type="button" class="primary nxb" data-rfuel="${esc(rc.id)}">Se fuelplanen</button>`;
+}
+document.addEventListener('submit',e=>{if(e.target.id!='nxF')return;e.preventDefault();const q=$('nxQ').value.trim();if(!q)return;$('nxQ').blur();
+  location.hash='fuel';$('raceQ').value=q;$('rmN').value=q;
+  setTimeout(()=>{$('racec').scrollIntoView({block:'start'});if(sampleAny)findRace(q);else{$('raceMsg').textContent='Udfyld distancen, så er planen klar.';document.querySelector('details.rman').open=true;$('rmK').focus({preventScroll:true})}},80)});
+// Har man et løb, står planen øverst, og søgefeltet ligger efter forberedelsen
+function raceSpot(){
+  const has=!!upRace(),c=$('racec');if(!c||c.contains(document.activeElement))return;
+  const at=has?$('racePrep'):$('raceTop');if(at.nextElementSibling!==c)at.after(c);
+  $('racecH').textContent=has?'🏁 Tilføj et løb mere':'🏁 Find dit løb';
+}
 function renderRacePrep(t,f,p){
   const el=$('racePrep');if(!t.race){el.hidden=true;return}
   el.hidden=false;const CL=t.mins>=90?{lo:10,hi:12,plan:10}:{lo:7,hi:10,plan:7};const rc=t.race,E=t.est,kg=f.kg,st=rc.start?rc.start.split(':').map(Number):null;
   const before=(h)=>{if(!st)return'';let m=st[0]*60+st[1]-h*60;m=(m+1440)%1440;return` (ca. kl. ${pad(Math.floor(m/60))}:${pad(m%60)})`};
+  const gut=gutPlan(p.carb,E.days,f.level);
   const feeds=rc.route.feeds&&rc.route.feeds.length?rc.route.feeds:[];
   const pk=p.pack.length?p.pack.map(({p:q,n})=>`${n}× ${esc(q.name)}`).join(', '):'gels og sportsdrik';
   const items=[
-    ['Nu',`Test planen på 2–3 lange ture: ${p.carb} g kulhydrat i timen med de samme produkter.`],
+    ...(E.days!=null&&E.days<7?[]:[['Nu',gut&&p.carb?`Øv ${gut.now} g kulhydrat i timen på ugens længste tur med de samme produkter.${!gut.ok?` Der er for kort tid til at vænne maven til ${p.carb} g/t. Sigt efter ca. ${gut.reach} g/t på dagen.`:gut.flat?'':' Maven vænnes til mere, når du øger lidt ad gangen:'}${gut.flat?'':`<span class="gut" role="img" aria-label="${gut.v.map((x,i)=>`Uge ${i+1}: ${x} gram`).join(', ')}">${gut.v.map((x,i)=>`<span class="${i?'':'now'}"><em>${x}</em><i style="height:${Math.round(x*.5)}px"></i>${i?'+'+i+' u':'nu'}</span>`).join('')}</span>`}`:p.carb?`Test planen på 2–3 lange ture: ${p.carb} g kulhydrat i timen med de samme produkter.`:'Under 45 min: ingen energi nødvendig undervejs.']]),
     ['1 uge før',`Køb og pak: ${pk} + lidt ekstra.`],
     [t.mins>=90?'36–48 t før':'Dagen før',`Carb loading: ${r10(kg*CL.lo)}–${r10(kg*CL.hi)} g kulhydrat om dagen.`],
     ['Morgen',`Morgenmad${before(3.5)}: ${r5(kg*2)}–${r5(kg*3)} g kulhydrat og ${r50(kg*5)}–${r50(kg*7)} ml væske.`]];
@@ -750,7 +790,7 @@ function renderRacePrep(t,f,p){
     ${rc.sources&&rc.sources.length?`<p class="note" style="margin-top:10px">Kilder: ${rc.sources.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`).join(' · ')}</p>`:''}
     ${carbLoad(kg,CL,rc,t)}
     <button type="button" class="ghost sm" id="raceDel" style="margin-top:12px">Fjern løbet</button>`;
-  $('raceDel').onclick=()=>{if(!confirm(`Fjern ${rc.name}?`))return;races=races.filter(x=>x.id!=rc.id);trip='wo';ls.set('klar.trip',trip);racesChanged()};
+  $('raceDel').onclick=()=>{if(!confirm(`Fjern ${rc.name}?`))return;races=races.filter(x=>x.id!=rc.id);trip='';ls.set('klar.trip',trip);racesChanged()};
 }
 
 const CLM=[

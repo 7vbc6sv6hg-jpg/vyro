@@ -2,13 +2,14 @@
 /* ---------- FUEL ---------- */
 const PTYPE={gel:'Gel',drink:'Drik / pulver',bar:'Bar',chew:'Chews',salt:'Salt / elektrolyt'};
 const INT=['Rolig','Moderat','Hård','Race'];
-let prods=ls.get('klar.prods',[]),pcol=null,trip=ls.get('klar.trip','wo'),fuelNow=null;
+let prods=ls.get('klar.prods',[]),pcol=null,trip=ls.get('klar.trip',''),fuelNow=null;
 const PRESETS=[['p:long','Langtur 3 t','bike',180,1,10],['p:gf','Gran fondo 5 t','bike',300,1,15],['p:half','Halvmaraton','run',120,3,12],['p:mara','Maraton','run',240,3,12]];
 function tripList(){
+  // Løb først: det nærmeste løb er det, siden åbner på
   const out=[];const r=readiness(today,pmc());
+  races.filter(rc=>!rc.date||rc.date>=today).sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')).forEach(rc=>out.push(wxRace(raceTrip(rc))));
   if(r&&r.v!='rest'){const w=woFor(r.v),T=flat(w,typical()).reduce((a,x)=>a+x.min,0),b=mainSport()=='bike';
     out.push({id:'wo',label:'Dagens pas',name:w.n,sport:b?'bike':'run',mins:T,intens:r.v=='go'?2:1,...wxToday(b),src:'dagens pas'})}
-  races.filter(rc=>!rc.date||rc.date>=today).forEach(rc=>out.push(wxRace(raceTrip(rc))));
   acts.filter(a=>a.mins>=30&&kindOf(a.sport)!='other').slice(0,6).forEach(a=>{const ph=a.re/(a.mins/60);
     out.push({id:'a:'+a.id,label:a.name,name:a.name,sport:/Trail/.test(a.sport)?'trail':kindOf(a.sport),mins:a.mins,intens:ph<45?0:ph<75?1:ph<110?2:3,
       temp:a.temp!=null?a.temp:a.virtual?20:10,indoor:a.virtual,src:fmtShort(a.date)})});
@@ -95,11 +96,13 @@ function fuelLevel(){
 }
 const LVN=['Motionist','Øvet','Elite'];
 let cmax=ls.get('vyro.cmax','auto');const CMX=['auto',60,75,90,105,120];
+function fuelIn(t){
+  return{sport:t.sport,dh:Math.floor(t.mins/60),dm:t.mins%60,intens:t.intens,temp:t.temp,kg:KG(),sweat:t.indoor?2:t.temp>22?2:1,caf:t.mins>=60&&t.intens>=2,gel:25,drink:0,indoor:t.indoor,level:fuelLevel().l,cmax:cmax=='auto'?0:+cmax};
+}
 function renderFuel(){
   const list=tripList();const t=list.find(x=>x.id==trip)||list[0];
   $('trips').innerHTML=list.map(x=>`<button type="button" data-trip="${esc(x.id)}" aria-pressed="${x.id==t.id}">${x.id=='wo'?'★ ':''}${esc(x.label)} · ${hm(x.mins)}</button>`).join('');
-  const sweat=t.indoor?2:t.temp>22?2:1;
-  const f={sport:t.sport,dh:Math.floor(t.mins/60),dm:t.mins%60,intens:t.intens,temp:t.temp,kg:KG(),sweat,caf:t.mins>=60&&t.intens>=2,gel:25,drink:0,indoor:t.indoor};const L=fuelLevel();f.level=L.l;f.cmax=cmax=='auto'?0:+cmax;
+  const f=fuelIn(t),sweat=f.sweat,L=fuelLevel();raceSpot();
   $('cmx').innerHTML=CMX.map(v=>`<button type="button" data-cmx="${v}" aria-pressed="${v==cmax}">${v=='auto'?'Auto':v+' g/t'}</button>`).join('');
   $('cmxN').textContent=f.cmax?(f.cmax>90?'Over 90 g/t kræver en trænet mave – øv det på lange ture først.':'Gælder lange løb og race – kortere og roligere ture får mindre.'):`Auto: ${LVN[L.l].toLowerCase()}-niveau ud fra din træning.`;
   const p=plan(f,prods),sp={run:'Løb',bike:'Cykling',trail:'Trail'}[f.sport];
@@ -108,7 +111,7 @@ function renderFuel(){
   const gotC=p.carb&&!p.generic?`<p class="hit">dine produkter: ${p.gotC} g/t</p>`:'';
   $('kpis').innerHTML=[[p.carb,'g','kulhydrat i timen',gotC],[p.mins<45?'–':p.fl,'ml','væske i timen',''],[p.mins<45?'–':p.na,'mg','natrium i timen',p.mins>=45&&!p.generic?`<p class="hit">dine produkter: ${p.gotNa} mg/t</p>`:''],[r10(p.totalC||p.carb*p.mins/60),'g','kulhydrat i alt','']]
     .filter((k,i)=>p.carb||i!=3).map(([n,u,l,x],i)=>!p.carb&&i==0?`<div class="kpi k0"><div class="k0t">Ingen energi nødvendig</div><p>${p.mins<45?'under 45 min':'ved dette pas'} – fokus på væske</p></div>`:`<div class="kpi"><div class="num">${n}<small>${n==='–'?'':u}</small></div><p>${l}</p>${x}</div>`).join('');
-  $('cond').innerHTML=[`<span><b>${dec(f.kg,0)} kg</b> ${kgOwn?'din vægt':prof.weight?'fra '+(window.VYRO_SRC||'Strava'):'antaget'}</span>`,`<span><b>${Math.round(f.temp)} °C</b> ${t.tsrc?esc(t.tsrc):t.indoor?'indendørs':t.race?(t.race.date?'normal for måneden':'antaget'):t.src=='skabelon'?'antaget':'fra turen'}</span>`,`<span>Svedtab <b>${['lavt','normalt','højt'][sweat]}</b>${t.indoor?' – indendørs':''}</span>`,(f.cmax?`<span>Loft <b>${f.cmax} g/t</b> · dit valg</span>`:`<span>Niveau <b>${LVN[L.l]}</b> · ${dec(L.wk)} t/uge${L.wkg?' · '+dec(L.wkg,2)+' W/kg':''}</span>`)].join('');
+  $('cond').innerHTML=[`<span><b>${dec(f.kg,0)} kg</b> ${kgOwn?'din vægt':prof.weight?'fra '+(window.VYRO_SRC||'Strava'):'antaget – <a href="#profil" style="color:inherit">ret</a>'}</span>`,`<span><b>${Math.round(f.temp)} °C</b> ${t.tsrc?esc(t.tsrc):t.indoor?'indendørs':t.race?(t.race.date?'normal for måneden':'antaget'):t.src=='skabelon'?'antaget':'fra turen'}</span>`,`<span>Svedtab <b>${['lavt','normalt','højt'][sweat]}</b>${t.indoor?' – indendørs':''}</span>`,(f.cmax?`<span>Loft <b>${f.cmax} g/t</b> · dit valg</span>`:`<span>Niveau <b>${LVN[L.l]}</b> · ${dec(L.wk)} t/uge${L.wkg?' · '+dec(L.wkg,2)+' W/kg':''}</span>`)].join('');
   const packTxt=[...p.pack.map(({p:q,n})=>`${n}× ${esc(q.name)}`),p.drink&&p.dServTotal?`${dec(p.dServTotal,1).replace(',0','')} portion${p.dServTotal>1?'er':''} ${esc(p.drink.name)} (${dec(p.totalF/1000)} l)`:p.nEv?`${dec(p.totalF/1000)} l væske`:''].filter(Boolean);
   $('pack').innerHTML=packTxt.length?`<b>Pakkeliste</b>${packTxt.map(x=>`<span>${x}</span>`).join('')}`:'';
   const T=Math.max(p.mins,1),many=p.ev.length>8;

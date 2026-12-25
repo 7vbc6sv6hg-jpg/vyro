@@ -1,7 +1,7 @@
 {
   "name": "VeloFeed",
   "short_name": "VeloFeed",
-  "description": "Dagens træningspas og fuelplan ud fra din Strava-træning.",
+  "description": "Fuelplan og træning til dit næste motionsløb.",
   "lang": "da",
   "id": "/",
   "start_url": "/#i-dag",

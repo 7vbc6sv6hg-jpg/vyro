@@ -308,7 +308,7 @@
     b.id = 'stConnect';
     b.setAttribute('role', 'region');
     b.setAttribute('aria-label', 'Forbind din træning');
-    b.innerHTML = '<div><b>Forbind din træning</b><span>VeloFeed henter dine ture, FTP, vægt og zoner – intet at udfylde.</span></div><div class="stc"><a href="/api/strava/login">Forbind med Strava</a><a href="#profil" class="alt" id="stAlt">Garmin, Wahoo m.fl.</a></div>';
+    b.innerHTML = '<div><b>Forbind din træning</b><span>Så passer fuelplanen og træningen til dig – intet at udfylde.</span></div><div class="stc"><a href="/api/strava/login">Forbind med Strava</a><a href="#profil" class="alt" id="stAlt">Garmin, Wahoo m.fl.</a></div>';
     if (icuOauth) b.querySelector('#stAlt').href = '/api/icu/login';
     b.querySelector('#stAlt').addEventListener('click', () => icuOauth || setTimeout(() => { const c = document.querySelector('[data-jconn]'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 80));
     const st = document.createElement('style');

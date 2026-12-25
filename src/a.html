@@ -204,6 +204,13 @@ footer{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--mute);fo
 /* tabbar */
 .tabbar{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:20;display:flex;gap:2px;padding:6px;border-radius:30px;background:rgba(26,35,43,.82);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(255,255,255,.08);box-shadow:0 12px 40px rgba(0,0,0,.55);width:min(560px,calc(100% - 20px))}
 .tabbar a{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;border-radius:24px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:600}
+.tabbar a span{white-space:nowrap}@media(max-width:400px){.tabbar a{font-size:11px}}
+.nxr{background:radial-gradient(520px 300px at 100% 0,rgba(194,122,72,.26),transparent 70%),var(--p1);box-shadow:inset 0 0 0 1px rgba(194,122,72,.34)}
+.nxh{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}.nxh h2{margin-top:2px;overflow-wrap:anywhere}
+.nxk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}.nxk .num{font-size:34px;white-space:nowrap}.nxk .num small{font-size:15px;color:var(--mute);margin-left:3px}.nxk p{font-size:13px;color:var(--mute)}
+.nxn{background:rgba(238,232,221,.06);border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.45}.nxn b{color:#d4a373}
+.nxr .nxb{width:100%;min-height:52px;margin-top:14px}
+.gut{display:flex;gap:6px;align-items:flex-end;margin-top:10px;overflow-x:auto}.gut span{flex:1 0 38px;text-align:center;font-size:12px;color:var(--mute)}.gut i{display:block;border-radius:6px 6px 2px 2px;background:#3a3430;margin-bottom:4px}.gut .now i{background:#c27a48}.gut .now{color:var(--ink);font-weight:700}.gut em{display:block;font-style:normal;font-weight:700;color:var(--ink);font-size:14px;margin-bottom:3px}
 .tabbar a[aria-current=page]{background:#0e1012;color:var(--ink)}
 .tabbar a[aria-current=page] svg{color:var(--go)}
 body{padding-bottom:110px}
@@ -410,9 +417,9 @@ body{padding-bottom:110px}
 .rdet .note{margin:0}
 .rwhen{font:700 18px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.02em}.rwhen::first-letter{text-transform:uppercase}
 .rdet h4{font-weight:600;margin:0 0 8px}
-.rprep{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.rprep li{display:grid;grid-template-columns:92px 1fr;gap:10px;font-size:14px;color:var(--mute);padding:8px 10px;border-radius:10px;background:var(--p1)}
-.rprep li b{color:var(--ink)}.rprep li.past{opacity:.5}.rprep li.now{outline:1px solid var(--fuel)}.rprep em{color:var(--fuel);font-style:normal;font-weight:700}
+ol.rprep{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ol.rprep li{display:grid;grid-template-columns:92px 1fr;gap:10px;font-size:14px;color:var(--mute);padding:8px 10px;border-radius:10px;background:var(--p1)}
+ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outline:1px solid var(--fuel)}ol.rprep em{color:var(--fuel);font-style:normal;font-weight:700}
 .rpd{color:var(--ink);font-weight:600}
 .racts{display:flex;gap:8px;flex-wrap:wrap}
 .radd{margin-top:12px}
@@ -531,6 +538,7 @@ body{padding-bottom:110px}
 <!-- I DAG -->
 <section class="view" id="v-i-dag">
   <div class="head"><div><h1 id="hi">Godmorgen</h1><p id="todayDate"></p></div><button type="button" class="ghost sm" id="refresh">Opdater</button></div>
+  <div class="card nxr" id="next"></div>
   <div class="card today" id="hl">
     <div class="tq">
       <div class="ring sm">
@@ -620,9 +628,10 @@ body{padding-bottom:110px}
 <!-- FUEL -->
 <div id="stk" aria-hidden="true"></div>
 <section class="view" id="v-fuel">
-  <div class="head"><div><h1>Fuel plan</h1><p>Vælg en tur – resten regnes ud for dig.</p></div></div>
-  <div class="card racec">
-    <h3>🏁 Kommende løb</h3><p class="note" style="margin-top:4px">Skriv løbets navn – VeloFeed finder dato, distancer, højdemeter og depoter og laver din fuelplan.</p>
+  <div class="head"><div><h1>Løb &amp; fuel</h1><p>Vælg dit løb – så ved du, hvad du skal spise og drikke.</p></div></div>
+  <div id="raceTop"></div>
+  <div class="card racec" id="racec">
+    <h3 id="racecH">🏁 Find dit løb</h3><p class="note" style="margin-top:4px">Skriv løbets navn – VeloFeed finder dato, distancer, højdemeter og depoter og laver din fuelplan.</p>
     <form class="ask" id="raceF" style="margin-top:12px"><input id="raceQ" type="search" placeholder="Fx Grejsdalsløbet" aria-label="Løbets navn" autocomplete="off" maxlength="80"><button class="primary" id="raceB" type="submit">Find</button></form>
     <p class="note hit" id="raceMsg" aria-live="polite" style="margin-top:8px"></p>
     <div id="raceRes"></div>
@@ -638,7 +647,6 @@ body{padding-bottom:110px}
       </form></details>
   </div>
   <div class="chips mt" id="trips" role="group" aria-label="Vælg tur"></div>
-  <div class="card mt cmc"><div class="ch"><h3>Kulhydrat i timen</h3><span class="note">dit loft</span></div><div class="seg seg3" id="cmx" role="group" aria-label="Kulhydratloft"></div><p class="note" id="cmxN" style="margin-top:8px"></p></div>
   <div class="grid mt">
     <div class="card fhero">
       <h2 id="fTitle"></h2>
@@ -654,6 +662,7 @@ body{padding-bottom:110px}
       <p class="note" id="stkMsg" aria-live="polite"></p></div>
   </div>
   <div class="phases" id="phases"></div>
+  <div class="card mt cmc"><div class="ch"><h3>Kulhydrat i timen</h3><span class="note">dit loft</span></div><div class="seg seg3" id="cmx" role="group" aria-label="Kulhydratloft"></div><p class="note" id="cmxN" style="margin-top:8px"></p></div>
   <div class="card mt rprep" id="racePrep" hidden></div>
   <div class="card mt" data-jdepot>
     <div class="ch"><div><h2>Mit depot</h2><p class="note" style="margin-top:4px" id="depotNote">Tag et billede af næringsdeklarationen – VeloFeed aflæser tallene, og planen bruger dine egne produkter.</p></div>
@@ -722,14 +731,14 @@ body{padding-bottom:110px}
   <div class="card mt"><div class="ch"><h3>Pulszoner</h3><span class="note" id="hzSrc"></span></div><div id="hz"></div></div>
 </section>
 <section class="view" id="v-abonnement">
-  <div class="head"><div><a class="back" href="#profil">‹ Profil</a><h1>Abonnement</h1><p>Start gratis. Opgrader, når du vil have coach og løbsplaner.</p></div></div>
+  <div class="head"><div><a class="back" href="#profil">‹ Profil</a><h1>Abonnement</h1><p>Start gratis. Opgrader, når du vil have løbsplaner og coach.</p></div></div>
   <div class="seg bill" id="bill" role="group" aria-label="Betaling"><button type="button" data-b="m" aria-pressed="false">Månedlig</button><button type="button" data-b="y" aria-pressed="true">Årlig <small>spar 37 %</small></button></div>
   <div class="plans mt">
     <div class="card plan0"><h2>Gratis</h2><div class="price"><b>0 kr</b></div><ul>
       <li>Dagens træningspas</li><li>Fuel plan til dagens pas</li><li>Strava og Zwift</li><li>Watt- og pulszoner</li><li>Kraftudvikling og Rewind</li></ul>
       <button type="button" class="ghost" disabled>Din plan efter prøven</button></div>
     <div class="card plan1"><span class="pro">ANBEFALET</span><h2>Pro</h2><div class="price"><b id="prP">49 kr</b><small>/md</small></div><p class="note" id="prN">599 kr årligt</p><ul>
-      <li><b>Alt i Gratis</b></li><li>Coach-chat med hukommelse</li><li>Kommende løb: ruter, depoter og fuelplan</li><li>Carb loading dagen før</li><li>Scan dine gels og drikke</li><li>Garmin: HRV og søvn</li></ul>
+      <li><b>Alt i Gratis</b></li><li>Dine løb: rute, depoter og fuelplan</li><li>Mavetræning uge for uge og carb loading</li><li>Scan dine gels og drikke</li><li>Coach-chat med hukommelse</li><li>Garmin: HRV og søvn</li></ul>
       <button type="button" class="rwgo" id="subGo">Start 14 dages gratis prøve</button>
       <p class="note hit" id="subMsg" aria-live="polite" style="margin-top:8px"></p></div>
   </div>
@@ -755,8 +764,8 @@ body{padding-bottom:110px}
 </form></div>
 <nav class="tabbar" aria-label="Faner">
 <a href="#i-dag" data-v="i-dag"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 8 8"/></svg><span>I dag</span></a>
+<a href="#fuel" data-v="fuel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2h6v4l3 3v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9l3-3z"/><path d="M6 13h12"/></svg><span>Løb &amp; fuel</span></a>
 <a href="#udvikling" data-v="udvikling"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg><span>Udvikling</span></a>
-<a href="#fuel" data-v="fuel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2h6v4l3 3v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9l3-3z"/><path d="M6 13h12"/></svg><span>Fuel</span></a>
 <a href="#coach" data-v="coach"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Coach</span></a>
 <a href="#profil" data-v="profil"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profil</span></a>
 </nav>
