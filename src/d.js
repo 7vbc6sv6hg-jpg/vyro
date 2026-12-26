@@ -634,10 +634,11 @@ function rideSpeed(sport){
 function raceTrip(rc){
   const rt=rc.route,sp=rc.sport=='run'?'run':'bike',S=rideSpeed(sp),km=N(rt.km),el=N(rt.elev);
   const h=sp=='bike'?km/(S.v*1.05)+Math.max(0,el-km*S.hk)/600:km/S.v+Math.max(0,el-km*S.hk)/400;
-  const mins=Math.max(30,Math.round(h*60)),d=rc.date?Math.round((parseKey(rc.date)-parseKey(today))/864e5):null;
+  // Egen gennemsnitsfart går forud for skønnet
+  const auto=Math.max(30,Math.round(h*60)),own=N(rc.v)>0&&km>0,mins=own?Math.max(10,Math.round(km/rc.v*60)):auto,d=rc.date?Math.round((parseKey(rc.date)-parseKey(today))/864e5):null;
   const temp=rc.date?MTEMP[parseKey(rc.date).getMonth()]:15;
   return{id:'r:'+rc.id,label:'🏁 '+rc.name+(rt.label?' '+rt.label:''),name:rc.name+(rt.label?' – '+rt.label:''),sport:sp,mins,intens:3,temp,indoor:false,
-    src:d!=null?(d==0?'i dag':`om ${d} dage`):'løb',race:rc,est:{v:S.v,n:S.n,km,el,days:d,tempSrc:rc.date?'normal for måneden':'antaget'}};
+    src:d!=null?(d==0?'i dag':`om ${d} dage`):'løb',race:rc,est:{v:S.v,n:S.n,own,avg:own?rc.v:km/(auto/60),km,el,days:d,tempSrc:rc.date?'normal for måneden':'antaget'}};
 }
 async function findRace(q){
   q=q.trim();if(!q)return;
@@ -769,21 +770,64 @@ function raceSpot(){
   const at=has?$('racePrep'):$('raceTop');if(at.nextElementSibling!==c)at.after(c);
   $('racecH').textContent=has?'🏁 Tilføj et løb mere':'🏁 Find dit løb';
 }
+/* ---------- FART OG DEPOTER ---------- */
+const kmT=v=>dec(v).replace(',0',''),lit=ml=>dec(ml/1000,2).replace(/,?0+$/,'')||'0';
+// Depoter i stigende rækkefølge; dem ved start eller mål tæller ikke
+const feedsOf=rc=>{const r=rc.route||{},km=N(r.km);return[...new Set((Array.isArray(r.feeds)?r.feeds:[]).map(N))].filter(x=>x>0&&x<km).sort((a,b)=>a-b)};
+// Et stykke pr. depot med jævn fart: hvor meget væske og hvilke produkter der skal bruges frem til næste
+function raceLegs(t,p){
+  const fs=t.race?feedsOf(t.race):[],km=t.race?N(t.race.route.km):0;if(!fs.length||!p.nEv)return[];
+  const P=[0,...fs,km],at=k=>k/km*p.mins;
+  return P.slice(0,-1).map((a,i)=>{const b=P[i+1],ta=at(a),tb=i==P.length-2?p.mins+1:at(b);
+    return{a,b,ta,ev:p.ev.filter(e=>e.t>ta&&e.t<=tb),ml:r50(p.fl*(at(b)-ta)/60)}});
+}
+function renderLegs(t,p){
+  const el=$('legs'),L=raceLegs(t,p),run=t.sport!='bike',dn=p.drink?p.drink.name:run?'væske':'vand';el.hidden=!L.length;
+  el.innerHTML=L.length?L.map((l,i)=>{
+    const last=i==L.length-1,it=l.ev.filter(e=>e.items.length),po=p.drink?Math.round(l.ml/(N(p.drink.ml)||500)*2)/2:0;
+    return`<li class="${i?'dep':''}"><span class="t">${hm(l.ta)}<small>km ${kmT(l.a)}</small></span><div><strong>${i?'Depot '+i:'Start'}: ${i&&l.ml<150?'kør videre, hvis du har væske nok'.replace('kør',run?'løb':'kør'):`${lit(l.ml)} liter ${esc(dn)}`}</strong>${po?`<p>Ca. ${kmT(po)} ${po>1?'portioner':'portion'}.</p>`:''}
+      <p>${it.length?`<b>${qty(it.flatMap(e=>e.items))}</b> før ${last?'mål':'næste depot'}: ${it.map(e=>hm(e.t)).join(', ')}.`:'Intet at spise på dette stykke.'}</p>${l.ml>(run?1000:1500)?`<p>Det er mere, end ${run?'de fleste kan bære':'to store flasker rummer'}, så drik også ved depotet.</p>`:''}</div></li>`}).join('')
+    +`<li><span class="t">${hm(p.mins)}<small>km ${kmT(L[L.length-1].b)}</small></span><div><strong>Mål</strong><p>Tiderne er regnet med jævn fart.</p></div></li>`:'';
+}
+const pace=v=>{const s=Math.round(3600/v);return Math.floor(s/60)+':'+pad(s%60)+' min/km'};
+function renderTune(t){
+  const el=$('tune'),rc=t.race;el.hidden=!rc;if(!rc){el.innerHTML='';delete el.dataset.r;return}
+  const run=t.sport!='bike',[lo,hi,st]=run?[5,20,.1]:[12,45,.5],v=clamp(t.est.avg,lo,hi),km=N(rc.route.km);
+  const key=rc.id+t.sport;
+  if(el.dataset.r!=key){el.dataset.r=key;
+    el.innerHTML=`<div><label for="tnV"><span>${run?'Dit tempo':'Din gennemsnitsfart'}</span><output id="tnO" for="tnV"></output></label><input type="range" id="tnV" min="${lo}" max="${hi}" step="${st}" aria-describedby="tnN"><p class="note" id="tnN"></p><button type="button" class="lnk" id="tnR">Brug VeloFeeds bud</button></div>
+    <div><label for="tnF">Depoter ved km</label><input type="text" id="tnF" autocomplete="off" maxlength="80" placeholder="Fx 35, 75" aria-describedby="tnM"><p class="note" id="tnM" style="margin-top:6px" aria-live="polite"></p></div>`}
+  const A=document.activeElement;
+  if(A!==$('tnV'))$('tnV').value=v;
+  $('tnO').textContent=run?pace(t.est.avg):dec(t.est.avg).replace(',0','')+' km/t';$('tnV').setAttribute('aria-valuetext',$('tnO').textContent);
+  $('tnN').textContent=`I mål efter ${hm(t.mins)} timer. ${t.est.own?'Dit eget valg.':t.est.n?'VeloFeeds bud ud fra dine ture. Træk, hvis det ikke passer.':'Et gæt. Træk til din egen fart.'}`;
+  $('tnR').hidden=!t.est.own;
+  const all=rc.route.feeds||[],fs=feedsOf(rc),out=all.length-fs.length;
+  if(A!==$('tnF'))$('tnF').value=fs.map(x=>String(x)).join(', ');
+  $('tnM').textContent=out>0?`Depoter efter mål (${kmT(km)} km) tæller ikke med.`:fs.length?(rc.fOwn?'Skriv et komma mellem hvert depot.':'Fundet ved søgning. Tjek dem på løbets egen side.'):'Skriv dem ind, så deler planen sig op fra depot til depot.';
+}
+{const cur=()=>fuelNow&&fuelNow.t.race&&races.find(r=>r.id==fuelNow.t.race.id);
+$('tune').addEventListener('input',e=>{const rc=cur();if(!rc)return;
+  if(e.target.id=='tnV')rc.v=+e.target.value;
+  else if(e.target.id=='tnF'){rc.fOwn=true;rc.route.feeds=[...new Set(e.target.value.split(/[^\d.]+/).map(N).filter(x=>x>0))].slice(0,12)}
+  else return;renderFuel()});
+$('tune').addEventListener('change',()=>{if(cur())racesChanged()});
+$('tune').addEventListener('click',e=>{const rc=cur();if(e.target.id!='tnR'||!rc)return;delete rc.v;racesChanged();$('tnV').focus({preventScroll:true})})}
 function renderRacePrep(t,f,p){
   const el=$('racePrep');if(!t.race){el.hidden=true;return}
   el.hidden=false;const CL=t.mins>=90?{lo:10,hi:12,plan:10}:{lo:7,hi:10,plan:7};const rc=t.race,E=t.est,kg=f.kg,st=rc.start?rc.start.split(':').map(Number):null;
   const before=(h)=>{if(!st)return'';let m=st[0]*60+st[1]-h*60;m=(m+1440)%1440;return` (ca. kl. ${pad(Math.floor(m/60))}:${pad(m%60)})`};
   const gut=gutPlan(p.carb,E.days,f.level);
-  const feeds=rc.route.feeds&&rc.route.feeds.length?rc.route.feeds:[];
+  const feeds=feedsOf(rc);
   const pk=p.pack.length?p.pack.map(({p:q,n})=>`${n}× ${esc(q.name)}`).join(', '):'gels og sportsdrik';
   const items=[
     ...(E.days!=null&&E.days<7?[]:[['Nu',gut&&p.carb?`Øv ${gut.now} g kulhydrat i timen på ugens længste tur med de samme produkter.${!gut.ok?` Der er for kort tid til at vænne maven til ${p.carb} g/t. Sigt efter ca. ${gut.reach} g/t på dagen.`:gut.flat?'':' Maven vænnes til mere, når du øger lidt ad gangen:'}${gut.flat?'':`<span class="gut" role="img" aria-label="${gut.v.map((x,i)=>`Uge ${i+1}: ${x} gram`).join(', ')}">${gut.v.map((x,i)=>`<span class="${i?'':'now'}"><em>${x}</em><i style="height:${Math.round(x*.5)}px"></i>${i?'+'+i+' u':'nu'}</span>`).join('')}</span>`}`:p.carb?`Test planen på 2–3 lange ture: ${p.carb} g kulhydrat i timen med de samme produkter.`:'Under 45 min: ingen energi nødvendig undervejs.']]),
     ['1 uge før',`Køb og pak: ${pk} + lidt ekstra.`],
     [t.mins>=90?'36–48 t før':'Dagen før',`Carb loading: ${r10(kg*CL.lo)}–${r10(kg*CL.hi)} g kulhydrat om dagen.`],
     ['Morgen',`Morgenmad${before(3.5)}: ${r5(kg*2)}–${r5(kg*3)} g kulhydrat og ${r50(kg*5)}–${r50(kg*7)} ml væske.`]];
-  if(feeds.length)items.push(['Undervejs',`Fyld flasker op ved depoterne (km ${feeds.join(', ')}).`]);
+  if(feeds.length)items.push(['Undervejs',`Fyld flasker op ved depoterne (km ${feeds.map(kmT).join(', ')}).`]);
   items.push(['Efter',`${r5(kg)}–${r5(kg*1.2)} g kulhydrat + ${r5(kg*.3)} g protein inden for 1 time.`]);
-  const why=`Estimeret ud fra din snitfart på ${dec(E.v)} km/t${E.n?` (${E.n} udendørs ture)`:' (antaget)'}${E.el?` og ${n0(E.el)} højdemeter`:''}. Temperatur: ${E.tempSrc}.${rc.web?'':rc.manual?' Løbsdata er indtastet af dig.':' Løbsdata er ikke verificeret med websøgning.'}`;
+  const why=`${E.own?`Din egen gennemsnitsfart på ${dec(E.avg)} km/t`:`Estimeret ud fra din snitfart på ${dec(E.v)} km/t${E.n?` (${E.n} udendørs ture)`:' (antaget)'}${E.el?` og ${n0(E.el)} højdemeter`:''}`}. Temperatur: ${E.tempSrc}.${rc.web?'':rc.manual?' Løbsdata er indtastet af dig.':' Løbsdata er ikke verificeret med websøgning.'}`;
   el.innerHTML=`<div class="ch"><div><h2>Forberedelse: ${esc(rc.name)}</h2><p class="note" style="margin-top:2px">${rc.date?esc(fmtLong(rc.date)):'Dato ukendt'}${rc.place?' · '+esc(rc.place):''}${rc.start?' · start '+esc(rc.start):''}</p></div>${E.days!=null&&E.days>=0?`<span class="rcd">${E.days}<small>dage</small></span>`:''}</div>
     <p class="note" title="${esc(why)}">Forventet tid <b style="color:var(--ink)">${hm(t.mins)}</b> · ${Math.round(t.temp)} °C</p>
     <ol class="tl">${items.map(([w,x])=>`<li class="ti"><b>${w}</b><p>${x}</p></li>`).join('')}</ol>

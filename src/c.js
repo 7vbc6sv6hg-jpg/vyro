@@ -119,6 +119,7 @@ function renderFuel(){
     p.ev.map((e,i)=>{const s=e.items.find(q=>q.type!='salt');return`<div class="mk" style="left:${e.t/T*100}%"><div class="ic2">${s?icFor(s.type):dropIc}</div><div class="pin"></div>${many&&i%2?'':hm(e.t)}</div>`}).join('')+
     `<div class="mk end" style="left:100%"><div class="ic2"></div><div class="pin"></div>Mål</div>`;
   const dn=p.drink?esc(p.drink.name):'væske';
+  const dep=raceLegs(t,p).length>0;$('mbm').classList.toggle('all',!dep);if(!dep)$('mbm').open=true;else if(!$('legs').children.length)$('mbm').open=false;
   $('steps').innerHTML=p.ev.length?p.ev.map(e=>`<div class="step" style="--c:${e.items.some(q=>q.type!='salt')?'var(--fuel)':'var(--water)'}"><span class="t">${hm(e.t)}</span><div><strong>${e.items.length?qty(e.items):'Drik'}</strong><p>${e.ml} ml ${dn}${e.caf?` · ${Math.round(e.caf)} mg koffein`:''}</p></div><div class="w">${Math.round(e.c)}<small>g kulhydrat</small></div></div>`).join('')
     :`<div class="empty"><p>Under 45 min: ingen energi nødvendig – drik efter tørst, og spis et godt måltid før og efter.</p></div>`;
   const kg=f.kg,long=p.mins>=90,preCaf=f.caf?r10(kg*3):0;
@@ -141,7 +142,7 @@ function renderFuel(){
   $('phases').hidden=!!t.race&&!warn.length;
   $('phases').innerHTML=t.race?warn.map(w=>`<p class="phw">${w}</p>`).join(''):`<div class="card phc">${warn.map(w=>`<p class="phw">${w}</p>`).join('')}<div class="phg">${[['Før',pre],['Under',during],['Efter',post]].map(([h,l])=>`<div class="phase"><h3>${h}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>
     <details class="phm"><summary>Flere råd</summary><ul>${more.map(x=>`<li>${x}</li>`).join('')}</ul></details></div>`;
-  renderRacePrep(t,f,p);
+  renderTune(t);renderLegs(t,p);renderRacePrep(t,f,p);
   fuelNow={t,f,p};renderWx(t);$('stkB').hidden=!p.ev.length;$('stkMsg').textContent='';
 }
 /* ---------- FUEL-MÆRKAT (print til styret) OG BAGGRUND (låseskærm) ---------- */
@@ -149,7 +150,8 @@ const qtyTxt=items=>{const m=new Map();items.forEach(p=>m.set(p,(m.get(p)||0)+1)
 function stkData(){
   const{t,p}=fuelNow,d=t.race&&t.race.date?t.race.date:t.id=='wo'?today:'';
   return{title:t.name,sub:[d?fmtLong(d):'',hm(p.mins),`${p.carb} g/t`].filter(Boolean).join(' · '),
-    rows:p.ev.map(e=>({t:hm(e.t),what:e.items.length?qtyTxt(e.items):'Drik',ml:`${e.ml} ml${e.caf?` · ${Math.round(e.caf)} mg koffein`:''}`})),
+    rows:[...p.ev.map(e=>({m:e.t,t:hm(e.t),what:e.items.length?qtyTxt(e.items):'Drik',ml:`${e.ml} ml${e.caf?` · ${Math.round(e.caf)} mg koffein`:''}`})),
+      ...raceLegs(t,p).slice(1).map((l,i)=>({m:l.ta+.01,t:hm(l.ta),what:`DEPOT ${i+1}`,ml:`km ${kmT(l.a)} · ${l.ml<150?'kun hvis du er tom':`fyld ${lit(l.ml)} l`}`}))].sort((a,b)=>a.m-b.m),
     tot:`${r10(p.totalC||p.carb*p.mins/60)} g kulhydrat · ${dec(p.totalF/1000)} l væske`};
 }
 // Printdialog virker kun i en almindelig browser på computer. I Claude-artefaktet (iframe) og i appen på
@@ -208,7 +210,11 @@ $('stkPrint').addEventListener('click',async()=>{
   try{window.print()}catch(e){done();saveImg(stkSheet(),stkName('maerkat'),'Mærkatet er gemt som billede. Print det i 100 %.')}
 });
 function stkCanvas(){
-  const D=stkData(),W=1170,H=2532,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const D=stkData(),L=raceLegs(fuelNow.t,fuelNow.p);
+  // Med depoter: én stor linje pr. stykke, så den kan læses på låseskærmen
+  if(L.length)D.rows=L.map((l,i)=>{const it=l.ev.filter(e=>e.items.length);
+    return{t:hm(l.ta),what:`${i?`Depot ${i} · km ${kmT(l.a)}`:'Start'} · ${lit(l.ml)} l`,ml:it.length?`${qtyTxt(it.flatMap(e=>e.items))}: ${it.map(e=>hm(e.t)).join(', ')}`:'Intet at spise på dette stykke'}});
+  const W=1170,H=2532,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
   const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0e1012');g.addColorStop(1,'#141d25');x.fillStyle=g;x.fillRect(0,0,W,H);
   const F=(w,s)=>`${w} ${s}px "Barlow Condensed", Inter, system-ui, sans-serif`,I=(w,s)=>`${w} ${s}px Inter, system-ui, sans-serif`;
   const fit=(txt,max)=>{if(x.measureText(txt).width<=max)return txt;while(txt.length>3&&x.measureText(txt+'…').width>max)txt=txt.slice(0,-1);return txt+'…'};

@@ -111,6 +111,20 @@ button:disabled{opacity:.5;cursor:default}
 .legend span{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);background:var(--p2);border-radius:20px;padding:4px 10px}
 .legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .steps{display:grid;gap:8px}
+.mbm>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--mute)}.mbm>summary::after{content:"›";margin-left:8px;font-size:20px}.mbm[open]>summary::after{transform:rotate(90deg)}.mbm.all>summary{display:none}
+.legs{list-style:none;margin:0 0 8px;padding:0}
+.legs li{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.legs li:first-child{border-top:0;padding-top:0}
+.legs .t{font-family:"Barlow Condensed",sans-serif;font-size:26px;font-weight:700;line-height:1.05}
+.legs .t small{display:block;font:400 13px/1.4 Inter,sans-serif;color:var(--mute)}
+.legs strong{display:block;font-size:17px;line-height:1.3}.legs .dep strong{color:var(--easy)}
+.legs p{font-size:14px;color:var(--mute);margin-top:2px}.legs p b{color:var(--ink)}
+.tune{display:grid;gap:14px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.tune label{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:600}
+.tune output{font-family:"Barlow Condensed",sans-serif;font-size:26px;font-weight:700;white-space:nowrap}
+.tune input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--fuel);cursor:pointer}
+.tune input[type=text]{width:100%;min-height:46px;margin-top:6px;padding:0 14px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px}
+.tune .lnk{background:none;border:0;padding:0;min-height:44px;font:inherit;color:var(--water);text-decoration:underline;cursor:pointer}
 .step{display:grid;grid-template-columns:4.4em minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--p2);border-radius:14px;padding:10px 14px;border-left:4px solid var(--c,#26313b)}
 .step .t{font-family:"Barlow Condensed",sans-serif;font-size:24px;font-weight:700}
 .step p{font-size:14px;color:var(--mute)}
@@ -653,11 +667,12 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
       <p class="note" id="fSub" style="margin:6px 0 16px"></p>
       <div class="wx" id="wx" hidden></div>
       <div class="kpis" id="kpis"></div>
+      <div class="tune" id="tune" hidden></div>
       <div class="cond" id="cond"></div>
       <div class="pack" id="pack"></div>
       <div class="track" id="track" aria-label="Tidslinje for indtag"></div>
     </div>
-    <div class="card"><div class="ch"><h3>Undervejs</h3></div><div class="steps" id="steps"></div>
+    <div class="card"><div class="ch"><h3>Undervejs</h3></div><ol class="legs" id="legs" hidden></ol><details class="mbm" id="mbm"><summary>Minut for minut</summary><div class="steps" id="steps"></div></details>
       <div class="stkb" id="stkB" hidden><button type="button" class="btn" id="stkPrint"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/></svg>Print mærkat til styret</button><button type="button" class="ghost" id="stkWall">Gem som baggrund</button></div>
       <p class="note" id="stkMsg" aria-live="polite"></p></div>
   </div>

@@ -453,6 +453,44 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     await p.close();
   }
 
+  console.log('3h. Fart og depoter');
+  {
+    const { p, errs } = await open(b, { acts: 'bike' }, 390, 'fuel');
+    const add = r => p.evaluate(r => { localStorage.setItem('vyro.races', JSON.stringify([r])); localStorage.setItem('klar.trip', JSON.stringify('r:' + r.id)); }, r);
+    const load = async () => { await p.reload(); await p.waitForTimeout(700); };
+    const date = await p.evaluate(() => window.__vyro.addD(window.__vyro.today, 60)), get = () => p.evaluate(() => JSON.parse(localStorage.getItem('vyro.races'))[0]);
+    const set = (id, v, ch) => p.evaluate(([id, v, ch]) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); if (ch) e.dispatchEvent(new Event('change', { bubbles: true })); }, [id, v, ch]);
+    const txt = q => p.textContent(q);
+    await add({ id: 'dp', name: 'Depotløbet', date, prio: 'A', sport: 'bike', route: { label: '110 km', km: 110, elev: 500 } }); await load();
+    ok(await p.isVisible('#tune') && await p.isHidden('#legs') && await p.isVisible('#steps') && /bud ud fra dine ture/.test(await txt('#tnN')) && await p.isHidden('#tnR'), 'Uden depoter: skøn på fart og minutplan', await txt('#tnN'));
+    const auto = await txt('#tnO');
+    await set('tnV', '27.5', true);
+    ok((await get()).v == 27.5 && /4:00/.test(await txt('#tnN')) && /4:00/.test(await txt('#fSub')) && /27,5 km\/t/.test(await txt('#tnO')) && /4:00/.test(await txt('#next')), '110 km ved 27,5 km/t giver 4:00 alle steder', await txt('#fSub'));
+    await set('tnF', '75, 35, 35, 110, 200', true);
+    const L = await p.$$eval('#legs li', x => x.map(e => e.innerText.replace(/\s+/g, ' ')));
+    ok(L.length == 4 && /^0:00 km 0/.test(L[0]) && /1:16 km 35 Depot 1/.test(L[1]) && /2:44 km 75 Depot 2/.test(L[2]) && /4:00 km 110 Mål/.test(L[3]), 'Depoter sorteres, dubletter og depoter efter mål tæller ikke', L.join(' | '));
+    ok(/efter mål/.test(await txt('#tnM')) && await p.isHidden('#steps'), 'Besked om depot efter mål, og minutplanen foldes sammen', await txt('#tnM'));
+    // Summen af stykkerne er hele planen, også ved høj og lav fart
+    for (const v of ['12', '20', '27.5', '45']) {
+      await set('tnV', v);
+      const q = await p.evaluate(() => { const n = s => (s.match(/(\d+)× Gel/) || (/\bGel\b/.test(s) ? [0, 1] : [0, 0]))[1] * 1, T = q => [...document.querySelectorAll(q)].map(e => e.textContent);
+        return { legs: T('#legs p b').reduce((a, s) => a + n(s), 0), steps: T('#steps strong').reduce((a, s) => a + n(s), 0), l: T('#legs strong').reduce((a, s) => a + (s.match(/([\d,]+) liter/) ? +s.match(/([\d,]+) liter/)[1].replace(',', '.') : 0), 0), tot: +(document.getElementById('pack').textContent.match(/([\d,]+) l væske/) || [0, '0'])[1].replace(',', '.'), bad: /NaN|undefined|Infinity/.test(document.getElementById('v-fuel').innerText) }; });
+      ok(q.legs == q.steps && q.steps > 0 && Math.abs(q.l - q.tot) <= .15 && !q.bad, `${v} km/t: gels og væske i stykkerne passer med planen`, JSON.stringify(q));
+    }
+    await set('tnV', '27.5', true); await load();
+    ok(/27,5/.test(await txt('#tnO')) && await p.inputValue('#tnF') == '35, 75' && await p.$$eval('#legs li', x => x.length) == 4, 'Fart og depoter huskes');
+    await p.click('#mbm summary'); ok(await p.isVisible('#steps'), 'Minut for minut kan foldes ud');
+    await set('tnV', '28', true); ok(await p.isVisible('#steps'), 'Den bliver åben, når farten ændres');
+    await p.click('#tnR'); ok(!('v' in await get()) && await txt('#tnO') == auto && await p.isHidden('#tnR'), 'VeloFeeds bud kan hentes igen', auto);
+    await p.fill('#tnF', '40,'); ok(await p.inputValue('#tnF') == '40,', 'Komma forsvinder ikke, mens man skriver');
+    await p.fill('#tnF', ''); await p.keyboard.press('Tab'); ok(await p.isHidden('#legs') && await p.isVisible('#steps'), 'Tomt felt giver minutplanen igen');
+    await add({ id: 'lb', name: 'Halvløbet', date, prio: 'A', sport: 'run', v: 12, route: { label: '21 km', km: 21, feeds: [5, 10, 15] } }); await load();
+    ok(/5:00 min\/km/.test(await txt('#tnO')) && /1:45/.test(await txt('#tnN')) && await p.$$eval('#legs li', x => x.length) == 5, 'Løb: tempo i min/km', await txt('#tnO'));
+    await p.click('#trips [data-trip^="p:"]'); ok(await p.isHidden('#tune') && await p.isHidden('#legs') && await p.isVisible('#steps'), 'Skabeloner har ingen fart eller depoter');
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+    await p.close();
+  }
+
   console.log('4. Layout');
   for (const w of [360, 390, 768]) {
     const { p, errs } = await open(b, { acts: 'bike' }, w);
