@@ -91,7 +91,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-onb]');if(
   if(a=='next'){onbI++;onbI<ONB.length?onbShow():onbEnd();return}
   if(a=='done'){onbEnd();location.hash='i-dag';route();return}
   if(a=='conn'){$('onb').hidden=true;try{sessionStorage.setItem('vyro.onbI','2')}catch(e){}location.hash='profil';setTimeout(()=>{const c=document.querySelector('[data-jconn]');c&&c.scrollIntoView()},50);return}
-  if(a=='scan'){onbI++;ls.set('vyro.onb',1);$('onb').hidden=true;location.hash='fuel';setTimeout(()=>{foodApi?bcOpen():$('scanIn').click()},60)}});
+  if(a=='scan'){onbI++;ls.set('vyro.onb',1);$('onb').hidden=true;location.hash='fuel';setTimeout(bcOpen,60)}});
 document.addEventListener('submit',e=>{if(e.target.id!='onbRace')return;e.preventDefault();const f=new FormData(e.target),n=String(f.get('n')).trim(),k=N(f.get('k'));if(!n||!(k>0))return;
   addRace(n,String(f.get('d')),k,0,f.get('s'));renderAll();onbI++;onbShow()});
 document.addEventListener('keydown',e=>{if(e.key=='Escape'&&$('onb')&&!$('onb').hidden)onbEnd()});
@@ -106,7 +106,7 @@ function onbMaybe(){const force=/[?&]onb=1\b/.test(location.search);if(!force&&(
 renderProds();renderAll();route();
 (async()=>{try{mcp=await window.claude?.use?.('mcp')}catch(e){}loadAll(false)})();
 setTimeout(onbMaybe,800);
-(async()=>{try{const s=await window.claude?.use?.('sample');if(s){sampleAny=s;$('coachNote').textContent='';const l=await s.limits().catch(()=>null);if(!l||l.images)sampleFn=s}else $('coachNote').textContent=aiOff('Coachen')}catch(e){}})();
+(async()=>{try{const s=await window.claude?.use?.('sample');if(s){sampleAny=s;$('coachNote').textContent='';const l=await s.limits().catch(()=>null);if(!l||l.images){sampleFn=s;$('qCam').hidden=false}}else $('coachNote').textContent=aiOff('Coachen')}catch(e){}})();
 (async()=>{
   try{
     const db=await window.claude?.use?.('db');const user=await window.claude?.use?.('user');

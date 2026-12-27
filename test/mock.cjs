@@ -35,9 +35,12 @@ module.exports = function mock(sc) {
     if (t == 'get_daily_metrics') { if (sc.garmin === false) throw { code: 'subscription_required' }; return { payload: { rows } }; }
     return { payload: { sessions: [] } };
   } };
-  const sample = async (input, o) => { const t = '**Godt mål!** Hold dagens pas roligt.'; o.onText && o.onText({ text: t }); return { text: t }; };
+  const sample = async (input, o) => { (window.__sam = window.__sam || []).push({ input, images: (o.images || []).length }); const t = '**Godt mål!** Hold dagens pas roligt.'; o.onText && o.onText({ text: t }); return { text: t }; };
   sample.limits = async () => ({ images: true, webSearch: true });
-  sample.json = async () => ({ found: true, name: 'Testløbet', date: '2027-06-12', place: 'Vejle', sport: 'bike', start_time: '08:00',
+  const gel = { found: true, name: 'Maurten Gel 100', type: 'gel', serving: '1 gel (40 g)', carbs: 25, sodium: 34, caffeine: 0, ml: 0, url: 'https://example.org/gel' };
+  sample.json = async (q, o = {}) => { const m = window.__scan; (window.__js = window.__js || []).push(q);
+    return o.images ? (m || { ...gel, code: null }) : /stregkoden/.test(q) ? (window.__code || gel) : race; };
+  const race = ({ found: true, name: 'Testløbet', date: '2027-06-12', place: 'Vejle', sport: 'bike', start_time: '08:00',
     routes: [{ label: '100 km', km: 100, elevation_m: 1300, feed_zones_km: [35, 70] }, { label: '160 km', km: 160, elevation_m: 2000, feed_zones_km: [40, 80, 120] }],
     notes: 'Kuperet rute.', sources: [{ url: 'https://example.org/', title: 'Testløbet' }] });
   window.claude = { use: async n => n == 'mcp' ? mcp : n == 'sample' ? sample : null };

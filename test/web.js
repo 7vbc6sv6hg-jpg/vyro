@@ -132,6 +132,7 @@ const upstash = http.createServer((req, res) => {
 const offLog = [];
 const OFFP = {
   '5711111111111': { product_name: 'Maurten Gel 100', brands: 'Maurten', categories_tags: ['en:energy-gels'], serving_quantity: 40, nutriments: { carbohydrates_100g: 62.5, sodium_100g: 0.0425 } },
+  '5711111111114': { product_name: 'Maurten Gel 100', brands: 'Maurten', categories_tags: ['en:energy-gels'], serving_quantity: 40, nutriments: { carbohydrates_100g: 62.5, sodium_100g: 0.0425 } },
   '5722222222222': { product_name: 'SiS Beta Fuel', brands: 'SiS', categories_tags: ['en:sports-drinks', 'en:powders'], serving_size: '1 scoop (84 g)', nutriments: { carbohydrates_serving: 80, salt_serving: 0.5 } },
   '5733333333333': { product_name: 'Ukendt gel', brands: '', categories_tags: [], nutriments: {} }
 };
@@ -349,8 +350,19 @@ try {
   const aj = await again.json();
   ok(aj.cached === true && /Testløbet/.test(aj.name || '') && ai.calls.length == nRace, 'Samme løb igen hentes gratis fra delt cache', JSON.stringify(aj).slice(0, 80));
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-  await p.setInputFiles('#scanIn', { name: 'gel.png', mimeType: 'image/png', buffer: png }); await p.waitForTimeout(1500);
+  await p.click('#bcBtn'); await p.waitForTimeout(400);
+  await p.setInputFiles('#scanIn', { name: 'gel.png', mimeType: 'image/png', buffer: png }); await p.waitForSelector('#bcSave', { timeout: 8000 });
+  ok(await p.inputValue('#bcSave [name=carbs]') == '25' && /Aflæst fra dit billede/.test(await p.textContent('#bcRes')), 'Billede af næringsindholdet udfylder tallene til tjek');
+  await p.click('#bcSave .primary'); await p.waitForTimeout(300);
   ok(/Maurten Gel 100/.test(await p.textContent('#scanMsg')), 'Scanning virker', await p.textContent('#scanMsg'));
+  // Billede til coachen
+  await p.goto('http://localhost:3100/#coach'); await p.waitForTimeout(900);
+  await p.setInputFiles('#qImg', { name: 'mad.png', mimeType: 'image/png', buffer: png }); await p.waitForSelector('#qPrev:not([hidden])');
+  await p.fill('#q', 'Husk det her billede'); await p.click('#askB'); await p.waitForTimeout(1800);
+  { const cs = ai.calls.filter(c => c.body.stream).slice(-2), imgs = c => c.body.messages.flatMap(m => Array.isArray(m.content) ? m.content.filter(x => x.type == 'image') : []);
+    ok(cs.every(c => imgs(c).length == 1 && imgs(c)[0].source.media_type == 'image/jpeg' && imgs(c)[0].source.type == 'base64'), 'Coachen får billedet, også efter et værktøjskald', cs.map(c => imgs(c).length).join());
+    ok(await p.$$eval('#chat .mi', x => x.length) == 1 && await p.isHidden('#qPrev'), 'Billedet vises i samtalen, og valget ryddes'); }
+  await p.goto('http://localhost:3100/#fuel'); await p.waitForTimeout(500);
   const sc = ai.calls.find(c => c.body.output_config && c.body.output_config.format);
   ok(sc && sc.body.output_config.format.type == 'json_schema' && sc.body.messages[0].content[0].type == 'image', 'Struktureret output med billede');
   const big = await ctx.request.post('http://localhost:3100/api/ai/race', { data: { q: 'x'.repeat(10000) } });
@@ -359,7 +371,10 @@ try {
   ok(last.status() == 429, 'Dagligt loft virker', last.status());
 
   const img = await ctx.request.post('http://localhost:3100/api/ai/coach', { data: { context: '', messages: [{ role: 'user', content: 'hej' }, { role: 'user', content: [{ type: 'image', source: { type: 'url', url: 'https://example.org/x.png' } }] }] } });
-  ok(img.status() == 400, 'Coachen tager kun imod tekst', img.status());
+  ok(img.status() == 400, 'Billeder inde i beskeder afvises', img.status());
+  for (const [n, image, want] of [['link', 'https://example.org/x.png', 400], ['PNG', png.toString('base64'), 400], ['for stort', '/9j/' + 'A'.repeat(2_500_000), 400]]) {
+    const x = await ctx.request.post('http://localhost:3100/api/ai/coach', { data: { context: '', messages: [{ role: 'user', content: 'hej' }], image } });
+    ok(x.status() == want, 'Ugyldigt billede afvises: ' + n, x.status()); }
   const nul = await ctx.request.post('http://localhost:3100/api/account', { headers: { 'Content-Type': 'application/json' }, data: Buffer.from('null') });
   ok(nul.status() == 400, 'Tom JSON giver en pæn fejl', nul.status());
 
@@ -389,7 +404,7 @@ try {
   await q.evaluate(() => { location.hash = 'fuel'; }); await q.waitForTimeout(300);
   await q.fill('#raceQ', 'Grejsdalsløbet'); await q.click('#raceB'); await q.waitForTimeout(600);
   ok(/AI-funktionerne er slået fra/.test(await q.textContent('#raceMsg')) && await q.isVisible('#raceMsg [data-consent]'), 'Løbssøgning forklarer manglende AI-samtykke', await q.textContent('#raceMsg'));
-  await q.setInputFiles('#scanIn', { name: 'gel.png', mimeType: 'image/png', buffer: png }); await q.waitForTimeout(900);
+  await q.click('#bcBtn'); await q.waitForTimeout(300); await q.setInputFiles('#scanIn', { name: 'gel.png', mimeType: 'image/png', buffer: png }); await q.waitForTimeout(1800);
   ok(/AI-funktionerne er slået fra/.test(await q.textContent('#scanMsg')), 'Scanning forklarer manglende AI-samtykke', await q.textContent('#scanMsg'));
   await q.click('#raceMsg [data-consent]'); await q.waitForTimeout(200);
   ok(/Konto og samtykke/.test(await q.textContent('#vco')) && !(await q.isChecked('#vcA')), 'Knappen åbner Konto og samtykke');
@@ -444,7 +459,7 @@ try {
   const anonF = await b.newContext().then(c => c.request.get('http://localhost:3100/api/food?code=5711111111111'));
   ok(anonF.status() == 401, 'Stregkode kræver login', anonF.status());
   await p.goto('http://localhost:3100/#fuel'); await p.waitForTimeout(1200);
-  ok(await p.isVisible('#bcBtn'), 'Stregkode-knap vises');
+  ok(await p.isVisible('#bcBtn'), 'Scan-knap vises');
   await p.click('#bcBtn'); await p.waitForTimeout(800);
   ok(await p.isVisible('#bcOv') && /nummer/i.test(await p.textContent('#bcMsg')), 'Uden kamera: beder om nummeret', await p.textContent('#bcMsg'));
   await p.fill('#bcIn', '5711111111111'); await p.click('#bcF button'); await p.waitForTimeout(700);
@@ -462,6 +477,16 @@ try {
   ok(/findes ikke/.test(await p.textContent('#bcMsg')) && await p.isVisible('#bcSave'), 'Ukendt vare: kan udfyldes selv');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   ok(await p.isHidden('#bcOv'), 'Escape lukker');
+  // Rigtig stregkode på et billede: læses på telefonen uden AI
+  const nAi = ai.calls.length, shot = Buffer.from((await p.evaluate(() => {
+    const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'], P = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+    const inv = s => s.replace(/./g, c => 1 - c), d = [...'5711111111114'].map(Number);
+    const bits = '101' + d.slice(1, 7).map((x, i) => P[d[0]][i] == 'L' ? L[x] : [...inv(L[x])].reverse().join('')).join('') + '01010' + d.slice(7).map(x => inv(L[x])).join('') + '101';
+    const c = document.createElement('canvas'); c.width = 700; c.height = 400; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 700, 400); x.fillStyle = '#000';
+    [...bits].forEach((b, i) => { if (b == '1') x.fillRect(100 + i * 5, 60, 5, 260); }); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
+  await p.click('#bcBtn'); await p.waitForTimeout(300); await p.setInputFiles('#scanIn', { name: 'kode.png', mimeType: 'image/png', buffer: shot }); await p.waitForSelector('#bcSave', { timeout: 9000 });
+  ok(await p.inputValue('#bcIn') == '5711111111114' && await p.inputValue('#bcSave [name=name]') == 'Maurten Gel 100' && ai.calls.length == nAi, 'Billede af stregkode læses på telefonen uden AI', await p.textContent('#bcMsg'));
+  await p.click('#bcX');
   const sup = await p.evaluate(async () => { const m = await import('/vendor/barcode.js'); return (await m.BarcodeDetector.getSupportedFormats()).includes('ean_13'); });
   ok(sup, 'Indbygget stregkodelæser (iPhone) indlæses');
   }

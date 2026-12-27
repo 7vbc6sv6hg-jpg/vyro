@@ -491,6 +491,45 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     await p.close();
   }
 
+  console.log('3i. Scan og billeder i Claude-udgaven');
+  {
+    const { p, errs } = await open(b, { acts: 'bike' }, 390, 'fuel');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'), pic = { name: 'a.png', mimeType: 'image/png', buffer: png };
+    const shoot = async () => { await p.setInputFiles('#scanIn', pic); await p.waitForFunction(() => !/^(Læser|Fandt)/.test(document.getElementById('bcMsg').textContent), null, { timeout: 8000 }); await p.waitForTimeout(100); }, msg = () => p.textContent('#bcMsg');
+    await p.click('#trips [data-trip="p:long"]'); await p.click('#bcBtn');
+    ok(await p.isHidden('#bcV') && /Tag et billede af stregkoden/.test(await msg()), 'Uden kamera bedes om et billede', await msg());
+    await p.evaluate(() => { window.__scan = { code: '5711111111114', name: null, carbs: null }; }); await shoot();
+    ok(await p.inputValue('#bcIn') == '5711111111114' && await p.inputValue('#bcSave [name=carbs]') == '25' && /Fundet ved søgning/.test(await p.textContent('#bcRes')) && await p.evaluate(() => /5711111111114/.test(window.__js.at(-1))), 'Stregkode på billede slås op ved søgning', await msg());
+    await p.click('#bcSave .primary'); await p.waitForTimeout(150);
+    ok(await p.isHidden('#bcOv') && await p.evaluate(() => JSON.parse(localStorage.getItem('klar.prods'))[0].code) == '5711111111114' && /Maurten/.test(await p.textContent('#pack')), 'Produktet kommer i depotet og i planen');
+    await p.click('#bcBtn'); await p.evaluate(() => { window.__scan = { code: '5711111111115', name: null, carbs: null }; }); await shoot();
+    ok(!(await p.$('#bcSave')) && /ikke læses sikkert/.test(await msg()), 'Forkert kontrolciffer bruges ikke', await msg());
+    await p.evaluate(() => { window.__scan = { code: '5711111111114', name: null, carbs: null }; window.__code = { found: false }; }); await shoot();
+    ok(/findes ikke/.test(await msg()) && await p.isVisible('#bcSave'), 'Ukendt vare: tag billede af tallene eller skriv selv', await msg());
+    await p.evaluate(() => { window.__scan = { code: null, name: 'Ny <b>gel</b>', type: 'gel', serving: '1 gel', carbs: 30, sodium: null }; }); await shoot();
+    ok(await p.inputValue('#bcSave [name=name]') == 'Ny <b>gel</b>' && await p.inputValue('#bcSave [name=carbs]') == '30' && await p.$$eval('#bcSave .miss', x => x.length) == 1, 'Billede af tallene udfylder resten, og det manglende markeres');
+    await p.click('#bcSave .primary'); await p.waitForTimeout(150);
+    ok(await p.evaluate(() => { const l = JSON.parse(localStorage.getItem('klar.prods')); return l.length == 1 && l[0].carbs == 30 && l[0].code == '5711111111114'; }), 'Stregkoden følger med, så varen ikke bliver en dublet');
+    await p.click('#bcBtn'); await p.click('#bcMan'); ok(await p.isVisible('#bcSave'), 'Tallene kan skrives uden billede');
+    await p.evaluate(() => { window.__scan = { code: null, name: 'Sen gel', carbs: 1 }; }); await p.setInputFiles('#scanIn', pic); await p.click('#bcX'); await p.waitForTimeout(500);
+    ok(await p.isHidden('#bcOv'), 'Lukkes vinduet midt i scanningen, sker der ikke mere');
+    // Coach
+    await p.evaluate(() => { location.hash = 'coach'; }); await p.waitForTimeout(200);
+    const ask = async q => { await p.fill('#q', q); await p.click('#askB'); await p.waitForTimeout(250); return p.evaluate(() => window.__sam.at(-1)); };
+    await p.setInputFiles('#qImg', pic); await p.waitForSelector('#qPrev:not([hidden])'); await p.click('#qX');
+    ok(await p.isHidden('#qPrev') && (await ask('Uden billede')).images == 0, 'Billedet kan fjernes før afsendelse');
+    await p.setInputFiles('#qImg', pic); await p.waitForSelector('#qPrev:not([hidden])');
+    const s1 = await ask('');
+    ok(s1.images == 1 && /Hvad siger du til det her billede/.test(s1.input.at(-1).content) && await p.isVisible('#chat .mi'), 'Billede kan sendes uden tekst');
+    const n = [(await ask('Og mere?')).images, (await ask('Mere endnu?')).images, (await ask('Noget helt andet')).images];
+    ok(n.join() == '1,1,0', 'Billedet følger med de næste to spørgsmål', n.join());
+    await p.reload(); await p.waitForTimeout(700); ok(await p.isVisible('#chat .mi'), 'Billedet står stadig i samtalen efter genindlæsning');
+    await p.setInputFiles('#qImg', { name: 'x.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('ikke et billede') }); await p.waitForTimeout(300);
+    ok(/kunne ikke åbnes/.test(await p.textContent('#coachNote')) && await p.isHidden('#qPrev'), 'Ødelagt fil giver en forklaring');
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
+    await p.close();
+  }
+
   console.log('4. Layout');
   for (const w of [360, 390, 768]) {
     const { p, errs } = await open(b, { acts: 'bike' }, w);

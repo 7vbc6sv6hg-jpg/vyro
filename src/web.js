@@ -223,9 +223,10 @@
     const c0 = String(hist[0].content), a = c0.indexOf(MARK_D), b = c0.lastIndexOf(MARK_B);
     const context = a >= 0 && b > a ? c0.slice(a + MARK_D.length, b) : '';
     const messages = hist.map((m, i) => (i == 0 ? { role: 'user', content: b >= 0 ? c0.slice(b + MARK_B.length) : c0 } : { role: m.role, content: m.content }));
+    const image = o.images && o.images.length ? await b64(o.images[0]) : undefined;
     let text = '';
     for (let turn = 0; turn < 5; turn++) {
-      const r = await post('/api/ai/coach', { context, messages });
+      const r = await post('/api/ai/coach', { context, messages, image });
       const rd = r.body.getReader(), dec = new TextDecoder();
       let buf = '', done = null, sep = text ? '\n\n' : '';
       for (;;) {

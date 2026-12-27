@@ -358,6 +358,9 @@ body{padding-bottom:110px}
 .msg .mem{display:block;margin-top:8px;font-size:12px;color:var(--go)}
 .ask{display:flex;gap:8px;align-items:flex-end}
 .ask textarea{flex:1;resize:none;min-height:50px;max-height:160px;border-radius:16px;border:1px solid var(--line);background:#0d1217;color:var(--ink);font:16px Inter,sans-serif;padding:13px 14px}
+.qcam{flex:none;width:50px;height:50px;border-radius:16px;border:1px solid var(--line);display:grid;place-items:center;color:var(--mute);cursor:pointer;position:relative}
+.qpv{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--mute)}.qpv img{width:56px;height:56px;object-fit:cover;border-radius:12px}.qpv span{flex:1}
+.msg .mi{display:block;height:150px;max-width:100%;object-fit:cover;border-radius:12px;margin-bottom:8px}
 .ask button{width:52px;height:50px;border-radius:16px;padding:0;font-size:20px}
 .memi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--p2);border-radius:14px;padding:10px 14px}
 .memi p{font-size:15px}.memi small{display:block;color:var(--mute);font-size:12px}
@@ -459,6 +462,7 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
 @keyframes bcl{from{transform:translateY(-28px)}to{transform:translateY(28px)}}
 @media (prefers-reduced-motion:reduce){.bcfr::after{animation:none}}
 .bcv+.note{margin:10px 0 8px}
+.bcph{width:100%;justify-content:center;margin:4px 0 10px}#bcMan{margin-top:10px}
 .bcform{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .bcform label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
 .bcform .w{grid-column:1/-1}
@@ -680,9 +684,8 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
   <div class="card mt cmc"><div class="ch"><h3>Kulhydrat i timen</h3><span class="note">dit loft</span></div><div class="seg seg3" id="cmx" role="group" aria-label="Kulhydratloft"></div><p class="note" id="cmxN" style="margin-top:8px"></p></div>
   <div class="card mt rprep" id="racePrep" hidden></div>
   <div class="card mt" data-jdepot>
-    <div class="ch"><div><h2>Mit depot</h2><p class="note" style="margin-top:4px" id="depotNote">Tag et billede af næringsdeklarationen – VeloFeed aflæser tallene, og planen bruger dine egne produkter.</p></div>
-      <div class="dbtns"><button type="button" class="btn" id="bcBtn" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M3 5h2v14H3zm3 0h1v14H6zm2 0h2v14H8zm3 0h1v14h-1zm3 0h2v14h-2zm3 0h1v14h-1zm2 0h2v14h-2z"/></svg>Stregkode</button>
-      <label class="btn" id="scanBtn"><input class="vh" type="file" id="scanIn" accept="image/*" capture="environment">Scan produkt</label></div></div>
+    <div class="ch"><div><h2>Mit depot</h2><p class="note" style="margin-top:4px" id="depotNote">Scan stregkoden på dine gels og drikke, så bruger planen dine egne produkter.</p></div>
+      <div class="dbtns"><button type="button" class="btn" id="bcBtn"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M3 5h2v14H3zm3 0h1v14H6zm2 0h2v14H8zm3 0h1v14h-1zm3 0h2v14h-2zm3 0h1v14h-1zm2 0h2v14h-2z"/></svg>Scan produkt</button></div></div>
     <p class="note hit" id="scanMsg" aria-live="polite"></p>
     <div class="prods" id="prods"></div>
   </div>
@@ -704,7 +707,8 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
   <div class="card chatc">
     <div class="chat" id="chat" aria-live="polite"></div>
     <div class="chips" id="sugg"></div>
-    <form class="ask" id="askF"><textarea id="q" rows="1" placeholder="Skriv til din coach …" aria-label="Besked til coach"></textarea><button type="submit" class="primary" id="askB" aria-label="Send">➤</button></form>
+    <div class="qpv" id="qPrev" hidden><img id="qThumb" alt="Valgt billede"><span>Sendes med din næste besked</span><button type="button" class="bcx" id="qX" aria-label="Fjern billedet">✕</button></div>
+    <form class="ask" id="askF"><label class="qcam" id="qCam" title="Vedhæft billede" hidden><input class="vh" type="file" id="qImg" accept="image/*" aria-label="Vedhæft billede"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg></label><textarea id="q" rows="1" placeholder="Skriv til din coach …" aria-label="Besked til coach"></textarea><button type="submit" class="primary" id="askB" aria-label="Send">➤</button></form>
     <p class="note" id="coachNote" style="margin-top:8px"></p>
   </div>
 </section>
@@ -753,7 +757,7 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
       <li>Dagens træningspas</li><li>Fuel plan til dagens pas</li><li>Strava og Zwift</li><li>Watt- og pulszoner</li><li>Kraftudvikling og Rewind</li></ul>
       <button type="button" class="ghost" disabled>Din plan efter prøven</button></div>
     <div class="card plan1"><span class="pro">ANBEFALET</span><h2>Pro</h2><div class="price"><b id="prP">49 kr</b><small>/md</small></div><p class="note" id="prN">599 kr årligt</p><ul>
-      <li><b>Alt i Gratis</b></li><li>Dine løb: rute, depoter og fuelplan</li><li>Mavetræning uge for uge og carb loading</li><li>Scan dine gels og drikke</li><li>Coach-chat med hukommelse</li><li>Garmin: HRV og søvn</li></ul>
+      <li><b>Alt i Gratis</b></li><li>Dine løb: rute, depoter og fuelplan</li><li>Mavetræning uge for uge og carb loading</li><li>Scan stregkoden på dine gels og drikke</li><li>Coach-chat med hukommelse og billeder</li><li>Garmin: HRV og søvn</li></ul>
       <button type="button" class="rwgo" id="subGo">Start 14 dages gratis prøve</button>
       <p class="note hit" id="subMsg" aria-live="polite" style="margin-top:8px"></p></div>
   </div>
@@ -761,10 +765,12 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
 </section>
 </main>
 <div class="bcov" id="bcOv" hidden role="dialog" aria-modal="true" aria-labelledby="bcH"><div class="bcbox">
-  <div class="bchd"><h3 id="bcH">Scan stregkode</h3><button type="button" class="bcx" id="bcX" aria-label="Luk">✕</button></div>
+  <div class="bchd"><h3 id="bcH">Scan produkt</h3><button type="button" class="bcx" id="bcX" aria-label="Luk">✕</button></div>
   <div class="bcv" id="bcV"><video id="bcVid" playsinline muted autoplay></video><div class="bcfr"></div></div>
   <p class="note hit" id="bcMsg" aria-live="polite">Hold stregkoden inden for rammen.</p>
+  <label class="btn bcph" id="scanBtn"><input class="vh" type="file" id="scanIn" accept="image/*"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg><span id="scanT">Tag billede af pakken</span></label>
   <form class="ask" id="bcF"><input id="bcIn" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Eller skriv nummeret" aria-label="Stregkodens nummer"><button class="primary" type="submit">Søg</button></form>
+  <button type="button" class="ghost sm" id="bcMan">Skriv tallene selv</button>
   <div id="bcRes"></div>
 </div></div>
 <footer><div class="wrap"><span class="pbs">Powered by Strava</span> VeloFeed · vejledende værktøj, ikke medicinsk rådgivning. · <button type="button" class="fblink" id="fbOpen">Giv feedback</button> · <a href="mailto:velofeedapp@gmail.com">Kontakt</a> · <a href="https://vyro-six-jet.vercel.app/privatliv" target="_blank" rel="noopener">Privatlivspolitik</a> · <a href="https://vyro-six-jet.vercel.app/vilkaar" target="_blank" rel="noopener">Vilkår</a></div></footer>
