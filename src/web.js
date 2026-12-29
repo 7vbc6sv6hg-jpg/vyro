@@ -284,9 +284,7 @@
   /* ---------- Stregkoder (Open Food Facts via VeloFeeds server) ---------- */
   const food = {
     lookup: async code => {
-      await gate;
       const r = await fetch('/api/food?code=' + encodeURIComponent(code), { credentials: 'same-origin' });
-      if (r.status == 401) { showConnect(); throw { code: 'not_connected' }; }
       if (r.status == 429) throw { code: 'rate_limited' };
       if (!r.ok) throw { code: 'upstream_error' };
       return r.json();

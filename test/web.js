@@ -456,8 +456,19 @@ try {
   ok(offLog.length == offN && kv.has('food:5711111111111'), 'Opslag gemmes i cache');
   const bad = await ctx.request.get('http://localhost:3100/api/food?code=12;DROP');
   ok(bad.status() == 400, 'Ugyldig kode afvises', bad.status());
-  const anonF = await b.newContext().then(c => c.request.get('http://localhost:3100/api/food?code=5711111111111'));
-  ok(anonF.status() == 401, 'Stregkode kræver login', anonF.status());
+  { // Uden login: opslaget virker, og et billede ender i felterne i stedet for en blindgyde
+    const c0 = await b.newContext({ viewport: { width: 390, height: 844 } }), a = await c0.newPage(); a.on('pageerror', e => errs.push('U: ' + e.message));
+    await a.goto('http://localhost:3100/#fuel'); await a.waitForTimeout(900);
+    await a.click('#bcBtn'); await a.waitForTimeout(400); await a.fill('#bcIn', '5711111111111'); await a.click('#bcF button'); await a.waitForTimeout(700);
+    ok(await a.isVisible('#bcSave') && await a.inputValue('#bcSave [name=carbs]') == '25', 'Stregkode virker uden login', await a.textContent('#bcMsg'));
+    await a.click('#bcSave .primary'); await a.waitForTimeout(300);
+    ok(await a.evaluate(() => JSON.parse(localStorage.getItem('klar.prods') || '[]').length) == 1, 'Produktet gemmes uden login');
+    await a.click('#bcBtn'); await a.waitForTimeout(300); await a.setInputFiles('#scanIn', { name: 'gel.png', mimeType: 'image/png', buffer: png }); await a.waitForTimeout(2000);
+    ok(/logget ind/.test(await a.textContent('#bcMsg')) && await a.isVisible('#bcSave'), 'Billede uden login: forklaring og felter', await a.textContent('#bcMsg'));
+    const x = await c0.request.get('http://localhost:3100/api/food?code=5711111111111', { headers: { 'Sec-Fetch-Site': 'cross-site' } });
+    ok(x.status() == 403, 'Andre sider kan ikke bruge opslaget', x.status());
+    await c0.close();
+  }
   await p.goto('http://localhost:3100/#fuel'); await p.waitForTimeout(1200);
   ok(await p.isVisible('#bcBtn'), 'Scan-knap vises');
   await p.click('#bcBtn'); await p.waitForTimeout(800);

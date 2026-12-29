@@ -1,6 +1,8 @@
 // Slår et produkt op ud fra stregkoden i Open Food Facts (åben fødevaredatabase, ingen AI).
+// Kræver ikke login: der slås kun åbne data op, og intet om brugeren læses eller gemmes.
 // GET /api/food?code=5701234567890 → { found, name, type, serving, carbs, sodium, caffeine, ml, missing }
-import { session, json, query } from './_lib.js';
+import { createHash } from 'node:crypto';
+import { json, query } from './_lib.js';
 import { redis, storeReady } from './_store.js';
 
 const OFF = process.env.OFF_BASE || 'https://world.openfoodfacts.org';
@@ -36,20 +38,21 @@ export function mapProduct(p) {
 }
 
 const hits = new Map();
-function tooMany(aid) {
-  const k = new Date().toISOString().slice(0, 13) + '|' + aid, n = (hits.get(k) || 0) + 1;
+function tooMany(req) {
+  // IP-adressen bruges kun som hash i hukommelsen til at tælle opslag i den aktuelle time
+  const ip = String(req.headers['x-real-ip'] || (req.socket && req.socket.remoteAddress) || 'x');
+  const k = new Date().toISOString().slice(0, 13) + '|' + createHash('sha256').update(ip).digest('base64url').slice(0, 16), n = (hits.get(k) || 0) + 1;
   if (hits.size > 5000) hits.clear();
-  hits.set(k, n); return n > 60; // højst 60 opslag i timen pr. bruger
+  hits.set(k, n); return n > 120; // højst 120 opslag i timen pr. netværk
 }
 
 export default async function handler(req, res) {
   if (req.method != 'GET') return json(res, 405, { code: 'method_not_allowed' });
-  let s;
-  try { s = await session(req, res); } catch { return json(res, 502, { code: 'upstream_error' }); }
-  if (!s) return json(res, 401, { code: 'not_connected' });
+  const site = req.headers['sec-fetch-site'];
+  if (site && site != 'same-origin' && site != 'none') return json(res, 403, { code: 'forbidden' }); // kun VeloFeeds egne sider
   const code = String(query(req).code || '').replace(/\D/g, '');
   if (!/^\d{8,14}$/.test(code)) return json(res, 400, { code: 'bad_code' });
-  if (tooMany(s.aid || 'x')) return json(res, 429, { code: 'rate_limited' });
+  if (tooMany(req)) return json(res, 429, { code: 'rate_limited' });
   const key = 'food:' + code;
   if (storeReady()) { try { const c = await redis('GET', key); if (c) return json(res, 200, JSON.parse(c)); } catch {} }
   let out;

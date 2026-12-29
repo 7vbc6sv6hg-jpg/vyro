@@ -327,7 +327,7 @@ async function bcLookup(code){
   const run=bcRun;bcNeed='';bcBusy=true;$('bcIn').value=code;$('bcMsg').textContent=`Fandt ${code} – henter produktet …`;$('bcRes').innerHTML='';
   let r=null;
   try{r=await codeLookup(code)}
-  catch(e){if(run!=bcRun)return;bcBusy=false;if(e&&e.code=='ai_off'&&!foodApi){$('bcMsg').textContent=aiOff('Opslag');return}$('bcMsg').textContent=e&&e.code=='rate_limited'?'For mange opslag lige nu – vent lidt.':e&&e.code=='not_connected'?'Forbind Strava først.':'Opslaget mislykkedes. Tjek forbindelsen og prøv igen.';return}
+  catch(e){if(run!=bcRun)return;bcBusy=false;if(e&&e.code=='ai_off'&&!foodApi){$('bcMsg').textContent=aiOff('Opslag');return}$('bcMsg').textContent=e&&e.code=='rate_limited'?'For mange opslag lige nu – vent lidt.':'Opslaget mislykkedes. Tjek forbindelsen og prøv igen.';return}
   if(run!=bcRun)return;bcBusy=false;
   if(!r||!r.found){bcNeed=code;$('scanT').textContent='Tag billede af næringsindholdet';$('bcMsg').textContent=(foodApi?'Produktet findes ikke i databasen endnu.':'Produktet findes ikke ved søgning.')+' Tag et billede af næringsindholdet på pakken, eller udfyld tallene selv.';bcForm({code,name:'',type:'gel',serving:'',carbs:null,sodium:null,caffeine:0,ml:0,missing:['carbs','sodium','serving']},'');return}
   bcShow({...r,code},foodApi?'off':'web');
@@ -357,7 +357,9 @@ async function scanPhoto(f){
   }catch(e){
     if(run!=bcRun)return;
     if(e&&e.code=='ai_consent'){bcClose();consentMsg($('scanMsg'),e);return}
-    say(e&&e.code=='rate_limited'?'For mange scanninger lige nu – vent lidt.':e&&e.code=='ai_off'?'Aflæsning af billeder er ikke slået til endnu. Skriv tallene selv.':'Billedet kunne ikke læses. Prøv igen, eller skriv nummeret.');
+    if(e&&(e.code=='not_connected'||e.code=='ai_off')){say(e.code=='ai_off'?'Aflæsning af billeder er ikke slået til endnu. Skriv tallene fra pakken herunder.':'Aflæsning af billeder kræver, at du er logget ind. Skriv tallene fra pakken herunder.');
+      bcForm({code,name:'',type:'gel',serving:'',carbs:null,sodium:null,caffeine:0,ml:0},'');return}
+    say(e&&e.code=='rate_limited'?'For mange scanninger lige nu – vent lidt.':'Billedet kunne ikke læses. Prøv igen, eller skriv nummeret.');
   }finally{$('scanBtn').classList.remove('busy')}
 }
 $('scanIn').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)scanPhoto(f)});
