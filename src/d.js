@@ -553,15 +553,17 @@ const YC=['#6b757d','#a4abaf','#c27a48'],YD=['3 4','',''];
 const PRC={GreatestPower5s:['#c27a48','Sprint'],GreatestPower1min:['#c27a48','Anaerob'],GreatestPower5min:['#c27a48','VO2max'],GreatestPower20min:['#c27a48','Tærskel'],GreatestPower1hr:['#c27a48','Udholdenhed']};
 function renderPower(){
   const svg=$('pcSvg');
-  if(!pw){$('trSub').textContent='Din kraft og træning over tid';$('ftpBig').innerHTML='–<small>W</small>';$('ftpDelta').hidden=true;$('ftpWkg').textContent='Hentes automatisk fra '+SRC();$('ftpBars').innerHTML='';svg.innerHTML='';$('pcLeg').innerHTML='';$('prK').innerHTML='';renderYtd();return}
+  if(!pw){$('trSub').textContent='Din kraft og træning over tid';$('ftpBig').innerHTML='–<small>W</small>';$('ftpDelta').hidden=true;$('ftpWkg').textContent='Hentes automatisk fra '+SRC();$('ftpBars').innerHTML=$('ftpYrs').innerHTML='';svg.innerHTML='';$('pcLeg').innerHTML='';$('prK').innerHTML='';renderYtd();return}
   const g=(y,t)=>pw.res[y+'|'+t],[y0,y1,cy]=pw.yrs;
   const est=y=>{const a=g(y,'GreatestPower20min'),b=g(y,'GreatestPower1hr');const v=Math.max(a?a.v*.95:0,b?b.v:0);return v?Math.round(v):null};
-  const E=pw.yrs.map(est),c=E[2],l=E[1];
-  $('trSub').textContent=c?`Estimeret FTP ${c} W${l?` – ${c>=l?'+':''}${Math.round((c-l)/l*100)} % mod ${y1}`:''}`:'Din kraft og træning over tid';
+  // Først på året er der ingen indsatser endnu: så gælder sidste års tal
+  const E=pw.yrs.map(est),ci=E[2]?2:E[1]?1:E[0]?0:2,c=E[ci],l=E[ci-1]||null,ly=pw.yrs[ci-1];
+  $('trSub').textContent=c?`Estimeret FTP ${c} W${l?` – ${c>=l?'+':''}${Math.round((c-l)/l*100)} % mod ${ly}`:''}`:'Din kraft og træning over tid';
   $('ftpBig').innerHTML=`${c||'–'}<small>W</small>`;
   const dd=c&&l?c-l:null;$('ftpDelta').className='dchip'+(dd!=null&&dd<0?' neg':'');$('ftpDelta').hidden=dd==null;
-  $('ftpDelta').textContent=dd!=null?`${dd>=0?'▲ +':'▼ '}${dd} W · ${dd>=0?'+':''}${Math.round(dd/l*100)} % siden ${y1}`:'';
-  $('ftpWkg').textContent=[c&&prof.weight?`${dec(c/prof.weight,2)} W/kg ved ${dec(prof.weight,1).replace(',0','')} kg`:'',prof.ftp?`FTP i Strava: ${prof.ftp} W`:''].filter(Boolean).join(' · ');
+  $('ftpDelta').textContent=dd!=null?`${dd>=0?'▲ +':'▼ '}${dd} W · ${dd>=0?'+':''}${Math.round(dd/l*100)} % siden ${ly}`:'';
+  $('ftpYrs').innerHTML=c?pw.yrs.map((y,i)=>i<ci?`<div><span>${y}</span><b>${E[i]?E[i]+'<small>W</small>':'–'}</b></div>`:'').reverse().join(''):'';
+  $('ftpWkg').textContent=[c&&ci<2?'Fra '+pw.yrs[ci]:'',c&&prof.weight?`${dec(c/prof.weight,2)} W/kg ved ${dec(prof.weight,1).replace(',0','')} kg`:'',prof.ftp?`FTP i Strava: ${prof.ftp} W`:''].filter(Boolean).join(' · ');
   $('ftpNow').textContent='';
   document.querySelectorAll('#ftpPer button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.per==ftpPer));
   renderFtpPer(E);
@@ -598,13 +600,13 @@ function ftpPeriods(kind){const now=new Date(),out=[],n=kind=='m'?12:8;
     const t20=Math.max(0,...inn.filter(e=>/20min/.test(e.t)).map(e=>e.v)),t60=Math.max(0,...inn.filter(e=>/1hr/.test(e.t)).map(e=>e.v));
     const v=Math.round(Math.max(t20*.95,t60))||null;out.push({lab,full,v,yr:a.getFullYear(),newY:kind=='m'?a.getMonth()==0:a.getMonth()==0})}
   return out}
-// Linje med punkter. Perioder uden data er tynd, stiplet grå; kun den seneste værdi har tal.
+// Linje med punkter. Perioder uden data er tynd, stiplet grå. Alle punkter har tal; det seneste er størst.
 function renderFtpPer(E){
   const P=ftpPer=='y'?pw.yrs.map((y,i)=>({lab:String(y),full:String(y),v:E[i]})):ftpPeriods(ftpPer),pts=P.map((p,i)=>({...p,i})).filter(p=>p.v),el=$('ftpBars'),n=P.length-1;
   $('ftpPerN').textContent=pts.length?`Bedste indsats pr. ${{m:'måned',q:'kvartal',y:'år'}[ftpPer]}${pts.length<P.length?' · stiplet = ingen data':''}`:'Ingen indsatser over 20 min endnu.';
   $('ftpPerH').textContent='Punkterne er din hårdeste 20/60-min-indsats i perioden omregnet til FTP – ikke din FTP. Et lavt punkt betyder som regel bare, at du ikke har kørt 20 min helt til grænsen. Din FTP falder ikke så hurtigt: det tager flere ugers pause at miste 5–10 %.'+(ftpPer=='y'?'':' Kun årets 10 bedste indsatser er med.');
   if(!pts.length){el.innerHTML='';return}
-  const W=el.clientWidth||320,H=170,L=12,R=12,T=34,B=36,vs=pts.map(p=>p.v),mx=Math.max(...vs),mn=Math.min(...vs),pad=Math.max(10,(mx-mn)*.4);
+  const W=el.clientWidth||320,H=170,L=16,R=16,T=34,B=36,vs=pts.map(p=>p.v),mx=Math.max(...vs),mn=Math.min(...vs),pad=Math.max(10,(mx-mn)*.4);
   const X=i=>(L+i*(W-L-R)/n).toFixed(1),Y=v=>(T+(mx+pad-v)/(mx-mn+2*pad)*(H-T-B)).toFixed(1),f=pts[0],l=pts[pts.length-1];
   const seg=(a,b,va,vb,gap)=>`<line x1="${X(a)}" y1="${Y(va)}" x2="${X(b)}" y2="${Y(vb)}" ${gap?'stroke="#66717a" stroke-width="1" stroke-dasharray="3 5"':'stroke="#c27a48" stroke-width="2.5" stroke-linecap="round"'}/>`;
   let h=`<line x1="0" x2="${W}" y1="${H-B+4}" y2="${H-B+4}" stroke="#262d33"/>`;
@@ -612,6 +614,9 @@ function renderFtpPer(E){
   pts.slice(1).forEach((p,j)=>{const a=pts[j];h+=seg(a.i,p.i,a.v,p.v,p.i-a.i>1)});
   if(l.i<n)h+=seg(l.i,n,l.v,l.v,true);
   h+=pts.map(p=>`<circle cx="${X(p.i)}" cy="${Y(p.v)}" r="${p===l?5:3.5}" fill="${p===l?'#c27a48':'#13181c'}" stroke="#c27a48" stroke-width="2"><title>${p.full}: ${p.v} W</title></circle>`).join('');
+  // Tallet står under punktet, når linjen ellers ville gå igennem det
+  pts.slice(0,-1).forEach((p,j)=>{const a=pts[j-1],b=pts[j+1],dn=b.v>=p.v&&((a?a.v>p.v:b.v>p.v)||(ftpPer!='y'&&b===l)),e=ftpPer=='y'&&p.i==0;
+    h+=`<text class="fv" x="${e?2:X(p.i)}" y="${+Y(p.v)+(dn?19:-10)}" text-anchor="${e?'start':'middle'}" font-size="${ftpPer=='y'?15:ftpPer=='q'?12:11}" font-weight="600" fill="#b9bfc2">${p.v}${ftpPer=='y'?' W':''}</text>`});
   const an=l.i==n?'end':l.i==0?'start':'middle',lx=l.i==n?W-2:l.i==0?2:X(l.i),pv=pts[pts.length-2],ly=+Y(l.v)+(pv&&pv.v>l.v?23:-14);
   h+=`<text x="${lx}" y="${ly}" text-anchor="${an}" font-size="17" font-weight="700" fill="#eee8dd">${l.v} W</text>`;
   h+=P.map((p,i)=>`<text x="${X(i)}" y="${H-8}" text-anchor="${p.lab.length<3?'middle':i==0?'start':i==n?'end':'middle'}" font-size="12" fill="${i==n?'#eee8dd':'#939ca1'}"${i==n?' font-weight="700"':''}>${p.lab}</text>`).join('');

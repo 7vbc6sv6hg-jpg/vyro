@@ -33,6 +33,7 @@ section.view{display:none;padding:26px 0 56px}section.view.on{display:block}
 .card{background:var(--p1);border-radius:22px;padding:clamp(20px,2.6vw,28px)}
 .view>.card:not([hidden])~.card{margin-top:20px}
 /* ét fremhævet kort pr. skærm: I dag = dagens pas, Udvikling = FTP, Fuel = planen, Profil = Rewind */
+.fyrs{display:flex;gap:8px;margin:14px 0 14px}.fyrs:empty{display:none}.fyrs div{flex:1;background:var(--p2);border-radius:14px;padding:10px 14px}.fyrs span{display:block;font-size:13px;color:var(--mute)}.fyrs b{font-size:20px;font-variant-numeric:tabular-nums}.fyrs small{font-size:13px;font-weight:500;color:var(--mute);margin-left:3px}
 .wo,.ftpc,.fhero,.rwc{background:radial-gradient(460px 260px at 100% 0,rgba(194,122,72,.16),transparent 70%),var(--p1);box-shadow:inset 0 0 0 1px rgba(194,122,72,.24)}
 .fold{margin-top:14px}
 .fold>summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;list-style:none;font-size:14px;font-weight:600;color:#c6d0d9}
@@ -619,6 +620,7 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
   <div class="card ftpc">
     <div class="ch" style="margin:0"><p class="eyebrow" style="color:var(--mute)">Estimeret FTP</p><span class="badge" id="pwStat">Strava …</span></div>
     <div class="fh"><div class="fbig" id="ftpBig">–<small>W</small></div><div class="fhs"><span class="dchip" id="ftpDelta"></span><p id="ftpWkg"></p></div></div>
+    <div class="fyrs" id="ftpYrs"></div>
     <div class="seg seg3 fper" id="ftpPer" role="group" aria-label="Periode"><button type="button" data-per="m" aria-pressed="false">Måned</button><button type="button" data-per="q" aria-pressed="false">Kvartal</button><button type="button" data-per="y" aria-pressed="false">År</button></div>
     <div class="fline" id="ftpBars"></div><p class="note" id="ftpPerN" style="margin-top:10px"></p>
     <details class="fold" style="margin-top:4px"><summary>Hvordan?</summary>

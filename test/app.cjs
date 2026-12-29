@@ -255,7 +255,7 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     for (const per of ['m', 'q', 'y']) {
       await p.click(`[data-per="${per}"]`);
       const f = await p.evaluate(() => ({ svg: document.querySelectorAll('#ftpBars svg').length, dots: document.querySelectorAll('#ftpBars circle').length, w: [...document.querySelectorAll('#ftpBars svg text')].filter(e => / W$/.test(e.textContent)).length, n: document.getElementById('ftpPerN').textContent }));
-      ok(f.svg == 1 && f.dots >= 1 && f.w == 1 && f.n.length < 70, `FTP-graf (${per}): linje med punkter og ét tal`, JSON.stringify(f));
+      ok(f.svg == 1 && f.dots >= 1 && f.w == (per == 'y' ? f.dots : 1) && f.n.length < 70, `FTP-graf (${per}): linje med punkter, watt på det seneste (alle år)`, JSON.stringify(f));
     }
     ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
     await p.close();
@@ -528,6 +528,24 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     ok(/kunne ikke åbnes/.test(await p.textContent('#coachNote')) && await p.isHidden('#qPrev'), 'Ødelagt fil giver en forklaring');
     ok(!errs.length, 'Ingen JS-fejl', errs.join(' | '));
     await p.close();
+  }
+
+  console.log('3j. FTP for tidligere år');
+  {
+    const { p, errs } = await open(b, { acts: 'bike', taet: true }, 390, 'udvikling');
+    const p0 = p, y = new Date().getFullYear(), t = await p.textContent('#ftpYrs');
+    ok(new RegExp(`^${y - 1}\\d{3}W${y - 2}\\d{3}W$`).test(t), 'De to foregående år står under årets FTP', t);
+    const up = await open(b, { acts: 'bike', taet: 'op' }, 360, 'udvikling');
+    for (const [p, k, n] of [[p0, 'm', 12], [p0, 'q', 8], [up.p, 'm', 12], [up.p, 'q', 8], [up.p, 'y', 3], [p0, 'y', 3]]) { await p.click(`#ftpPer [data-per=${k}]`);
+      const r = await p.evaluate(() => { const W = document.querySelector('#ftpBars svg').getBoundingClientRect(), T = [...document.querySelectorAll('#ftpBars .fv, #ftpBars text[font-size="17"]')].map(x => x.getBoundingClientRect());
+        return { n: T.length - 1, out: T.some(b => b.left < W.left - 1 || b.right > W.right + 1), hit: T.some((a, i) => T.slice(i + 1).some(b => a.left < b.right && b.left < a.right && a.top < b.bottom - 3 && b.top < a.bottom - 3)) }; });
+      ok(r.n == n - 1 && !r.out && !r.hit, 'Tal på alle punkter uden overlap: ' + k, JSON.stringify(r)); }
+    errs.push(...up.errs); await up.p.close();
+    ok(await p.$$eval('#ftpBars svg text', x => x.filter(e => /^\d{3} W$/.test(e.textContent)).length) == 3, 'År-visningen har tal for alle tre år');
+    const o = await open(b, { acts: 'bike', nytaar: true }, 390, 'udvikling');
+    ok(/\d{3}/.test(await o.p.textContent('#ftpBig')) && new RegExp('Fra ' + (y - 1)).test(await o.p.textContent('#ftpWkg')) && (await o.p.textContent('#ftpYrs')).startsWith(String(y - 2)), 'Intet tal i år endnu: sidste års FTP vises', await o.p.textContent('#ftpWkg'));
+    errs.push(...o.errs); await o.p.close();
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | ')); await p.close();
   }
 
   console.log('4. Layout');

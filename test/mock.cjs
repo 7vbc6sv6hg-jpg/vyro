@@ -24,6 +24,9 @@ module.exports = function mock(sc) {
     if (t == 'get_athlete_best_efforts') {
       if (sc.acts == 'run' || sc.acts == 'none') return { payload: { efforts: [] } };
       const yy = inp.years[0], base = { 2024: 0.9, 2025: 0.95, 2026: 1 }[yy] || 1;
+      if (sc.nytaar && yy == new Date().getFullYear()) return { payload: { efforts: [] } };
+      // tæt: én indsats i hver måned, så graferne er fyldt ud
+      if (sc.taet && inp.top_n) return { payload: { efforts: Array.from({ length: 12 }, (_, m) => ({ sport: 'Ride', best_effort_type: 'GreatestPower20min', value: sc.taet == 'op' ? 250 + m + (yy - 2024) * 12 : 250 + (m * 37 + yy) % 60, unit: 'watts', year: yy, date: `${yy}-${String(m + 1).padStart(2, '0')}-01` })) } };
       const V = { GreatestPower5s: 1003, GreatestPower1min: 554, GreatestPower5min: 379, GreatestPower20min: 311, GreatestPower1hr: 276 };
       return { payload: { efforts: Object.entries(V).map(([k, v]) => ({ sport: 'Ride', best_effort_type: k, value: Math.round(v * base), unit: 'watts', year: yy, date: yy + '-08-06' })) } };
     }
