@@ -462,7 +462,7 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
 @keyframes bcl{from{transform:translateY(-28px)}to{transform:translateY(28px)}}
 @media (prefers-reduced-motion:reduce){.bcfr::after{animation:none}}
 .bcv+.note{margin:10px 0 8px}
-.bcph{width:100%;justify-content:center;margin:4px 0 10px}#bcMan{margin-top:10px}
+.bcph{width:100%;justify-content:center;margin:4px 0 10px}.bcph[hidden]{display:none}.bcph.sec{background:none;border:1px solid var(--line);color:var(--mute);box-shadow:none}#bcMan{margin-top:10px}
 .bcform{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .bcform label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
 .bcform .w{grid-column:1/-1}
@@ -768,8 +768,10 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
   <div class="bchd"><h3 id="bcH">Scan produkt</h3><button type="button" class="bcx" id="bcX" aria-label="Luk">✕</button></div>
   <div class="bcv" id="bcV"><video id="bcVid" playsinline muted autoplay></video><div class="bcfr"></div></div>
   <p class="note hit" id="bcMsg" aria-live="polite">Hold stregkoden inden for rammen.</p>
+  <button type="button" class="btn bcph" id="bcGo" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M3 5h2v14H3zm3 0h1v14H6zm2 0h2v14H8zm3 0h1v14h-1zm3 0h2v14h-2zm3 0h1v14h-1zm2 0h2v14h-2z"/></svg><span>Scan stregkode</span></button>
   <label class="btn bcph" id="scanBtn"><input class="vh" type="file" id="scanIn" accept="image/*"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg><span id="scanT">Tag billede af pakken</span></label>
   <form class="ask" id="bcF"><input id="bcIn" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="Eller skriv nummeret" aria-label="Stregkodens nummer"><button class="primary" type="submit">Søg</button></form>
+  <p class="note" id="bcWeb" hidden>Vil du scanne direkte med kameraet? Det virker på <a href="https://vyro-six-jet.vercel.app/#fuel" target="_blank" rel="noopener">VeloFeeds hjemmeside</a>.</p>
   <button type="button" class="ghost sm" id="bcMan">Skriv tallene selv</button>
   <div id="bcRes"></div>
 </div></div>

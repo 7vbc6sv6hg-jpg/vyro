@@ -472,7 +472,7 @@ try {
   await p.goto('http://localhost:3100/#fuel'); await p.waitForTimeout(1200);
   ok(await p.isVisible('#bcBtn'), 'Scan-knap vises');
   await p.click('#bcBtn'); await p.waitForTimeout(800);
-  ok(await p.isVisible('#bcOv') && /nummer/i.test(await p.textContent('#bcMsg')), 'Uden kamera: beder om nummeret', await p.textContent('#bcMsg'));
+  ok(await p.isVisible('#bcOv') && /nummer/i.test(await p.textContent('#bcMsg')), 'Uden kamera: beder om nummeret, og man kan prøve igen', await p.textContent('#bcMsg'));
   await p.fill('#bcIn', '5711111111111'); await p.click('#bcF button'); await p.waitForTimeout(700);
   ok(await p.inputValue('#bcSave [name=carbs]') == '25' && await p.inputValue('#bcSave [name=name]') == 'Maurten Gel 100', 'Produktet udfyldes automatisk');
   await p.click('#bcSave .primary'); await p.waitForTimeout(500);
@@ -498,6 +498,22 @@ try {
   await p.click('#bcBtn'); await p.waitForTimeout(300); await p.setInputFiles('#scanIn', { name: 'kode.png', mimeType: 'image/png', buffer: shot }); await p.waitForSelector('#bcSave', { timeout: 9000 });
   ok(await p.inputValue('#bcIn') == '5711111111114' && await p.inputValue('#bcSave [name=name]') == 'Maurten Gel 100' && ai.calls.length == nAi, 'Billede af stregkode læses på telefonen uden AI', await p.textContent('#bcMsg'));
   await p.click('#bcX');
+  { // Livescanning: et kamera, der filmer en rigtig stregkode (samme læser som på iPhone)
+    const W = 1280, H = 720, y = Buffer.alloc(W * H, 235), uv = Buffer.alloc(W * H / 2, 128);
+    const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'], inv = s => s.replace(/./g, c => 1 - c), d = [...'5711111111114'].map(Number);
+    const bits = '101' + d.slice(1, 7).map((x, i) => 'LGGLLG'[i] == 'L' ? L[x] : [...inv(L[x])].reverse().join('')).join('') + '01010' + d.slice(7).map(x => inv(L[x])).join('') + '101';
+    [...bits].forEach((c, i) => { if (c == '1') for (let r = 200; r < 520; r++) y.fill(16, r * W + 400 + i * 5, r * W + 405 + i * 5); });
+    const f = require('path').join(require('os').tmpdir(), 'velofeed-kamera.y4m'); require('fs').writeFileSync(f, Buffer.concat([Buffer.from(`YUV4MPEG2 W${W} H${H} F10:1 Ip A1:1 C420mpeg2\nFRAME\n`), y, uv]));
+    const cb = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + f] });
+    const v = await (await cb.newContext({ viewport: { width: 390, height: 844 } })).newPage(); v.on('pageerror', e => errs.push('K: ' + e.message));
+    await v.goto('http://localhost:3100/#fuel'); await v.waitForTimeout(900);
+    for (const n of [1, 2]) {
+      await v.click(n == 1 ? '#bcBtn' : '#bcGo'); await v.waitForSelector('#bcSave', { timeout: 15000 }).catch(() => {});
+      ok(await v.isVisible('#bcSave') && await v.inputValue('#bcIn') == '5711111111114' && await v.inputValue('#bcSave [name=carbs]') == '25', 'Kameraet læser stregkoden live, gang ' + n, await v.textContent('#bcMsg'));
+      ok(await v.isVisible('#bcGo') && await v.evaluate(() => !document.getElementById('bcVid').srcObject), 'Kameraet slukkes, og man kan scanne igen, gang ' + n);
+    }
+    await cb.close(); require('fs').unlinkSync(f);
+  }
   const sup = await p.evaluate(async () => { const m = await import('/vendor/barcode.js'); return (await m.BarcodeDetector.getSupportedFormats()).includes('ean_13'); });
   ok(sup, 'Indbygget stregkodelæser (iPhone) indlæses');
   }

@@ -281,30 +281,39 @@ const consentMsg=(el,e)=>{el.innerHTML=esc(e.text||'AI-funktionerne er slået fr
 // I Claude (intet kamera eller netadgang): et billede af koden, som Claude læser og søger efter.
 let foodApi=null,bcRun=0,bcNeed='',bcStream=null,bcTimer=0,bcDet=null,bcBusy=false,bcHit=null;
 function bcStop(){clearTimeout(bcTimer);bcTimer=0;if(bcStream){bcStream.getTracks().forEach(t=>t.stop());bcStream=null}$('bcVid').srcObject=null}
+// Stregkoden er altid første valg: kører kameraet ikke, kan man starte det igen. Billedet er kun til næringsindholdet – eller når der intet kamera er.
+function bcUI(live){
+  $('bcV').hidden=!live;$('scanBtn').hidden=$('bcMan').hidden=live;$('bcGo').hidden=live||!foodApi;$('scanBtn').classList.toggle('sec',!!foodApi);$('bcWeb').hidden=!!foodApi;
+  $('scanT').textContent=bcNeed?'Tag billede af næringsindholdet':foodApi?'Tag et billede i stedet':'Tag billede af stregkoden';
+}
+$('bcGo').addEventListener('click',()=>bcOpen());
 function bcClose(){bcRun++;bcStop();$('bcOv').hidden=true;document.body.style.overflow='';$('bcBtn').focus()}
 async function bcOpen(){
   const run=++bcRun;bcNeed='';bcHit=null;bcBusy=false;$('bcRes').innerHTML='';$('bcIn').value='';$('bcOv').hidden=false;document.body.style.overflow='hidden';
-  $('scanT').textContent=foodApi?'Tag billede af pakken':'Tag billede af stregkoden';
-  if(!foodApi){$('bcV').hidden=true;$('bcMsg').textContent='Tag et billede af stregkoden, så finder VeloFeed produktet. Du kan også tage næringsdeklarationen.';$('scanIn').focus();return}
-  $('bcV').hidden=false;$('bcMsg').textContent='Åbner kameraet …';
+  bcUI(!!foodApi);
+  if(!foodApi){$('bcMsg').textContent='Tag et billede af stregkoden, så finder VeloFeed produktet. Du kan også tage næringsdeklarationen.';$('scanIn').focus();return}
+  $('bcMsg').textContent='Åbner kameraet …';
   try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('cam');
-    bcStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
-    if(run!=bcRun||$('bcV').hidden){bcStop();return}
+    const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    if(run!=bcRun||$('bcV').hidden){st.getTracks().forEach(t=>t.stop());return}
+    bcStream=st;const tr=st.getVideoTracks()[0];
+    try{const c=tr.getCapabilities?tr.getCapabilities():{};if((c.focusMode||[]).includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
     const v=$('bcVid');v.srcObject=bcStream;await v.play().catch(()=>{});
-    $('bcMsg').textContent='Hold stregkoden inden for rammen.';
+    $('bcMsg').textContent='Hold stregkoden inden for rammen – den læses af sig selv.';
+    setTimeout(()=>{if(run==bcRun&&bcStream)$('bcMsg').textContent='Hold telefonen 15-20 cm fra stregkoden, og sørg for godt lys.'},7000);
     if(!bcDet)bcDet=await foodApi.detector();
     bcLoop();
   }catch(e){
     if(run!=bcRun||$('bcV').hidden)return;
-    bcStop();$('bcV').hidden=true;
-    $('bcMsg').textContent=e&&e.name=='NotAllowedError'?'VeloFeed fik ikke lov til at bruge kameraet. Tag et billede, eller skriv nummeret under stregkoden.':'Kameraet kunne ikke åbnes. Tag et billede, eller skriv nummeret under stregkoden.';
+    bcStop();bcUI(false);
+    $('bcMsg').textContent=e&&e.name=='NotAllowedError'?'VeloFeed fik ikke lov til at bruge kameraet. Tryk på Scan stregkode igen, og vælg Tillad. Spørger telefonen ikke, så giv siden adgang til kameraet i browserens indstillinger.':'Kameraet kunne ikke åbnes. Tag et billede, eller skriv nummeret under stregkoden.';
   }
 }
 async function bcLoop(){
   if(!bcStream||bcBusy)return;
   const v=$('bcVid');
-  if(v.readyState>=2){try{const c=await bcDet.detect(v);const raw=c&&c[0]&&String(c[0].rawValue||'').replace(/\D/g,'');if(raw&&raw.length>=8){navigator.vibrate&&navigator.vibrate(60);bcStop();$('bcV').hidden=true;bcLookup(raw);return}}catch(e){}}
+  if(v.readyState>=2){try{const c=await bcDet.detect(v);const raw=c&&c[0]&&String(c[0].rawValue||'').replace(/\D/g,'');if(raw&&raw.length>=8){navigator.vibrate&&navigator.vibrate(60);bcStop();bcUI(false);bcLookup(raw);return}}catch(e){}}
   bcTimer=setTimeout(bcLoop,220);
 }
 const PT=t=>['gel','drink','bar','chew','salt'].includes(t)?t:'gel';
@@ -329,7 +338,7 @@ async function bcLookup(code){
   try{r=await codeLookup(code)}
   catch(e){if(run!=bcRun)return;bcBusy=false;if(e&&e.code=='ai_off'&&!foodApi){$('bcMsg').textContent=aiOff('Opslag');return}$('bcMsg').textContent=e&&e.code=='rate_limited'?'For mange opslag lige nu – vent lidt.':'Opslaget mislykkedes. Tjek forbindelsen og prøv igen.';return}
   if(run!=bcRun)return;bcBusy=false;
-  if(!r||!r.found){bcNeed=code;$('scanT').textContent='Tag billede af næringsindholdet';$('bcMsg').textContent=(foodApi?'Produktet findes ikke i databasen endnu.':'Produktet findes ikke ved søgning.')+' Tag et billede af næringsindholdet på pakken, eller udfyld tallene selv.';bcForm({code,name:'',type:'gel',serving:'',carbs:null,sodium:null,caffeine:0,ml:0,missing:['carbs','sodium','serving']},'');return}
+  if(!r||!r.found){bcNeed=code;bcUI(false);$('bcMsg').textContent=(foodApi?'Produktet findes ikke i databasen endnu.':'Produktet findes ikke ved søgning.')+' Tag et billede af næringsindholdet på pakken, eller udfyld tallene selv.';bcForm({code,name:'',type:'gel',serving:'',carbs:null,sodium:null,caffeine:0,ml:0,missing:['carbs','sodium','serving']},'');return}
   bcShow({...r,code},foodApi?'off':'web');
 }
 function bcShow(r,src){
@@ -338,7 +347,7 @@ function bcShow(r,src){
 // Billede af pakken: først læses stregkoden på telefonen (gratis), ellers læser Claude billedet
 async function scanPhoto(f){
   const run=bcRun,say=t=>{if(run==bcRun)$('bcMsg').textContent=t};
-  bcStop();$('bcV').hidden=true;$('bcRes').innerHTML='';say('Læser billedet …');$('scanBtn').classList.add('busy');
+  bcStop();bcUI(false);$('bcRes').innerHTML='';say('Læser billedet …');$('scanBtn').classList.add('busy');
   let code=bcNeed,known=!!bcNeed;
   try{
     const img=await shrink(f);
@@ -363,7 +372,7 @@ async function scanPhoto(f){
   }finally{$('scanBtn').classList.remove('busy')}
 }
 $('scanIn').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)scanPhoto(f)});
-$('bcMan').addEventListener('click',()=>{bcRun++;bcBusy=false;bcStop();$('bcV').hidden=true;$('bcMsg').textContent='Tallene står på pakken. Skriv dem pr. portion.';bcForm({code:bcNeed,name:'',type:'gel',serving:'',carbs:null,sodium:null,caffeine:0,ml:0},'')});
+$('bcMan').addEventListener('click',()=>{bcRun++;bcBusy=false;bcStop();bcUI(false);$('bcMsg').textContent='Tallene står på pakken. Skriv dem pr. portion.';bcForm({code:bcNeed,name:'',type:'gel',serving:'',carbs:null,sodium:null,caffeine:0,ml:0},'')});
 function bcForm(r,src){
   bcHit=r;const m=new Set(r.missing||[]),val=v=>v==null?'':esc(String(v));
   $('bcRes').innerHTML=`<form class="bcform" id="bcSave">
