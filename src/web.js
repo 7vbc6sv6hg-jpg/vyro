@@ -373,7 +373,7 @@
     + '.vcb button{width:100%;min-height:50px;border-radius:14px;border:0;font:700 16px Inter,sans-serif;cursor:pointer;margin-top:12px;background:#eee8dd;color:#0e1012}.vcb button:disabled{opacity:.4;cursor:default}'
     + '.vcb .sec{background:transparent;color:#939ca1;border:1px solid #26313b;font-weight:600}.vcb .dng{background:transparent;color:#c98a8a;border:1px solid #4a2329;font-weight:600}.vcb .msg{color:#d4a373;font-size:13px;min-height:1em;margin:8px 0 0}';
   // Fjerner brugerens data fra denne telefon (ved log ud / slet), så en anden bruger ikke ser dem
-  const wipe = () => SYNC.concat(['vyro.skip', 'klar.trip', STAMP, 'vyro.src', 'vyro.srcWas', 'vyro.syncMeta', 'vyro.pb', 'vyro.yl', 'vyro.pw', 'klar.prof', 'vyro.chat', 'vyro.rewind', 'vyro.fb', 'vyro.imp', 'vyro.wx', 'vyro.wxc']).forEach(k => rawDel.call(localStorage, k));
+  const wipe = () => SYNC.concat(['vyro.skip', 'vyro.fold', 'vyro.alt', 'klar.trip', STAMP, 'vyro.src', 'vyro.srcWas', 'vyro.syncMeta', 'vyro.pb', 'vyro.yl', 'vyro.pw', 'klar.prof', 'vyro.chat', 'vyro.rewind', 'vyro.fb', 'vyro.imp', 'vyro.wx', 'vyro.wxc']).forEach(k => rawDel.call(localStorage, k));
   function modal(manage) {
     if (document.getElementById('vco')) return;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);

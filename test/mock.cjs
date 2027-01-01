@@ -2,6 +2,7 @@
 // Kører i browseren via page.addInitScript(mock, scenario).
 module.exports = function mock(sc) {
   if (!sessionStorage.getItem('vyroTest') && performance.getEntriesByType('navigation')[0]?.type != 'reload') { localStorage.clear(); sessionStorage.setItem('vyroTest', '1'); }
+  if (!sc.enkel && localStorage.getItem('vyro.alt') == null) localStorage.setItem('vyro.alt', '1'); // indholdstest: alle kort åbne (den foldede visning testes for sig)
   if (sc.claude === false) return; // ingen Claude: appen skal stadig virke uden fejl
   const pad = n => String(n).padStart(2, '0');
   const d = n => { const x = new Date(); x.setDate(x.getDate() - n); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };

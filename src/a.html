@@ -42,6 +42,21 @@ section.view{display:none;padding:26px 0 56px}section.view.on{display:block}
 .fold[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
 .txt{background:none;color:var(--mute);padding:0;min-height:44px;font-size:14px}
 .mt{margin-top:20px}
+/* Foldede kort: én linje, der åbner hele kortet */
+.cfw{margin-top:20px;min-width:0}.cfw+.cfw{margin-top:10px}.grid>.cfw,.grid>.cfw+.cfw{margin-top:0}.cfw>.card{margin-top:0}
+.cfw:has(>.card[hidden]){display:none}.cfw:not(.op)>.card{display:none}
+.cfb{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;height:auto;padding:12px 18px;border:0;border-radius:20px;background:var(--p1);color:var(--ink);text-align:left;cursor:pointer}
+.cfb h3{flex:none;margin:0;font-size:20px}.cfb span{flex:1;min-width:0;text-align:right;color:var(--mute);font:500 14px Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cfb::after{content:"";flex:none;width:7px;height:7px;border:solid var(--mute);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.cfw.op>.cfb{border-radius:20px 20px 0 0}.cfw.op>.cfb::after{transform:translateY(2px) rotate(-135deg)}.cfw.op>.cfb span{visibility:hidden}
+.cfw.op>.card{border-top-left-radius:0;border-top-right-radius:0;padding-top:4px}
+body.alt .cfb{display:none}body.alt .cfw>.card{display:block;border-radius:inherit;padding-top:20px}body.alt .cfw>.card[hidden]{display:none}
+.fg{gap:10px}.fg+.cfw{margin-top:10px}
+/* Kortets egen titel gentages ikke under linjen */
+body:not(.alt) .cfw.op>:is(#cal,.cmc,.pcc,#friends)>.ch:first-child :is(h2,h3),body:not(.alt) .cfw.op>.card:is(:has(>#stList),:has(>#prK),:has(>#ytdK),:has(>#pz),:has(>#hz),#hrvw)>:is(h3,.ch) :is(h3),body:not(.alt) .cfw.op>#hrvw>h3,body:not(.alt) .cfw.op>#racec>h3,body:not(.alt) .cfw.op>#rwCard>h2{display:none}
+body:not(.alt) .ch:has(+#scanMsg+#prods .empty) #depotNote,body:not(.alt) [data-jdepot]:has(#prods .empty) #depotNote{display:none}
+body:not(.alt) .fhero:not(:has(#cdD[open])) #kpis>:nth-child(n+3){display:none}
+.altr{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600;cursor:pointer}.altr span{flex:1}.altr small{display:block;font-weight:400;font-size:13px;color:var(--mute)}.altr input{width:22px;height:22px;accent-color:var(--go)}
 .head{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:20px}
 .head p{color:var(--mute)}
 .ch{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
@@ -570,8 +585,6 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
       <div class="factors" id="factors"></div><div id="gaBody" style="margin-top:12px"></div>
       <p class="note" style="margin-top:10px">Søvn og hvilepuls tæller som snit over 3 dage og HRV som snit over 7 dage, sammenlignet med din normal over de foregående 4 uger. Én dårlig nat vælter derfor ikke anbefalingen.</p></details>
   </div>
-  <div class="card wkg" id="wkg" hidden></div>
-  <div class="card ride" id="ride" hidden></div>
   <div class="card wo" id="wo" hidden>
     <span class="wob" id="woBadge"></span><h2 id="woTitle" style="margin-top:8px">Dagens pas</h2><p class="note" id="woWhy" style="margin-top:6px;font-size:14px"></p>
     <div class="kp" id="woStats" style="margin-top:18px"></div>
@@ -588,6 +601,8 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
     </details>
     <div class="woq"><button type="button" class="txt" id="woNext">Andet forslag</button><div class="wsk" id="woSkip"></div></div>
   </div>
+  <div class="card wkg" id="wkg" hidden></div>
+  <div class="card ride" id="ride" hidden></div>
 
   <div class="grid mt" hidden>
     <div class="card sc"><p class="eyebrow">Træningsstatus</p><div class="scv" id="tsName">–</div><p class="note" id="tsSub"></p><svg class="spark" id="tsSvg" viewBox="0 0 300 90" preserveAspectRatio="none" role="img" aria-label="Form de sidste 6 uger"></svg><div class="slg" id="tsLeg"></div></div>
@@ -598,7 +613,7 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
   <div class="card mt plan" id="plan"></div>
   <div class="card mt cal" id="cal"></div>
 
-  <div class="grid mt">
+  <div class="grid fg" style="margin-top:10px">
     <div class="card">
       <div class="ch"><h3>Denne uge</h3><span class="note" id="wkRange"></span></div>
       <div class="kp" id="wkK"></div>
@@ -631,7 +646,7 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
     <div class="ch"><div><h3>Kraftkurve</h3><p class="note" style="margin-top:2px" id="pwSub">Dine bedste watt pr. år – ude og på Zwift</p></div><div class="slg" id="pcLeg" style="gap:12px;font-size:13px"></div></div>
     <svg id="pcSvg" height="270" role="img" aria-label="Kraftkurve pr. år" style="display:block;width:100%"></svg>
   </div>
-  <div class="grid mt">
+  <div class="grid fg" style="margin-top:10px">
     <div class="card"><div class="ch"><h3>Rekorder i år</h3><span class="note" id="prYr"></span></div><div class="prs" id="prK"></div></div>
     <div class="card"><div class="ch"><h3>Dit år indtil nu</h3><span class="note" id="ytdN"></span></div><div class="kp" id="ytdK"></div><p class="note" style="margin:16px 0 4px">Timer pr. måned</p><div class="ytdm" id="ytdM"></div></div>
   </div>
@@ -673,8 +688,8 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
       <p class="note" id="fSub" style="margin:6px 0 16px"></p>
       <div class="wx" id="wx" hidden></div>
       <div class="kpis" id="kpis"></div>
+      <details class="fold" id="cdD" style="margin:0 0 6px"><summary>Flere tal</summary><div class="cond" id="cond"></div></details>
       <div class="tune" id="tune" hidden></div>
-      <div class="cond" id="cond"></div>
       <div class="pack" id="pack"></div>
       <div class="track" id="track" aria-label="Tidslinje for indtag"></div>
     </div>
@@ -733,6 +748,7 @@ ol.rprep li b{color:var(--ink)}ol.rprep li.past{opacity:.5}ol.rprep li.now{outli
         <div class="avd" role="group" aria-label="Træningsdage"><button type="button" data-avd="0" aria-pressed="false">ma</button><button type="button" data-avd="1" aria-pressed="false">ti</button><button type="button" data-avd="2" aria-pressed="false">on</button><button type="button" data-avd="3" aria-pressed="false">to</button><button type="button" data-avd="4" aria-pressed="false">fr</button><button type="button" data-avd="5" aria-pressed="false">lø</button><button type="button" data-avd="6" aria-pressed="false">sø</button></div>
         <label class="avl" for="avH">Maks. timer om ugen</label><select id="avH"><option value="0">Ingen grænse</option><option value="3">3 timer</option><option value="4">4 timer</option><option value="5">5 timer</option><option value="6">6 timer</option><option value="8">8 timer</option><option value="10">10 timer</option><option value="12">12 timer</option><option value="15">15 timer</option></select>
         <p class="note" id="avMsg" aria-live="polite">Kalenderen og dagens pas følger dine valg.</p></div>
+      <label class="altr mt"><span>Vis alle detaljer<small>Åbner alle kort på alle sider</small></span><input type="checkbox" id="altI"></label>
       <button type="button" class="ghost sm mt" id="onbRe">Vis start-guide</button>
     </div>
     <div class="card" data-jconn>

@@ -11,12 +11,49 @@ function route(){
   setTimeout(jumpSync,0);
 }
 
+/* ---------- FOLDEDE KORT ----------
+   Det vigtigste på hver side er åbent; resten er én linje med et kort resumé. Valget huskes på telefonen. */
+const cfTxt=q=>{const e=document.querySelector(q);return e?e.textContent.trim().replace(/\s+/g,' '):''};
+const upN=()=>races.filter(r=>!r.date||r.date>=today).length;
+const FOLDS=[
+  ['ride','#ride',()=>cfTxt('#ride .rdw')||'Seneste tur',()=>cfTxt('#ride h2')],
+  ['races','#races','Mine løb',()=>upN()||'Ingen endnu'],
+  ['plan','#plan','Sæsonplan',()=>{const s=season();return s.cur?s.cur.n:''}],
+  ['cal','#cal','Kalender',()=>''],
+  ['uge','#v-i-dag .card:has(>#wkK)','Ugens tal',()=>{const k=[...document.querySelectorAll('#wkK .num')].map(x=>x.textContent.replace(/[▲▼]/g,'').trim());return k[0]?k[0]+(k[1]?' · '+k[1].replace('km',' km'):''):''}],
+  ['sen','#v-i-dag .card:has(>#stList)','Seneste træning',()=>acts.length?fmtShort(acts[0].date):''],
+  ['cmc','.cmc','Kulhydrat i timen',()=>cfTxt('#cmx [aria-pressed=true]')],
+  ['prep','#racePrep','Forberedelse',()=>{const r=fuelNow&&fuelNow.t.race,n=r&&r.date?Math.round((parseKey(r.date)-parseKey(today))/864e5):-1;return n==0?'I dag':n==1?'1 dag':n>1?n+' dage':''}],
+  ['find','#racec',()=>upRace()?'Tilføj et løb':'Find dit løb',()=>'',()=>!upRace()],
+  ['pcc','.pcc','Kraftkurve',()=>''],
+  ['pr','#v-udvikling .card:has(>#prK)','Rekorder i år',()=>''],
+  ['ytd','#v-udvikling .card:has(>#ytdK)','Dit år',()=>cfTxt('#ytdK .k:nth-child(2) .num').replace('km',' km')],
+  ['hrv','#hrvw','HRV',()=>''],
+  ['rw','#rwCard',()=>$('rwT').textContent,()=>'Dit år som historie'],
+  ['ven','#friends','Venner',()=>''],
+  ['mem','#v-profil .card:has(>#memList)','Coachens hukommelse',()=>+$('memN').textContent||'Tom'],
+  ['pz','#v-profil .card:has(>#pz)','Wattzoner',()=>prof.ftp?'FTP '+prof.ftp+' W':''],
+  ['hz','#v-profil .card:has(>#hz)','Pulszoner',()=>'']];
+var cfReady=false,cfOpen=ls.get('vyro.fold',{})||{};
+FOLDS.forEach(f=>{const c=document.querySelector(f[1]);if(!c)return;const w=document.createElement('div'),b=document.createElement('button');
+  w.className='cfw';w.dataset.cf=f[0];c.replaceWith(w);b.type='button';b.className='cfb';b.innerHTML='<h3></h3><span></span>';w.append(b,c);f.w=w;f.b=b;
+  b.addEventListener('click',()=>cardSet(f,!w.classList.contains('op')))});
+function cardSet(f,o){cfOpen[f[0]]=o?1:0;ls.set('vyro.fold',cfOpen);foldSync();if(o)cardDraw()}
+// Grafer måler deres bredde og skal tegnes, når kortet er synligt
+function cardDraw(){if($('v-udvikling').classList.contains('on')){renderTrend();renderPower()}}
+function cardOpen(el){const w=el&&el.closest('.cfw'),f=w&&FOLDS.find(x=>x.w===w);if(f&&!w.classList.contains('op'))cardSet(f,true)}
+function foldSync(){if(!cfReady)return;FOLDS.forEach(f=>{if(!f.w)return;const o=f[0] in cfOpen?!!cfOpen[f[0]]:!!(f[4]&&f[4]());f.w.classList.toggle('op',o||document.body.classList.contains('alt'));
+  f.b.setAttribute('aria-expanded',o);f.b.firstChild.textContent=typeof f[2]=='function'?f[2]():f[2];let t='';try{t=f[3]()}catch(e){}f.b.lastChild.textContent=t||''})}
+function altSet(on){document.body.classList.toggle('alt',on);$('altI').checked=on;['cdD','tnD'].forEach(i=>{const d=$(i);if(d)d.open=on});foldSync();cardDraw()}
+$('altI').addEventListener('change',e=>{ls.set('vyro.alt',e.target.checked?1:0);altSet(e.target.checked)});
+cfReady=true;altSet(!!ls.get('vyro.alt',0));
+
 /* ---------- GENVEJE ---------- */
 const JUMP={'i-dag':[['Næste løb','#next'],['Dagens pas','#wo','#hl'],['Status','#tsName'],['Mine løb','#races'],['Sæsonplan','#plan'],['Kalender','#cal'],['Denne uge','#wkRange'],['Seneste træning','#stList']],
   udvikling:[['FTP','.ftpc'],['Kraftkurve','.pcc'],['Rekorder','#prK'],['Dit år','#ytdK']],
   fuel:[['Fuelplan','.fhero'],['Undervejs','#steps'],['Forberedelse','#racePrep'],['Find løb','.racec'],['Kulhydrat','.cmc'],['Mit depot','#v-fuel [data-jdepot]'],['Kilder','.src']],
   profil:[['Rewind','#rwCard'],['Profil','#pName'],['Forbindelser','[data-jconn]'],['Abonnement','.subc'],['Venner','#friends'],['Hukommelse','#memList'],['Wattzoner','#pz'],['Pulszoner','#hz']]};
-const jTarget=(v,sels)=>{for(const q of sels){const e=document.querySelector('#v-'+v+' '+q)||document.querySelector(q);const c=e&&(e.closest('.card')||e);if(c&&c.offsetParent)return c}return null};
+const jTarget=(v,sels)=>{for(const q of sels){const e=document.querySelector('#v-'+v+' '+q)||document.querySelector(q);let c=e&&(e.closest('.card')||e);if(c&&!c.hidden)c=c.closest('.cfw')||c;if(c&&c.offsetParent)return c}return null};
 Object.keys(JUMP).forEach(v=>{const sec=$('v-'+v),hd=sec.querySelector('.head');const n=document.createElement('nav');n.className='jump';n.setAttribute('aria-label','Genveje');
   n.innerHTML=`<button type="button" class="jt" aria-expanded="false" aria-label="Genveje"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button><div class="jl">`+JUMP[v].map((x,i)=>`<button type="button" data-jv="${v}" data-ji="${i}">${x[0]}</button>`).join('')+'</div>';
   hd?hd.after(n):sec.prepend(n)});
@@ -26,7 +63,7 @@ const jClose=()=>document.querySelectorAll('.jump.open').forEach(n=>{n.classList
 document.addEventListener('click',e=>{const tg=e.target.closest('.jt');if(tg){const n=tg.parentNode,o=!n.classList.contains('open');jClose();n.classList.toggle('open',o);tg.setAttribute('aria-expanded',o);if(o){jLock=0;jHi()}return}
   if(!e.target.closest('.jump'))jClose()});
 document.addEventListener('keydown',e=>{if(e.key=='Escape')jClose()});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-jv]');if(!b)return;jClose();const k=b.dataset.jv,t=jTarget(k,JUMP[k][b.dataset.ji].slice(1));if(!t)return;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-jv]');if(!b)return;jClose();const k=b.dataset.jv,t=jTarget(k,JUMP[k][b.dataset.ji].slice(1));if(!t)return;cardOpen(t);
   const off=document.querySelector('header').offsetHeight+14;
   window.scrollTo({top:t.getBoundingClientRect().top+scrollY-off,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   jLock=Date.now()+900;b.parentNode.querySelectorAll('button').forEach(x=>x.removeAttribute('aria-current'));b.setAttribute('aria-current','true')});

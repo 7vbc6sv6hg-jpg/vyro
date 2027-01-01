@@ -358,7 +358,7 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     ok(/Kerneløbet/.test(t) && /60dage/.test(t) && /g kulhydrat i timen på din længste tur/.test(t) && !/NaN|undefined/.test(t), 'Forsiden viser det nærmeste løb med tal og næste skridt', t);
     await p.click('#next [data-rfuel]'); await p.waitForTimeout(300);
     ok(/Kerneløbet/.test(await p.textContent('#fTitle')) && await p.$$eval('#racePrep .gut > span', x => x.length) == 8, 'Knappen åbner løbets fuelplan med mavetræning');
-    ok(await p.evaluate(() => document.getElementById('racePrep').nextElementSibling.id == 'racec' && document.getElementById('trips').firstElementChild.dataset.trip == 'r:q2'), 'Planen står før søgefeltet, og løbet er valgt først');
+    ok(await p.evaluate(() => document.getElementById('racePrep').closest('.cfw').nextElementSibling.contains(document.getElementById('racec')) && document.getElementById('trips').firstElementChild.dataset.trip == 'r:q2'), 'Planen står før søgefeltet, og løbet er valgt først');
     for (const [d, re] of [[4, /Køb og pak/], [2, /I dag og i morgen: ?Carb loading/], [1, /I dag: ?Carb loading/], [0, /I dag: ?Spis \d+ g kulhydrat/]]) { await mk(d, 150); t = (await p.textContent('#next')).replace(/\s+/g, ' '); ok(re.test(t), 'Næste skridt ' + d + ' dage før', t); }
     await mk(30, 15); t = await p.textContent('#next') + await p.textContent('#racePrep'); ok(!/NaN|undefined|null/.test(t), 'Kort løb uden fejl', t);
     await p.evaluate(() => { window.__vyro.setRaces([]); location.hash = 'i-dag'; }); await p.waitForTimeout(200);
@@ -537,7 +537,7 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     ok(new RegExp(`^${y - 1}\\d{3}W${y - 2}\\d{3}W$`).test(t), 'De to foregående år står under årets FTP', t);
     const up = await open(b, { acts: 'bike', taet: 'op' }, 360, 'udvikling');
     for (const [p, k, n] of [[p0, 'm', 12], [p0, 'q', 8], [up.p, 'm', 12], [up.p, 'q', 8], [up.p, 'y', 3], [p0, 'y', 3]]) { await p.click(`#ftpPer [data-per=${k}]`);
-      const r = await p.evaluate(() => { const W = document.querySelector('#ftpBars svg').getBoundingClientRect(), T = [...document.querySelectorAll('#ftpBars .fv, #ftpBars text[font-size="17"]')].map(x => x.getBoundingClientRect());
+      const r = await p.evaluate(() => { const W = document.querySelector('#ftpBars svg').getBoundingClientRect(), T = [...document.querySelectorAll('#ftpBars .fv, #ftpBars .fl')].map(x => x.getBoundingClientRect());
         return { n: T.length - 1, out: T.some(b => b.left < W.left - 1 || b.right > W.right + 1), hit: T.some((a, i) => T.slice(i + 1).some(b => a.left < b.right && b.left < a.right && a.top < b.bottom - 3 && b.top < a.bottom - 3)) }; });
       ok(r.n == n - 1 && !r.out && !r.hit, 'Tal på alle punkter uden overlap: ' + k, JSON.stringify(r)); }
     errs.push(...up.errs); await up.p.close();
@@ -545,6 +545,33 @@ async function open(b, sc, width = 390, hash = 'i-dag', at = null) {
     const o = await open(b, { acts: 'bike', nytaar: true }, 390, 'udvikling');
     ok(/\d{3}/.test(await o.p.textContent('#ftpBig')) && new RegExp('Fra ' + (y - 1)).test(await o.p.textContent('#ftpWkg')) && (await o.p.textContent('#ftpYrs')).startsWith(String(y - 2)), 'Intet tal i år endnu: sidste års FTP vises', await o.p.textContent('#ftpWkg'));
     errs.push(...o.errs); await o.p.close();
+    ok(!errs.length, 'Ingen JS-fejl', errs.join(' | ')); await p.close();
+  }
+
+  console.log('3k. Forenklet visning');
+  {
+    const { p, errs } = await open(b, { acts: 'bike', enkel: true }, 390, 'i-dag');
+    const vis = () => p.$$eval('.view.on .card', x => x.filter(e => e.checkVisibility()).length), bar = k => `.cfw[data-cf=${k}] > .cfb`, go = async h => { await p.evaluate(h => { location.hash = h; }, h); await p.waitForTimeout(250); };
+    ok(await vis() <= 3 && await p.isVisible('#next') && await p.isHidden('#cal'), 'I dag: højst tre åbne kort', await vis());
+    ok(await p.evaluate(() => document.documentElement.scrollHeight) < 2200, 'I dag er under halvt så lang');
+    await p.click(bar('cal')); ok(await p.isVisible('#cal .cleg') && await p.getAttribute(bar('cal'), 'aria-expanded') == 'true', 'Kalenderen åbner med ét tryk');
+    await p.click(bar('uge')); ok(await p.isVisible('#wkK'), 'Ugens tal åbner'); await p.click(bar('uge')); ok(await p.isHidden('#wkK'), 'og lukker igen');
+    await p.reload(); await p.waitForTimeout(800); ok(await p.isVisible('#cal') && await p.isHidden('#races'), 'Valget huskes');
+    // Uden løb er søgefeltet åbent; med et løb er det en linje, som "+ Tilføj løb" åbner
+    await go('fuel'); ok(await p.isVisible('#raceQ'), 'Uden løb: søgefeltet er åbent');
+    await p.evaluate(() => { const V = window.__vyro; V.setRaces([{ id: 'e1', name: 'Enkelløbet', date: V.addD(V.today, 40), prio: 'A', sport: 'bike', route: { label: '90 km', km: 90, feeds: [45] } }]); }); await p.waitForTimeout(200);
+    ok(await p.isHidden('#raceQ') && await p.isHidden('#tnF') && await p.isVisible('#tnV') && await p.isVisible('#legs') && await p.isVisible('#bcBtn'), 'Med løb: plan, fart og scan er synlige, resten er foldet');
+    ok(await p.$$eval('#kpis > *', x => x.filter(e => e.checkVisibility()).length) == 2, 'Kun kulhydrat og væske først');
+    await p.click('#cdD > summary'); ok(await p.$$eval('#kpis > *', x => x.filter(e => e.checkVisibility()).length) == 4 && await p.isVisible('#cond'), 'Flere tal viser resten');
+    await p.click('#tnD > summary'); ok(await p.isVisible('#tnF') && /45/.test(await p.textContent('#tnS')), 'Depoter kan åbnes og ændres');
+    await go('i-dag'); await p.click(bar('races')); await p.click('#raceAdd'); await p.waitForTimeout(300);
+    ok(await p.isVisible('#raceQ') && await p.evaluate(() => document.activeElement.id) == 'raceQ', 'Tilføj løb åbner søgefeltet');
+    await go('udvikling'); await p.click(bar('pcc')); await p.waitForTimeout(200);
+    ok(await p.evaluate(() => { const s = document.getElementById('pcSvg'); return s.querySelectorAll('circle').length > 3 && Math.abs(+s.getAttribute('viewBox').split(' ')[2] - s.clientWidth) < 2; }), 'Kraftkurven tegnes i rigtig bredde, når den åbnes');
+    await p.click('.view.on .jt'); await p.click('.view.on .jl button:has-text("Rekorder")'); ok(await p.isVisible('#prK'), 'Genveje åbner kortet');
+    await go('profil'); await p.check('#altI'); ok(await p.isVisible('#pz') && await p.isHidden(bar('pz')), 'Vis alle detaljer åbner alt');
+    await p.uncheck('#altI'); ok(await p.isHidden('#pz') && await p.isVisible('[data-jconn]'), 'og kan slås fra igen');
+    for (const w of [360, 768, 1200]) { await p.setViewportSize({ width: w, height: 800 }); for (const v of VIEWS) { await go(v); const o = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (o > 0) ok(false, `Ingen vandret scroll ${v} ${w}`, o); } }
     ok(!errs.length, 'Ingen JS-fejl', errs.join(' | ')); await p.close();
   }
 

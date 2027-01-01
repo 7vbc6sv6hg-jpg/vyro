@@ -558,7 +558,7 @@ function renderPower(){
   const est=y=>{const a=g(y,'GreatestPower20min'),b=g(y,'GreatestPower1hr');const v=Math.max(a?a.v*.95:0,b?b.v:0);return v?Math.round(v):null};
   // Først på året er der ingen indsatser endnu: så gælder sidste års tal
   const E=pw.yrs.map(est),ci=E[2]?2:E[1]?1:E[0]?0:2,c=E[ci],l=E[ci-1]||null,ly=pw.yrs[ci-1];
-  $('trSub').textContent=c?`Estimeret FTP ${c} W${l?` – ${c>=l?'+':''}${Math.round((c-l)/l*100)} % mod ${ly}`:''}`:'Din kraft og træning over tid';
+  $('trSub').textContent='Din kraft og træning over tid';
   $('ftpBig').innerHTML=`${c||'–'}<small>W</small>`;
   const dd=c&&l?c-l:null;$('ftpDelta').className='dchip'+(dd!=null&&dd<0?' neg':'');$('ftpDelta').hidden=dd==null;
   $('ftpDelta').textContent=dd!=null?`${dd>=0?'▲ +':'▼ '}${dd} W · ${dd>=0?'+':''}${Math.round(dd/l*100)} % siden ${ly}`:'';
@@ -618,12 +618,12 @@ function renderFtpPer(E){
   pts.slice(0,-1).forEach((p,j)=>{const a=pts[j-1],b=pts[j+1],dn=b.v>=p.v&&((a?a.v>p.v:b.v>p.v)||(ftpPer!='y'&&b===l)),e=ftpPer=='y'&&p.i==0;
     h+=`<text class="fv" x="${e?2:X(p.i)}" y="${+Y(p.v)+(dn?19:-10)}" text-anchor="${e?'start':'middle'}" font-size="${ftpPer=='y'?15:ftpPer=='q'?12:11}" font-weight="600" fill="#b9bfc2">${p.v}${ftpPer=='y'?' W':''}</text>`});
   const an=l.i==n?'end':l.i==0?'start':'middle',lx=l.i==n?W-2:l.i==0?2:X(l.i),pv=pts[pts.length-2],ly=+Y(l.v)+(pv&&pv.v>l.v?23:-14);
-  h+=`<text x="${lx}" y="${ly}" text-anchor="${an}" font-size="17" font-weight="700" fill="#eee8dd">${l.v} W</text>`;
+  h+=`<text x="${lx}" y="${ly}" class="fl" text-anchor="${an}" font-size="${ftpPer=='m'?14:17}" font-weight="700" fill="#eee8dd">${l.v} W</text>`;
   h+=P.map((p,i)=>`<text x="${X(i)}" y="${H-8}" text-anchor="${p.lab.length<3?'middle':i==0?'start':i==n?'end':'middle'}" font-size="12" fill="${i==n?'#eee8dd':'#939ca1'}"${i==n?' font-weight="700"':''}>${p.lab}</text>`).join('');
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc('FTP ud fra bedste indsats: '+pts.map(p=>p.full+' '+p.v+' W').join(', '))}">${h}</svg>`;
 }
 $('ftpPer').addEventListener('click',e=>{const b=e.target.closest('[data-per]');if(!b)return;ftpPer=b.dataset.per;ls.set('vyro.ftpPer',ftpPer);renderPower()});
-function renderYtd(){
+function renderYtd(){setTimeout(foldSync,0);
   const y=rwYear(),ok=rw&&rw.year==y&&rw.st;
   $('ytdM').hidden=$('ytdM').previousElementSibling.hidden=!ok;
   if(!ok){$('ytdM').innerHTML='';$('ytdN').textContent=ytdErr?'':mcp?'Henter …':'Kræver Strava';
@@ -730,7 +730,7 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('[data-prio],[data-rfuel],[data-rdel],[data-ropen],#raceAdd,#raceTab');if(!t)return;
   if(t.id=='raceTab'){racesOpen=!racesOpen;ls.set('vyro.racesOpen',racesOpen);renderRaces();return}
   if(t.dataset.ropen){raceOpen=raceOpen==t.dataset.ropen?null:t.dataset.ropen;renderRaces();return}
-  if(t.id=='raceAdd'){location.hash='fuel';setTimeout(()=>{$('raceQ').focus();$('raceQ').scrollIntoView({block:'center'})},80);return}
+  if(t.id=='raceAdd'){location.hash='fuel';setTimeout(()=>{cardOpen($('racec'));$('raceQ').focus();$('raceQ').scrollIntoView({block:'center'})},80);return}
   if(t.dataset.prio){const r=races.find(x=>x.id==t.dataset.id);if(!r)return;
     if(t.dataset.prio=='A')races.forEach(x=>{if(x!==r&&prio(x)=='A'&&x.date&&r.date&&Math.abs(parseKey(x.date)-parseKey(r.date))<21*864e5)x.prio='B'});
     r.prio=t.dataset.prio;racesChanged();return}
@@ -780,11 +780,11 @@ function renderNext(){
 }
 document.addEventListener('submit',e=>{if(e.target.id!='nxF')return;e.preventDefault();const q=$('nxQ').value.trim();if(!q)return;$('nxQ').blur();
   location.hash='fuel';$('raceQ').value=q;$('rmN').value=q;
-  setTimeout(()=>{$('racec').scrollIntoView({block:'start'});if(sampleAny)findRace(q);else{$('raceMsg').textContent='Udfyld distancen, så er planen klar.';document.querySelector('details.rman').open=true;$('rmK').focus({preventScroll:true})}},80)});
+  setTimeout(()=>{cardOpen($('racec'));$('racec').scrollIntoView({block:'start'});if(sampleAny)findRace(q);else{$('raceMsg').textContent='Udfyld distancen, så er planen klar.';document.querySelector('details.rman').open=true;$('rmK').focus({preventScroll:true})}},80)});
 // Har man et løb, står planen øverst, og søgefeltet ligger efter forberedelsen
 function raceSpot(){
   const has=!!upRace(),c=$('racec');if(!c||c.contains(document.activeElement))return;
-  const at=has?$('racePrep'):$('raceTop');if(at.nextElementSibling!==c)at.after(c);
+  const box=e=>e.closest('.cfw')||e,at=box(has?$('racePrep'):$('raceTop')),cw=box(c);if(at.nextElementSibling!==cw)at.after(cw);
   $('racecH').textContent=has?'🏁 Tilføj et løb mere':'🏁 Find dit løb';
 }
 /* ---------- FART OG DEPOTER ---------- */
@@ -813,13 +813,14 @@ function renderTune(t){
   const key=rc.id+t.sport;
   if(el.dataset.r!=key){el.dataset.r=key;
     el.innerHTML=`<div><label for="tnV"><span>${run?'Dit tempo':'Din gennemsnitsfart'}</span><output id="tnO" for="tnV"></output></label><input type="range" id="tnV" min="${lo}" max="${hi}" step="${st}" aria-describedby="tnN"><p class="note" id="tnN"></p><button type="button" class="lnk" id="tnR">Brug VeloFeeds bud</button></div>
-    <div><label for="tnF">Depoter ved km</label><input type="text" id="tnF" autocomplete="off" maxlength="80" placeholder="Fx 35, 75" aria-describedby="tnM"><p class="note" id="tnM" style="margin-top:6px" aria-live="polite"></p></div>`}
+    <details class="fold" id="tnD" style="margin-top:0"${document.body.classList.contains('alt')?' open':''}><summary id="tnS"></summary><div><label for="tnF">Depoter ved km</label><input type="text" id="tnF" autocomplete="off" maxlength="80" placeholder="Fx 35, 75" aria-describedby="tnM"><p class="note" id="tnM" style="margin-top:6px" aria-live="polite"></p></div></details>`}
   const A=document.activeElement;
   if(A!==$('tnV'))$('tnV').value=v;
   $('tnO').textContent=run?pace(t.est.avg):dec(t.est.avg).replace(',0','')+' km/t';$('tnV').setAttribute('aria-valuetext',$('tnO').textContent);
   $('tnN').textContent=`I mål efter ${hm(t.mins)} timer. ${t.est.own?'Dit eget valg.':t.est.n?'VeloFeeds bud ud fra dine ture. Træk, hvis det ikke passer.':'Et gæt. Træk til din egen fart.'}`;
   $('tnR').hidden=!t.est.own;
   const all=rc.route.feeds||[],fs=feedsOf(rc),out=all.length-fs.length;
+  $('tnS').textContent=fs.length?'Depoter: km '+fs.map(kmT).join(', '):'Tilføj depoter';
   if(A!==$('tnF'))$('tnF').value=fs.map(x=>String(x)).join(', ');
   $('tnM').textContent=out>0?`Depoter efter mål (${kmT(km)} km) tæller ikke med.`:fs.length?(rc.fOwn?'Skriv et komma mellem hvert depot.':'Fundet ved søgning. Tjek dem på løbets egen side.'):'Skriv dem ind, så deler planen sig op fra depot til depot.';
 }

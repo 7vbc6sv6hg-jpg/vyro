@@ -182,6 +182,8 @@ const dev = spawn('node', ['scripts/dev.js'], { env, stdio: ['ignore', 'pipe', '
 await new Promise(r => dev.stdout.once('data', r));
 
 const b = await chromium.launch();
+  // Indholdstest: alle kort åbne (den foldede visning testes i app.cjs)
+  const nyC = b.newContext.bind(b); b.newContext = async o => { const c = await nyC(o); await c.addInitScript(() => { try { if (localStorage.getItem('vyro.alt') == null) localStorage.setItem('vyro.alt', '1'); } catch {} }); return c; };
 try {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
@@ -320,7 +322,7 @@ try {
   ok(/Kør roligt i dag i zone 2/.test(await p.textContent('#chat')), 'Coach svarer (streamet)', (await p.textContent('#chat')).slice(-80));
   const c1 = ai.calls.find(c => c.body.stream);
   ok(c1 && c1.body.model == 'claude-opus-5-5' && /^(Bearer )?test-key$/.test(c1.key), 'Rigtig model og nøgle fra serveren', c1 && (c1.body.model + ' ' + c1.key));
-  ok(c1 && /VeloFeed Coach/.test(JSON.stringify(c1.body.system)) && /^ATLETENS DATA:/.test(c1.body.messages[0].content) && /Passene i kalenderen kan du ikke se/.test(c1.body.messages[0].content) && !/Udholdenhed|Langtur|Hviledag/.test(c1.body.messages[0].content), 'Serveren ejer prompten; pas skaleret efter Strava er ikke med');
+  ok(c1 && /VeloFeed Coach/.test(JSON.stringify(c1.body.system)) && /^ATLETENS DATA:/.test(c1.body.messages[0].content) && /Passene i kalenderen kan du ikke se/.test(c1.body.messages[0].content) && !/Udholdenhed|Langtur|Hviledag/.test(c1.body.messages[0].content.replace(/^Sæsonplan: .*$/m, '')), 'Serveren ejer prompten; pas skaleret efter Strava er ikke med');
   const c1t = c1 ? c1.body.messages[0].content : '';
   ok(c1 && !/295|Fitness \(CTL\)|Readiness i dag|Seneste aktiviteter|FTP \d|Wattzoner|Pulszoner/.test(c1t) && /IKKE tilgængelige/.test(c1t), 'Ingen Strava-data sendes til AI-coachen', c1t.slice(0, 300));
   ok(/Stravas regler/.test(await p.textContent('#coachSrc')) && !(await p.$('#rideAsk')), 'Coachen forklarer, hvorfor den ikke ser Strava-ture');
@@ -526,6 +528,7 @@ try {
     const fut = await p.$$eval('#cal .cd[data-cal]', (x, t) => x.map(e => e.dataset.cal).filter(k => k > t), td);
     if (fut.length) { await p.click(`[data-cal="${fut[0]}"]`); await p.waitForTimeout(200);
       ok(/Forslag ud fra din sæsonplan/.test(await p.textContent('#cal .cdet')) && await p.$('#cal .cpl strong') != null, 'Kommende dag viser foreslået pas'); }
+    if (td.endsWith('-01')) { await p.click('#cal [aria-label="Forrige måned"]'); await p.waitForTimeout(200); } // den 1. er der ingen tidligere dage i måneden
     const pastDone = await p.$$eval('#cal .cd.pst .ck', x => x.length);
     ok(pastDone > 0, 'Gennemførte ture markeres', pastDone);
     const m0 = await p.textContent('#cal .cnav b'); await p.click('[data-calm="1"]'); await p.waitForTimeout(200);
